@@ -18,7 +18,12 @@ import { grantCrate } from '../weapons/GrenadeTypes.js';
 
 const TYPES = ['health', 'armor', 'ammo', 'grenades', 'weapon'];
 const SOUNDS = { health: 'pickup_health', armor: 'pickup_armor', ammo: 'pickup_ammo', grenades: 'pickup_grenade', weapon: 'pickup_weapon' };
-const DEFAULT_RESPAWN = { health: 20, armor: 25, ammo: 15, grenades: 20, weapon: 25 };
+const DEFAULT_RESPAWN = { health: 20, armor: 30, ammo: 15, grenades: 20, weapon: 35 };
+/**
+ * Weapon pad respawn per weapon (seconds; the rest use DEFAULT_RESPAWN.weapon): the power weapons come back slowest, so
+ * holding their pad is map control. A map's own `respawn` on a pickup always wins.
+ */
+const WEAPON_RESPAWN = { rocket: 50, rail: 50, sniper: 40 };
 const TYPE_COLOR = { health: 0x2dff7a, armor: 0x38b6ff, ammo: 0xffc233, grenades: 0xff5a3c };
 const WEAPON_COLOR = { pistol: 0xc4d4e4, rifle: 0x6dff8a, shotgun: 0xffb040, sniper: 0x40d0ff, rocket: 0xff5a30, smg: 0xffc233, rail: 0xffe066, arc: 0xb47bff, gale: 0xbfeaff };
 const WEAPON_LENGTH = { pistol: 0.62, rifle: 1.15, shotgun: 1.2, sniper: 1.4, rocket: 1.3, smg: 0.9, rail: 1.5, arc: 1.1, gale: 0.75 };
@@ -454,7 +459,7 @@ export class Pickups {
         lastGrant: null,
         position: new THREE.Vector3(d.pos[0], d.pos[1], d.pos[2]),
         available: true,
-        respawnTime: d.respawn ?? DEFAULT_RESPAWN[d.type],
+        respawnTime: d.respawn ?? (weapon && WEAPON_RESPAWN[weapon]) ?? DEFAULT_RESPAWN[d.type],
         nextRespawn: 0,
         // visuals
         baseColor: new THREE.Color(big ? WEAPON_COLOR[weapon] : TYPE_COLOR[d.type]),

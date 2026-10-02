@@ -8,7 +8,7 @@
 //                              respawn.
 // Menu.js owns the screen switching and forwards clicks / Esc here; the data rules live in weapons/Loadout.js.
 
-import { WEAPONS, WEAPON_ORDER, GRENADE_TYPES, weaponName } from '../weapons/WeaponDefs.js';
+import { WEAPONS, WEAPON_ORDER, LOADOUT_IDS, GRENADE_TYPES, weaponName } from '../weapons/WeaponDefs.js';
 import {
   DEFAULT_POOL, DEFAULT_PICK, MAX_SLOTS, sanitizePool, sanitizePick, resolveLoadout, poolEquals, pickEquals, spawnReserve,
 } from '../weapons/Loadout.js';
@@ -38,6 +38,8 @@ const NADE_INFO = { standard: 'Frag, smoke, special', frag: 'Frags only', none: 
 /** Padlock glyph for weapons outside the pool. */
 const LOCK = '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.5 10.5V8a5.5 5.5 0 0111 0v2.5H19V22H5V10.5zm2.6 0h5.8V8a2.9 2.9 0 00-5.8 0z"/></svg>';
 
+/** Pad-only weapons (never in a loadout), named in the pool note. */
+const PAD_ONLY = WEAPON_ORDER.filter(id => !LOADOUT_IDS.includes(id));
 const color = id => W_COLOR[id] || '#3de0ff';
 const cls = id => W_CLASS[id] || weaponName(id);
 const short = id => W_SHORT[id] || weaponName(id);
@@ -88,7 +90,7 @@ export class LoadoutScreen {
       <div class="lo-body">
         <div class="lo-panel lo-pool k-cut">
           <div class="k-sec">Weapon pool<span class="lo-tag" data-lo-r="pooltag">Match rules</span><output data-lo-r="poolcount"></output></div>
-          <div class="lo-grid">${WEAPON_ORDER.map(id => tile(id, 'data-lo-pool')).join('')}</div>
+          <div class="lo-grid">${LOADOUT_IDS.map(id => tile(id, 'data-lo-pool')).join('')}</div>
           <div class="opt lo-slots"><div class="opt-h">Weapons per player <output data-lo-r="slotsout"></output></div>
             <div class="seg" data-lo-seg="slots">${slots}</div></div>
           <div class="lo-row2">
@@ -99,7 +101,7 @@ export class LoadoutScreen {
         </div>
         <div class="lo-panel lo-mine k-cut">
           <div class="k-sec">Your loadout<span class="lo-tag lo-you">You</span><output data-lo-r="count"></output></div>
-          <div class="lo-grid">${WEAPON_ORDER.map(id => tile(id, 'data-lo-pick')).join('')}</div>
+          <div class="lo-grid">${LOADOUT_IDS.map(id => tile(id, 'data-lo-pick')).join('')}</div>
           <div class="opt lo-drawopt"><div class="opt-h">Spawn holding <output data-lo-r="drawout"></output></div>
             <div class="seg lo-draw" data-lo-r="draw"></div></div>
           <div class="opt lo-atspawn"><div class="opt-h">At spawn <output data-lo-r="nades"></output></div>
@@ -328,7 +330,7 @@ export class LoadoutScreen {
   _poolLine(pool, all = true) {
     const n = pool.weapons.length;
     const parts = [`${pool.slots} slot${pool.slots === 1 ? '' : 's'}`];
-    if (n < WEAPON_ORDER.length) parts.unshift(`${n} weapon${n === 1 ? '' : 's'}`);
+    if (n < LOADOUT_IDS.length) parts.unshift(`${n} weapon${n === 1 ? '' : 's'}`);
     else if (all) parts.unshift('All weapons');
     if (pool.ammo === 'full') parts.push('full ammo');
     if (pool.grenades !== 'standard') parts.push(pool.grenades === 'frag' ? 'frags only' : 'no grenades');
@@ -350,8 +352,8 @@ export class LoadoutScreen {
     r.resetpool.style.display = ro ? 'none' : '';
 
     // pool panel
-    r.poolcount.textContent = `${pool.weapons.length} / ${WEAPON_ORDER.length} allowed`;
-    for (const id of WEAPON_ORDER) {
+    r.poolcount.textContent = `${pool.weapons.length} / ${LOADOUT_IDS.length} allowed`;
+    for (const id of LOADOUT_IDS) {
       const b = this.poolTiles[id];
       const on = pool.weapons.includes(id);
       b.classList.toggle('on', on);
@@ -372,16 +374,17 @@ export class LoadoutScreen {
     setSeg('grenades', pool.grenades);
     r.slotsout.textContent = pool.slots === 1 ? '1 weapon' : `${pool.slots} weapons`;
     if (!r.poolnote.classList.contains('hint')) {
-      r.poolnote.textContent = ro
+      const pads = PAD_ONLY.length ? ` The ${PAD_ONLY.map(weaponName).join(' and ')} only ${PAD_ONLY.length === 1 ? 'comes' : 'come'} from weapon pads.` : '';
+      r.poolnote.textContent = (ro
         ? 'The host set these rules when the match started. Weapon pads still hand out every weapon.'
-        : `Players pick up to ${cap} weapon${cap === 1 ? '' : 's'} from the pool. Weapon pads still hand out every weapon; bots use the Bot arsenal.`;
+        : `Players pick up to ${cap} weapon${cap === 1 ? '' : 's'} from the pool. Weapon pads still hand out every weapon; bots use the Bot arsenal.`) + pads;
     }
 
     // your loadout panel
     const order = lo.weapons;
     r.count.textContent = `${order.length} / ${cap}`;
     r.count.classList.toggle('full', order.length >= cap);
-    for (const id of WEAPON_ORDER) {
+    for (const id of LOADOUT_IDS) {
       const b = this.pickTiles[id];
       const i = order.indexOf(id);
       const allowed = pool.weapons.includes(id);

@@ -3,14 +3,15 @@
  * Game and Modes import it, so it must not pull in three.js or any subsystem).
  *
  *   pool      MATCH RULE set by the host: { weapons, slots, ammo, grenades }
- *               weapons   allowed weapon ids (slot order, never empty)
- *               slots     max weapons per loadout, 1..9
+ *               weapons   allowed weapon ids (slot order, never empty; only LOADOUT_IDS - the pad-only Longbow never)
+ *               slots     max weapons per loadout, 1..9 (the number keys select by loadout position)
  *               ammo      'standard' (magazine + reserveStart) | 'full' (magazine + reserveMax)
  *               grenades  'standard' (frag 2 + smoke 1 + one random special) | 'frag' (frags only) | 'none'
  *             Saved as settings.loadoutPool; frozen into game.match.pool by Game._startMatch (plain JSON, so a
  *             multiplayer host can send it to its clients as-is; Restart / Play again replay it).
  *   pick      ONE PLAYER's choice: { weapons, primary }
- *               weapons   ids in the player's order (the order is the priority when a pool has fewer slots)
+ *               weapons   ids in the player's order (the order is the priority when a pool has fewer slots, and the
+ *                         number key of each weapon: 1 = first); LOADOUT_IDS only
  *               primary   the weapon drawn at spawn
  *             The local player's pick is settings.playerLoadout; `entity.loadoutPick` overrides it for that entity
  *             (remote humans in multiplayer, the autotest's loadout= URL param).
@@ -20,39 +21,42 @@
  *               secondary target of Q (last weapon) until the first switch
  *
  * Every function sanitises its input (unknown ids, junk from old saves, strings from URL params), and a resolved
- * loadout is never empty. The defaults reproduce the original fixed spawn exactly: pistol + rifle + shotgun at
+ * loadout is never empty. Pools and picks only ever hold LOADOUT_IDS (WeaponDefs: every weapon without `loadout: false`),
+ * so a saved pool / pick that still lists the pad-only Longbow simply loses it; explicit loadouts (sanitizeLoadout:
+ * a multiplayer host's, Escalation's) may hold any weapon. The defaults reproduce the original fixed spawn exactly: pistol + rifle + shotgun at
  * reserveStart, standard grenades, rifle drawn, Q -> pistol.
  */
 
-import { WEAPONS, WEAPON_ORDER } from './WeaponDefs.js';
+import { WEAPONS, WEAPON_ORDER, LOADOUT_IDS } from './WeaponDefs.js';
 
 /** Spawn ammo options of a pool. */
 export const LOADOUT_AMMO = Object.freeze(['standard', 'full']);
 /** Spawn grenade options of a pool. */
 export const LOADOUT_GRENADES = Object.freeze(['standard', 'frag', 'none']);
-/** Largest slot count (every weapon). */
-export const MAX_SLOTS = WEAPON_ORDER.length;
+/** Largest slot count: every loadout weapon, at most 9 (the number keys 1-9 select weapons by loadout position). */
+export const MAX_SLOTS = Math.min(9, LOADOUT_IDS.length);
 /** Slot count of the default pool. */
 export const DEFAULT_SLOTS = 3;
 
-/** Default match rule: every weapon allowed, 3 slots, standard ammo and grenades. */
+/** Default match rule: every loadout weapon allowed, 3 slots, standard ammo and grenades. */
 export const DEFAULT_POOL = Object.freeze({
-  weapons: Object.freeze(WEAPON_ORDER.slice()), slots: DEFAULT_SLOTS, ammo: 'standard', grenades: 'standard',
+  weapons: Object.freeze(LOADOUT_IDS.slice()), slots: DEFAULT_SLOTS, ammo: 'standard', grenades: 'standard',
 });
 
 /** Default pick = the original fixed spawn: pistol, rifle, shotgun with the rifle drawn. */
 export const DEFAULT_PICK = Object.freeze({ weapons: Object.freeze(['pistol', 'rifle', 'shotgun']), primary: 'rifle' });
 
 /**
- * Priority used when nothing of a pick is allowed by the pool: the default pick first, then slot order
- * (pistol, rifle, shotgun, sniper, rocket, smg, arc, rail, gale).
+ * Priority used when nothing of a pick is allowed by the pool: the default pick first, then the other loadout weapons
+ * in slot order.
  */
-export const FALLBACK_ORDER = Object.freeze([...DEFAULT_PICK.weapons, ...WEAPON_ORDER.filter(id => !DEFAULT_PICK.weapons.includes(id))]);
+export const FALLBACK_ORDER = Object.freeze([...DEFAULT_PICK.weapons, ...LOADOUT_IDS.filter(id => !DEFAULT_PICK.weapons.includes(id))]);
 
 const GRENADE_ALIAS = { standard: 'standard', default: 'standard', mixed: 'standard', frag: 'frag', frags: 'frag', none: 'none', off: 'none', no: 'none' };
 const AMMO_ALIAS = { standard: 'standard', default: 'standard', full: 'full', max: 'full' };
 
 const isWeapon = id => typeof id === 'string' && Object.hasOwn(WEAPONS, id);
+const isLoadoutWeapon = id => LOADOUT_IDS.includes(id);
 const lower = v => (typeof v === 'string' ? v.trim().toLowerCase() : v);
 /** Own-property lookup of a (lower-cased) option name, so junk like '__proto__' can never leak through. */
 const option = (map, v, fallback) => {
@@ -60,13 +64,13 @@ const option = (map, v, fallback) => {
   return typeof k === 'string' && Object.hasOwn(map, k) ? map[k] : fallback;
 };
 
-/** Unique known weapon ids of an array / comma list, in input order. */
-function idList(v) {
+/** Unique known weapon ids of an array / comma list, in input order (`loadoutOnly`: LOADOUT_IDS only). */
+function idList(v, loadoutOnly = false) {
   const src = typeof v === 'string' ? v.split(',') : Array.isArray(v) ? v : [];
   const out = [];
   for (const raw of src) {
     const id = lower(raw);
-    if (isWeapon(id) && !out.includes(id)) out.push(id);
+    if (isWeapon(id) && !out.includes(id) && (!loadoutOnly || isLoadoutWeapon(id))) out.push(id);
   }
   return out;
 }
@@ -79,7 +83,7 @@ function toSlots(v, fallback) {
 /**
  * Parse a pool string: `all` | `default` | `id,id,...` and/or options `slots=N`, `ammo=standard|full`,
  * `grenades=standard|frag|none` (`|` or `;` separate the parts, `=` or `:` the option values; a missing weapon list
- * allows every weapon). Examples: `rifle,sniper,smg;slots=2;ammo=full`, `slots=9`.
+ * allows every loadout weapon). Examples: `rifle,rail,smg;slots=2;ammo=full`, `slots=9`.
  */
 function parsePoolString(str) {
   const out = {};
@@ -98,7 +102,7 @@ function parsePoolString(str) {
 /**
  * Defensive normaliser for anything that claims to be a pool (saved settings, URL params, a host's message).
  * Accepts an object, an id array (weapons only) or a pool string (see parsePoolString). Always returns a fresh,
- * complete pool; unknown ids are dropped and a pool without any known weapon allows every weapon.
+ * complete pool; unknown and pad-only ids are dropped and a pool without any loadout weapon allows every loadout weapon.
  * @param {*} input
  * @returns {{weapons: string[], slots: number, ammo: string, grenades: string}}
  */
@@ -107,9 +111,9 @@ export function sanitizePool(input) {
   if (typeof src === 'string') src = parsePoolString(src);
   else if (Array.isArray(src)) src = { weapons: src };
   if (!src || typeof src !== 'object') src = DEFAULT_POOL;
-  const allowed = idList(src.weapons);
+  const allowed = idList(src.weapons, true);
   return {
-    weapons: allowed.length ? WEAPON_ORDER.filter(id => allowed.includes(id)) : WEAPON_ORDER.slice(),
+    weapons: allowed.length ? LOADOUT_IDS.filter(id => allowed.includes(id)) : LOADOUT_IDS.slice(),
     slots: toSlots(src.slots, DEFAULT_SLOTS),
     ammo: option(AMMO_ALIAS, src.ammo, 'standard'),
     grenades: option(GRENADE_ALIAS, src.grenades, 'standard'),
@@ -141,9 +145,9 @@ function fallbackPrimary(weapons) {
 
 /**
  * Defensive normaliser for a player's pick. Accepts `{weapons, primary}`, an id array or a string
- * `id,id,id[:primary]` (e.g. `pistol,sniper,smg:sniper`; `default` = the default pick). Always returns a fresh pick
- * with at least one weapon: junk / empty / unknown-only input -> the default pick; a primary that is not one of the
- * weapons -> the first non-pistol weapon (else the first).
+ * `id,id,id[:primary]` (e.g. `pistol,rail,smg:rail`; `default` = the default pick). Always returns a fresh pick
+ * with at least one weapon: junk / empty / unknown-only (or pad-only) input -> the default pick; a primary that is not
+ * one of the weapons -> the first non-pistol weapon (else the first).
  * @param {*} input
  * @returns {{weapons: string[], primary: string}}
  */
@@ -155,9 +159,14 @@ export function sanitizePick(input) {
   } else if (Array.isArray(src)) {
     src = { weapons: src };
   }
-  const weapons = src && typeof src === 'object' ? idList(src.weapons) : [];
+  const weapons = src && typeof src === 'object' ? idList(src.weapons, true) : [];
+  return pickOf(weapons, src && src.primary);
+}
+
+/** A pick from a known-good id list (empty -> the default pick) and a wanted primary. */
+function pickOf(weapons, primary) {
   if (!weapons.length) return { weapons: DEFAULT_PICK.weapons.slice(), primary: DEFAULT_PICK.primary };
-  const want = lower(src.primary);
+  const want = lower(primary);
   return { weapons, primary: weapons.includes(want) ? want : fallbackPrimary(weapons) };
 }
 
@@ -177,8 +186,11 @@ export function pickEquals(a, b) {
  * @returns {{weapons: string[], primary: string, secondary: string, ammo: string, grenades: string}}
  */
 export function resolveLoadout(pool, pick) {
-  const P = sanitizePool(pool);
-  const K = sanitizePick(pick);
+  return resolveWith(sanitizePool(pool), sanitizePick(pick));
+}
+
+/** resolveLoadout on an already normalised pool P and pick K (no loadout-weapon filtering here). */
+function resolveWith(P, K) {
   let weapons = K.weapons.filter(id => P.weapons.includes(id));
   if (!weapons.length) weapons = FALLBACK_ORDER.filter(id => P.weapons.includes(id)).slice(0, P.slots);
   const keepPrimary = weapons.includes(K.primary) ? K.primary : null;
@@ -206,7 +218,12 @@ export function sanitizeLoadout(input) {
   const src = input && typeof input === 'object' ? input : {};
   let weapons = idList(src.weapons);
   if (!weapons.length) weapons = idList([src.sidearm, src.primary]);
-  const lo = resolveLoadout({ weapons: WEAPON_ORDER, slots: MAX_SLOTS, ammo: src.ammo, grenades: src.grenades }, { weapons, primary: src.primary });
+  // explicit loadouts may hold pad-only weapons (Escalation's Longbow tier): no pool / pick filtering
+  const P = {
+    weapons: WEAPON_ORDER.slice(), slots: WEAPON_ORDER.length,
+    ammo: option(AMMO_ALIAS, src.ammo, 'standard'), grenades: option(GRENADE_ALIAS, src.grenades, 'standard'),
+  };
+  const lo = resolveWith(P, pickOf(weapons, src.primary));
   const sec = lower(src.secondary);
   if (sec !== lo.primary && lo.weapons.includes(sec)) lo.secondary = sec;
   return lo;

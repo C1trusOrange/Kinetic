@@ -27,8 +27,9 @@ function parseArsenalParam(v) {
  *   score=<score limit, default 0 = none (Escalation / koth: ladder / points)>  time=<time limit in minutes, default 0 = none>
  *   arsenal=<balanced|norockets|classic|chaos | rocket:off,rifle:common,...>  (bot spawn weapons; default = saved setting)
  *   pool=<all | id,id,...>[;slots=N][;ammo=standard|full][;grenades=standard|frag|none]  (spawn weapon pool = match rule,
- *        e.g. pool=all;slots=9 or pool=rifle,sniper,smg;slots=2;ammo=full; default = saved setting)
- *   loadout=<id,id,...[:primary]>  (the player's own pick from the pool, e.g. loadout=pistol,sniper,smg:sniper; default =
+ *        e.g. pool=all;slots=9 or pool=rifle,rail,smg;slots=2;ammo=full; default = saved setting; the pad-only Longbow is
+ *        never part of a pool)
+ *   loadout=<id,id,...[:primary]>  (the player's own pick from the pool, e.g. loadout=pistol,rail,smg:rail; default =
  *        saved setting; set as game.player.loadoutPick). Both are reported as report.pool / report.loadout {pick, resolved}.
  *   god=1 (player invulnerable)  script=full|idle  spectate=1 (chase-cam a bot, no player)
  *   cam=x,y,z,yaw,pitch (fixed camera)  quality=auto|low|medium|high|ultra (default high)

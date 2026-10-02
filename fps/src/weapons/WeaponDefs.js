@@ -12,7 +12,8 @@
  *
  * Extra (optional) tuning fields used by the player's viewmodel: `flash`, `view` {kick, eject, shake}, plus timing fields
  * `cycleDelay` / `cycleTime` (pump & bolt), `reloadStart` / `shellTime` / `reloadEnd` (shell reloads),
- * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay).
+ * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay), `loadout: false` (weapon
+ * pads only: the weapon is never part of a spawn loadout, the loadout pool or the bot spawn arsenal; LOADOUT_IDS).
  * Special mechanics: `speedBonus {from, to, damage, spread, rate, tracerHot}` (Slipstream: horizontal speed scales damage,
  * spread and fire rate, see weapons/special/smg.js) and `charge {time, minFrac, minDamage, auto, holdLimit, fovSqueeze}` +
  * `pierce {entities, entityFalloff, wall}` (Javelin: hold to charge, release for a piercing beam, see weapons/special/rail.js).
@@ -94,10 +95,10 @@ export const WEAPONS = {
     slot: 3,
     kind: 'hitscan',
     auto: false,
-    damage: 11,
+    damage: 12.5,              // 9 pellets: 112 at most, a point-blank one-shot needs 8 of 9 (50 armour survives it)
     headshotMult: 1.5,
     pellets: 9,
-    fireRate: 1.15,
+    fireRate: 0.85,            // pump: 1.18 s shot to shot (cycleDelay + cycleTime = 0.86 s of pump animation)
     magSize: 6,
     reserveMax: 36,
     reserveStart: 18,
@@ -107,10 +108,10 @@ export const WEAPONS = {
     shellTime: 0.46,
     reloadEnd: 0.34,
     cycleDelay: 0.16,
-    cycleTime: 0.5,
-    spread: { hip: 0.055, ads: 0.038, moving: 0.065, air: 0.085, perShot: 0.0, max: 0.09, recovery: 0.2 },
-    recoil: { pitch: 0.07, yaw: 0.012, adsScale: 0.75 },
-    falloff: { start: 5, end: 22, min: 0.12 },
+    cycleTime: 0.7,
+    spread: { hip: 0.048, ads: 0.034, moving: 0.06, air: 0.08, perShot: 0.0, max: 0.085, recovery: 0.2 },
+    recoil: { pitch: 0.075, yaw: 0.012, adsScale: 0.75 },
+    falloff: { start: 7, end: 27, min: 0.12 },
     range: 60,
     adsZoom: 0.9,
     adsSensitivity: 0.9,
@@ -119,7 +120,7 @@ export const WEAPONS = {
     tracerColor: 0xffc890,
     sound: 'shotgun_fire',
     projectile: null,
-    bot: { minRange: 0, maxRange: 17, preferredRange: 6, burst: 1, burstPause: 0.45, aimTime: 0.36 },
+    bot: { minRange: 0, maxRange: 20, preferredRange: 7, burst: 1, burstPause: 0.45, aimTime: 0.36 },
     flash: { size: 0.36, light: 4.2, color: 0xffb060, time: 0.06 },
     view: { kick: 1.5, eject: 'shell', shake: 0.24 },
   },
@@ -130,18 +131,19 @@ export const WEAPONS = {
     slot: 4,
     kind: 'hitscan',
     auto: false,
+    loadout: false,            // weapon pads only: never in a spawn loadout or the bot spawn arsenal (weapons/Loadout.js)
     damage: 100,
     headshotMult: 2.5,
     pellets: 1,
-    fireRate: 0.95,
+    fireRate: 0.8,             // bolt: 1.25 s shot to shot
     magSize: 5,
-    reserveMax: 25,
-    reserveStart: 10,
+    reserveMax: 10,            // one spare magazine at pickup (10 rounds in all), up to two after pad top-ups
+    reserveStart: 5,
     reloadTime: 2.8,
     reloadEmptyExtra: 0.0,
     reloadMode: 'mag',
     cycleDelay: 0.32,
-    cycleTime: 0.58,
+    cycleTime: 0.72,           // scope comes back ~0.1 s before the next shot is allowed (lock 0.32 + 0.8 x 0.72, ADS 0.24)
     scoped: true,
     spread: { hip: 0.045, ads: 0.0002, moving: 0.07, air: 0.11, perShot: 0.02, max: 0.12, recovery: 0.12 },
     recoil: { pitch: 0.055, yaw: 0.008, adsScale: 0.5 },
@@ -336,6 +338,12 @@ export const WEAPONS = {
     view: { kick: 1.7, eject: null, shake: 0.32 },
   },
 };
+
+/**
+ * Weapons a spawn loadout, the loadout pool and the bot spawn arsenal may contain (slot order): every weapon except the
+ * pad-only ones (`loadout: false`, the Longbow). Weapon pads and Escalation still hand out every weapon.
+ */
+export const LOADOUT_IDS = WEAPON_ORDER.filter(id => WEAPONS[id] && WEAPONS[id].loadout !== false);
 
 /** Frag grenade tuning (`selfScale` = fraction of damage the thrower takes). */
 export const GRENADE = { damage: 120, radius: 6.5, fuse: 2.6, throwSpeed: 19, knockback: 14, maxCarry: 4, start: 2, cookable: true, selfScale: 0.5 };

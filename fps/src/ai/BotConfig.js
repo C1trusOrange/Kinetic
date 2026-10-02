@@ -1,4 +1,4 @@
-import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs.js';
+import { WEAPONS, LOADOUT_IDS } from '../weapons/WeaponDefs.js';
 
 /**
  * Shared AI tuning: locomotion constants, difficulty presets and weapon behaviour hints.
@@ -74,8 +74,11 @@ export const WEAPON_WEIGHTS = { pistol: 0.1, rifle: 0.34, shotgun: 0.22, sniper:
 // are to walk to that weapon's pad. Stored in settings as { weaponId: level } (levels are strings so
 // the saved value stays readable and survives retuning of the weights below).
 
-/** Weapons whose spawn frequency can be configured (every bot always carries the pistol as a sidearm). */
-export const ARSENAL_IDS = WEAPON_ORDER.slice();
+/**
+ * Weapons whose spawn frequency can be configured (every bot always carries the pistol as a sidearm): the loadout
+ * weapons. Pad-only weapons (the Longbow) are never a spawn weapon; bots still collect them from pads (padDesire 1).
+ */
+export const ARSENAL_IDS = LOADOUT_IDS.slice();
 
 /**
  * Default spawn-frequency level of the weapons added after the original five (used wherever DEFAULT_ARSENAL has no entry, so
