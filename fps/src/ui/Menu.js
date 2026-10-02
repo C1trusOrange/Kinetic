@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from '../core/Settings.js';
 import {
   ARSENAL_IDS, ARSENAL_LEVELS, ARSENAL_PRESETS, DEFAULT_ARSENAL, sanitizeArsenal, arsenalPercents, matchArsenalPreset,
 } from '../ai/BotConfig.js';
-import { weaponName, WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs.js';
+import { weaponName } from '../weapons/WeaponDefs.js';
 import { esc, hexOf, keyLabel, fmtTime, ordinal } from './dom.js';
 import { ICON, logoSVG, mapArt, mapPalette, tipDiagram, weaponIcon } from './Icons.js';
 import { scoreboardHTML } from './Scoreboard.js';
@@ -21,6 +21,7 @@ import { CrosshairScreen } from './CrosshairScreen.js';
 import { LoadoutScreen } from './LoadoutScreen.js';
 import { NetMenu } from './NetMenu.js';
 import { sanitizePool } from '../weapons/Loadout.js';
+import { DEFAULT_BINDINGS, DESKTOP_ONLY_CODES, MAX_KEYS_PER_ACTION, canBind, isDesktopApp, resolveBindings } from '../core/Input.js';
 
 const SCORE_OPTS = [10, 25, 50, 100, 0];
 const TIME_OPTS = [3, 5, 10, 15, 20, 0];
@@ -85,6 +86,18 @@ const SETTINGS_SPEC = [
   ] },
 ];
 
+/** Rebindable actions on the Controls screen (every one of Input.DEFAULT_BINDINGS), grouped. */
+const BIND_GROUPS = [
+  { name: 'Movement', rows: [['forward', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'],
+    ['jump', 'Jump / double jump'], ['sprint', 'Sprint'], ['crouch', 'Crouch / slide'], ['grapple', 'Grappling hook']] },
+  { name: 'Combat', rows: [['fire', 'Fire'], ['ads', 'Aim down sights'], ['reload', 'Reload'], ['grenade', 'Throw grenade (hold to cook)'],
+    ['grenadeNext', 'Cycle grenade type'], ['melee', 'Melee'], ['lastWeapon', 'Last weapon']] },
+  { name: 'Weapon slots', rows: Array.from({ length: 9 }, (_, i) => ['weapon' + (i + 1), 'Weapon slot ' + (i + 1)]) },
+  { name: 'Interface', rows: [['scoreboard', 'Scoreboard (hold)']] },
+];
+/** Action -> label (the Controls screen's notes). */
+const BIND_LABEL = Object.fromEntries(BIND_GROUPS.flatMap(g => g.rows));
+
 const TIPS = [
   { id: 'slide', title: 'Slide', keys: ['SHIFT', 'C'], text: 'Sprint, then crouch at speed for a burst of momentum. Slopes speed you up; jump out to slide-hop.' },
   { id: 'wallrun', title: 'Wall-run', keys: ['W', 'SPACE'], text: 'Jump at a tall wall while moving fast and holding forward. Run along it for about 1.7 s.' },
@@ -117,6 +130,12 @@ export class Menu {
     this._ldLast = -1;
     this._hoverT = 0;
     this._quitArmed = 0;
+    this._quitAppArmed = 0;
+    /** Controls screen: the key slot waiting for its new key ({action, slot, at}) or null. */
+    this._binding = null;
+    /** {button, until}: the click / contextmenu / auxclick of a mouse button just captured as a key (eaten once). */
+    this._swallow = null;
+    this._ctlNoteSticky = false;
     this._shownAt = 0;
     this._buildLoading();
     this.showLoading('Starting KINETIC', 0.02);
@@ -201,6 +220,7 @@ export class Menu {
           <button class="k-btn" data-act="quick"><span class="lbl">Quick play</span><em data-r="quicksum"></em><b>${ICON.bolt}</b></button>
           <button class="k-btn" data-act="settings"><span class="lbl">Settings</span><em>Controls, video, audio</em></button>
           <button class="k-btn" data-act="controls"><span class="lbl">Controls</span><em>Keys &amp; movement tech</em></button>
+          <button class="k-btn danger" data-act="quit-app" data-r="quitapp" style="display:none"><span class="lbl">Quit game</span><em>Close KINETIC</em></button>
         </nav>
       </div>
       <div class="main-right">
@@ -308,6 +328,9 @@ export class Menu {
         <div class="ctl-keys k-cut" data-r="ctlkeys"></div>
         <div class="ctl-tips"><div class="k-sec">Movement tech</div><div class="tip-grid">${tips}</div></div>
       </div>
+      <footer class="k-foot"><div class="summary ctl-note" data-r="ctlnote"></div>
+        <button class="k-btn ghost" data-act="reset-keys">Reset keys</button>
+        <button class="k-btn primary" data-act="back"><span class="lbl">Done</span></button></footer>
     </section>`;
   }
 
@@ -326,6 +349,7 @@ export class Menu {
           <button class="k-btn" data-act="settings"><span class="lbl">Settings</span></button>
           <button class="k-btn" data-act="controls"><span class="lbl">Controls</span></button>
           <button class="k-btn danger" data-act="quit"><span class="lbl" data-r="quitlbl">Quit to menu</span></button>
+          <button class="k-btn danger" data-act="quit-app" data-r="pzquitapp" style="display:none"><span class="lbl">Quit game</span></button>
         </div>
       </div>
     </section>`;
@@ -368,9 +392,26 @@ export class Menu {
     });
     root.addEventListener('click', e => this._onClick(e));
     root.addEventListener('input', e => this._onInput(e));
+    // Controls screen: while a key slot waits for its new key, the next key / mouse button is that key (capture phase,
+    // ahead of every other handler; the click that ends a mouse capture is swallowed too)
+    window.addEventListener('keydown', e => this._onBindKey(e), true);
+    window.addEventListener('mousedown', e => this._onBindMouse(e), true);
+    // the event a captured mouse button produces next (click for LMB, contextmenu for RMB, auxclick for the others) is eaten
+    const swallow = (e, button) => {
+      const w = this._swallow;
+      if (!w || w.button !== button || performance.now() > w.until) return false;
+      this._swallow = null;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return true;
+    };
+    window.addEventListener('click', e => swallow(e, 0), true);
+    window.addEventListener('auxclick', e => swallow(e, e.button), true);
+    window.addEventListener('contextmenu', e => { if (!swallow(e, 2) && this._binding) e.preventDefault(); }, true);
+    if (isDesktopApp()) for (const k of ['quitapp', 'pzquitapp']) if (this.r[k]) this.r[k].style.display = '';
 
     window.addEventListener('keydown', e => {
-      if (!this.root.classList.contains('open') || e.repeat) return;
+      if (!this.root.classList.contains('open') || e.repeat || this._binding) return;
       if (performance.now() - this._shownAt < 400) return;   // ignore the Esc that opened the pause menu
       const t = e.target;
       const typing = t && t.tagName === 'INPUT' && t.type === 'text';
@@ -398,6 +439,7 @@ export class Menu {
     if (!t || t.disabled) return;
     const g = this.game;
     this._sfx('ui_click', 1);
+    if (t.dataset.bind) { this._bindStart(t); return; }   // Controls screen: a key slot
     if (this.loadout.onClick(t)) return;   // Loadouts card / pause entry / screen controls
     if (t.dataset.map) { this._setCfg('mapId', t.dataset.map); return; }
     const seg = t.closest('.seg');
@@ -429,6 +471,7 @@ export class Menu {
     const act = t.dataset.act;
     if (!act) return;
     if (act !== 'quit') this._disarmQuit();
+    if (act !== 'quit-app') this._disarmQuitApp();
     if (act === 'mp-room') { this.net.onRoomClick(t); return; }
     if (act.startsWith('mp-') && this.net.onClick(act, t)) { if (t.blur) t.blur(); return; }
     if (act === 'back' && this.screen === 'setup' && this.net.backFromSetup()) return;
@@ -447,6 +490,13 @@ export class Menu {
       case 'again': g.restartMatch(); break;
       case 'menu': g.quitToMenu(); break;
       case 'quit': this._quit(); break;
+      case 'quit-app': this._quitApp(t); break;
+      case 'reset-keys':
+        this._bindCancel(false);
+        g.settings.set('keyBindings', {});
+        this._ctlNote('Every key is back to its default.');
+        this._fillControls();
+        break;
       case 'reset-settings':
         for (const gr of SETTINGS_SPEC) for (const it of gr.items) g.settings.set(it.key, DEFAULT_SETTINGS[it.key]);
         this._syncSettings();
@@ -490,6 +540,31 @@ export class Menu {
     this._quitT = setTimeout(() => this._disarmQuit(), 3200);
   }
 
+  /** Desktop app: Quit game (click twice). Online, the room or match ends with the app. */
+  _quitApp(btn) {
+    const app = typeof window !== 'undefined' ? window.kineticDesktop : null;
+    if (!app || typeof app.quit !== 'function') return;
+    if (this._quitAppArmed > performance.now()) {
+      this._disarmQuitApp();
+      app.quit().catch(err => console.error('[menu] quit failed', err));
+      return;
+    }
+    this._quitAppArmed = performance.now() + 3200;
+    const lbl = btn && btn.querySelector('.lbl');
+    const net = this.game.net;
+    if (lbl) lbl.textContent = net && net.online && net.isHost ? 'Click again: ends the game for everyone' : 'Click again to quit';
+    clearTimeout(this._quitAppT);
+    this._quitAppT = setTimeout(() => this._disarmQuitApp(), 3200);
+  }
+
+  _disarmQuitApp() {
+    this._quitAppArmed = 0;
+    for (const k of ['quitapp', 'pzquitapp']) {
+      const lbl = this.r && this.r[k] && this.r[k].querySelector('.lbl');
+      if (lbl) lbl.textContent = 'Quit game';
+    }
+  }
+
   _disarmQuit() {
     this._quitArmed = 0;
     const net = this.game.net;
@@ -515,6 +590,7 @@ export class Menu {
 
   _go(name) {
     if (!this.built) this.init();
+    if (name !== 'controls') this._bindCancel(false);
     this.screen = name;
     this._shownAt = performance.now();
     this.root.classList.add('open');
@@ -528,6 +604,7 @@ export class Menu {
     else if (name === 'crosshair') this.xhs.show();
     this.net.onShow(name);
     this._disarmQuit();
+    this._disarmQuitApp();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
@@ -769,29 +846,113 @@ export class Menu {
     }
   }
 
+  /** Controls screen: every rebindable action with its two key slots (click one, then press the new key). */
   _fillControls() {
     const b = this.game.input.bindings || {};
-    const keys = (action, all = true) => {
-      const list = b[action] || [];
-      const labels = [];
-      for (const c of list) { const l = keyLabel(c); if (!labels.includes(l)) labels.push(l); if (!all) break; }
-      return labels;
+    const wait = this._binding;
+    const slot = (action, i) => {
+      const code = (b[action] || [])[i];
+      const on = !!wait && wait.action === action && wait.slot === i;
+      const label = on ? 'PRESS A KEY' : code ? keyLabel(code) : '—';
+      return `<button class="kb${code ? '' : ' empty'}${on ? ' wait' : ''}" data-bind="${action}" data-slot="${i}" title="${i ? 'Second key' : 'Key'}: click, then press a key or mouse button">${esc(label)}</button>`;
     };
-    const wasd = [...keys('forward', false), ...keys('left', false), ...keys('back', false), ...keys('right', false)];
-    const groups = [
-      { name: 'Movement', rows: [
-        ['Move', wasd], ['Jump / double jump', keys('jump')], ['Sprint', keys('sprint')],
-        ['Crouch / slide', keys('crouch')], ['Grappling hook', keys('grapple')],
-      ] },
-      { name: 'Combat', rows: [
-        ['Fire', keys('fire')], ['Aim down sights', keys('ads')], ['Reload', keys('reload')],
-        ['Throw grenade (hold to cook)', keys('grenade')], ['Cycle grenade type', keys('grenadeNext')], ['Melee', keys('melee')],
-        ['Select weapon', ['1–' + Math.max(...WEAPON_ORDER.map(id => WEAPONS[id].slot)), 'WHEEL']], ['Last weapon', keys('lastWeapon')],
-      ] },
-      { name: 'Interface', rows: [['Scoreboard (hold)', keys('scoreboard')], ['Pause', ['ESC', 'P']]] },
-    ];
-    this.r.ctlkeys.innerHTML = groups.map(gr => `<div class="k-sec">${gr.name}</div>`
-      + gr.rows.map(([l, ks]) => `<div class="key-row"><span>${l}</span><span class="keys">${ks.map(k => `<kbd>${esc(k)}</kbd>`).join('')}</span></div>`).join('')).join('');
+    const slots = action => Array.from({ length: MAX_KEYS_PER_ACTION }, (_, i) => slot(action, i)).join('');
+    const fixed = [['Pause', ['ESC']], ['Cycle weapons', ['WHEEL']]];
+    this.r.ctlkeys.innerHTML = BIND_GROUPS.map(gr => `<div class="k-sec">${gr.name}</div>`
+      + gr.rows.map(([action, l]) => `<div class="key-row"><span>${esc(l)}</span><span class="keys">${slots(action)}</span></div>`).join('')
+      + (gr.name === 'Interface'
+        ? fixed.map(([l, ks]) => `<div class="key-row fixed"><span>${l}</span><span class="keys">${ks.map(k => `<kbd>${esc(k)}</kbd>`).join('')}</span></div>`).join('')
+        : '')).join('');
+    if (!this._ctlNoteSticky) {
+      this.r.ctlnote.textContent = isDesktopApp()
+        ? 'Click a key slot, then press the new key or mouse button. Esc cancels, Backspace clears the slot.'
+        : 'Click a key slot, then press the new key or mouse button. Esc cancels, Backspace clears. Ctrl, Alt and Win can be bound in the desktop app only.';
+    }
+  }
+
+  /** A note under the Controls screen (kept for a few seconds, then the usual hint returns). */
+  _ctlNote(text) {
+    if (!this.r || !this.r.ctlnote) return;
+    this.r.ctlnote.textContent = text;
+    this._ctlNoteSticky = true;
+    clearTimeout(this._ctlNoteT);
+    this._ctlNoteT = setTimeout(() => {
+      this._ctlNoteSticky = false;
+      if (this.screen === 'controls') this._fillControls();
+    }, 4200);
+  }
+
+  /** Start capturing the new key of a key slot. */
+  _bindStart(btn) {
+    this._binding = { action: btn.dataset.bind, slot: Number(btn.dataset.slot) || 0, at: performance.now() };
+    this._fillControls();
+  }
+
+  /** Stop a capture without a change. */
+  _bindCancel(refresh = true) {
+    if (!this._binding) return;
+    this._binding = null;
+    if (refresh && this.screen === 'controls') this._fillControls();
+  }
+
+  _onBindKey(e) {
+    if (!this._binding) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.code === 'Escape') { this._bindCancel(); return; }
+    if (e.code === 'Backspace' || e.code === 'Delete') { this._bindSet(null); return; }
+    this._bindSet(e.code);
+  }
+
+  _onBindMouse(e) {
+    if (!this._binding || performance.now() - this._binding.at < 120) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this._swallow = { button: e.button, until: performance.now() + 600 };   // the click / context menu this press produces
+    this._bindSet('Mouse' + e.button);
+  }
+
+  /**
+   * Put `code` into the capturing slot (null clears it). The key leaves any other action that had it (one key, one
+   * action); the overrides saved are the actions whose keys now differ from the defaults.
+   */
+  _bindSet(code) {
+    const w = this._binding;
+    this._binding = null;
+    if (!w) return;
+    if (code && !canBind(code)) {
+      this._ctlNote(DESKTOP_ONLY_CODES.has(code)
+        ? `${keyLabel(code)} is kept by the browser (tab shortcuts). Bind it in the KINETIC desktop app.`
+        : `${keyLabel(code)} cannot be bound.`);
+      this._fillControls();
+      return;
+    }
+    const eff = resolveBindings(this.game.settings.get('keyBindings'));
+    const list = eff[w.action].slice();
+    const moved = [];
+    if (code) {
+      for (const a of Object.keys(eff)) {
+        if (a === w.action || !eff[a].includes(code)) continue;
+        eff[a] = eff[a].filter(c => c !== code);
+        moved.push(a);
+      }
+      const j = list.indexOf(code);
+      if (j >= 0) list.splice(j, 1);
+      if (w.slot < list.length) list[w.slot] = code; else list.push(code);
+    } else if (w.slot < list.length) {
+      list.splice(w.slot, 1);
+    }
+    eff[w.action] = list.slice(0, MAX_KEYS_PER_ACTION);
+    const over = {};
+    for (const a of Object.keys(DEFAULT_BINDINGS)) {
+      const d = DEFAULT_BINDINGS[a];
+      if (eff[a].length !== d.length || eff[a].some((c, i) => c !== d[i])) over[a] = eff[a];
+    }
+    this.game.settings.set('keyBindings', over);
+    if (moved.length) this._ctlNote(`${keyLabel(code)} was taken off ${moved.map(a => BIND_LABEL[a] || a).join(', ')}.`);
+    else if (!code) this._ctlNote(`${BIND_LABEL[w.action] || w.action}: key cleared.`);
+    this._fillControls();
   }
 
   _fillPause() {

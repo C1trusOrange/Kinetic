@@ -15,6 +15,8 @@
  *   kineticDesktop.stopServer()               -> Promise<void>
  *   kineticDesktop.serverStatus()             -> Promise<{running, port, ips, urls}>
  *   kineticDesktop.defaultServer              the online server built into this copy (desktop/server.json), or ''
+ *   kineticDesktop.quit()                     -> Promise<void>; closes KINETIC (the main process stops a running server
+ *                                                first, see before-quit in main.js)
  *
  * The window is sandboxed, so this file may require 'electron' only (contextBridge, ipcRenderer): it stays
  * self-contained, and the version and server arrive as command-line arguments added by main.js (additionalArguments).
@@ -58,5 +60,8 @@ contextBridge.exposeInMainWorld('kineticDesktop', {
   },
   serverStatus() {
     return call('relay:status');
+  },
+  async quit() {
+    await call('app:quit');
   },
 });

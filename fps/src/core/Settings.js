@@ -1,6 +1,7 @@
 import { DEFAULT_ARSENAL, sanitizeArsenal, arsenalEquals } from '../ai/BotConfig.js';
 import { XH_DEFAULTS, sanitizeCrosshairSettings, sanitizeCrosshairValue, sanitizeAdsModes, adsModesEqual, normalizeColor } from '../ui/Crosshair.js';
 import { DEFAULT_POOL, DEFAULT_PICK, sanitizePool, sanitizePick, poolEquals, pickEquals } from '../weapons/Loadout.js';
+import { sanitizeBindingOverrides } from './Input.js';
 
 const STORAGE_KEY = 'kinetic.settings.v1';
 
@@ -9,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,      // multiplier on the base look speed
   adsSensitivity: 1.0,   // extra multiplier while aiming down sights (on top of each weapon's own zoom sensitivity)
   invertY: false,
+  keyBindings: {},       // key binding overrides { action: [code, code?] } on top of Input.DEFAULT_BINDINGS (Controls screen)
   // view
   fov: 100,              // horizontal field of view in degrees (converted to vertical per aspect)
   viewBob: true,
@@ -67,7 +69,7 @@ export class Settings {
   constructor() {
     this.data = {
       ...DEFAULT_SETTINGS, botArsenal: { ...DEFAULT_ARSENAL }, xhAds: { ...DEFAULT_SETTINGS.xhAds },
-      loadoutPool: sanitizePool(DEFAULT_POOL), playerLoadout: sanitizePick(DEFAULT_PICK),
+      loadoutPool: sanitizePool(DEFAULT_POOL), playerLoadout: sanitizePick(DEFAULT_PICK), keyBindings: {},
     };
     this._listeners = [];
     this.load();
@@ -85,6 +87,7 @@ export class Settings {
         this.data.botArsenal = sanitizeArsenal(this.data.botArsenal);
         this.data.loadoutPool = sanitizePool(this.data.loadoutPool);
         this.data.playerLoadout = sanitizePick(this.data.playerLoadout);
+        this.data.keyBindings = sanitizeBindingOverrides(this.data.keyBindings);
         // numeric sliders: keep hand-edited / stale values inside the slider ranges so UI labels and rendering agree
         this.data.glow = clampNum(this.data.glow, 0, 1, DEFAULT_SETTINGS.glow);
         this.data.brightness = clampNum(this.data.brightness, 0.7, 1.3, DEFAULT_SETTINGS.brightness);
@@ -128,6 +131,9 @@ export class Settings {
     } else if (key === 'playerLoadout') {
       value = sanitizePick(value);
       if (pickEquals(this.data.playerLoadout, value)) return;
+    } else if (key === 'keyBindings') {
+      value = sanitizeBindingOverrides(value);
+      if (JSON.stringify(value) === JSON.stringify(this.data.keyBindings)) return;
     } else if (COLOR_KEYS.includes(key)) {
       value = normalizeColor(value) || DEFAULT_SETTINGS[key];
       if (this.data[key] === value) return;

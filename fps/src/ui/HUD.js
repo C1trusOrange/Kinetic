@@ -8,7 +8,7 @@ import { clamp, damp, smoothstep, DEG } from '../core/utils.js';
 import { TEAM_BLUE, TEAM_RED, TEAM_NAMES, TEAM_COLORS, WEAPON_IDS, SPAWN_PROTECTION, RESPAWN_DELAY, isTeamMode } from '../core/constants.js';
 import { weaponName, GRENADE, WEAPONS, GRENADE_TYPES, GRENADE_ORDER } from '../weapons/WeaponDefs.js';
 import { weaponIcon, ICON } from './Icons.js';
-import { esc, hexOf, fmtTime, ordinal } from './dom.js';
+import { esc, hexOf, fmtTime, ordinal, keyLabel } from './dom.js';
 import { scoreboardHTML, scoreboardSignature } from './Scoreboard.js';
 import { ModeHUD, modeLabel } from './ModeHUD.js';
 import { Nameplates } from './Nameplates.js';
@@ -121,7 +121,7 @@ const TEMPLATE = () => `
 
 <div class="hud-ammo k-cut" data-r="ammo">
   <div class="am-top"><span class="am-name" data-r="wname">AR-7 PULSE</span>
-    <span class="am-gren" data-r="gren"><span class="g-others" data-r="gothers">${GRENADE_ORDER.map(t => `<em data-t="${t}" style="--gc:${gHex(t)}"><s></s><b>0</b></em>`).join('')}</span><span class="g-ico" data-r="gico">${ICON.grenade}</span><span class="g-pips">${'<i></i>'.repeat(GRENADE_PIPS)}</span><kbd>G</kbd><kbd class="g-x">X</kbd></span></div>
+    <span class="am-gren" data-r="gren"><span class="g-others" data-r="gothers">${GRENADE_ORDER.map(t => `<em data-t="${t}" style="--gc:${gHex(t)}"><s></s><b>0</b></em>`).join('')}</span><span class="g-ico" data-r="gico">${ICON.grenade}</span><span class="g-pips">${'<i></i>'.repeat(GRENADE_PIPS)}</span><kbd data-r="kgren">G</kbd><kbd class="g-x" data-r="kgnext">X</kbd></span></div>
   <div class="am-main"><b class="am-mag" data-r="mag">0</b><span class="am-sep">/</span><span class="am-res" data-r="res">0</span></div>
   <div class="am-rel"><i data-r="relbar"></i></div>
   <div class="am-slots" data-r="slots">${WEAPON_IDS.map((id, i) =>
@@ -131,7 +131,7 @@ const TEMPLATE = () => `
 <div class="hud-move" data-r="move">
   <div class="chips" data-r="chips"><span data-k="sprint">SPRINT</span><span data-k="slide">SLIDE</span><span data-k="wall">WALL-RUN</span><span data-k="grapple">GRAPPLE</span><span data-k="mantle">MANTLE</span></div>
   <div class="mv-row">
-    <div class="grap" data-r="grap"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" data-r="grarc" cx="50" cy="50" r="42" pathLength="100" transform="rotate(-90 50 50)"/></svg><span class="g-in">${ICON.grapple}</span><kbd>E</kbd></div>
+    <div class="grap" data-r="grap"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" data-r="grarc" cx="50" cy="50" r="42" pathLength="100" transform="rotate(-90 50 50)"/></svg><span class="g-in">${ICON.grapple}</span><kbd data-r="kgrap">E</kbd></div>
     <div class="spd" data-r="spd"><div class="spd-num"><b data-r="spdnum">0</b><small>KM/H</small></div>
       <div class="spd-bar"><i data-r="spdfill"></i><s></s><s></s><s></s><s></s></div></div>
   </div>
@@ -250,10 +250,14 @@ export class HUD {
       ev.on('match:end', m => this._onMatchEnd(m)),
       ev.on('player:grapple', e => this._onGrapple(e)),
       ev.on('resize', e => { this._h = (e && e.height) || window.innerHeight || 720; this._applyCrosshair(); }),
-      this.game.settings.onChange(key => { if (XH_KEYS.includes(key)) this._applyCrosshair(); }),
+      this.game.settings.onChange(key => {
+        if (XH_KEYS.includes(key)) this._applyCrosshair();
+        else if (key === 'keyBindings') this._syncKeys();
+      }),
     );
     this._h = window.innerHeight || 720;
     this._applyCrosshair();
+    this._syncKeys();
     this.modeHud.init();
   }
 
@@ -1166,6 +1170,23 @@ export class HUD {
     const lim = m.mode === 'escalation' ? 'FIRST TO FINISH THE LADDER'
       : m.scoreLimit ? (isTeamMode(m.mode) ? 'FIRST TEAM TO ' : 'FIRST TO ') + m.scoreLimit + (m.mode === 'koth' ? ' POINTS' : '') : 'NO SCORE LIMIT';
     e.boardinfo.textContent = `${(m.mapName || '').toUpperCase()} · ${modeLabel(m.mode)} · ${lim}`;
+  }
+
+  /** Key hints on the HUD (grenade, grenade type, grapple) follow the player's own bindings (Controls screen). */
+  _syncKeys() {
+    const b = this.game.input && this.game.input.bindings;
+    if (!b) return;
+    const first = action => (b[action] && b[action].length ? keyLabel(b[action][0]) : '');
+    const set = (el, action) => {
+      if (!el) return;
+      const t = first(action);
+      el.textContent = t;
+      el.style.display = t ? '' : 'none';
+    };
+    set(this.e.kgren, 'grenade');
+    set(this.e.kgnext, 'grenadeNext');
+    set(this.e.kgrap, 'grapple');
+    this._slotId = null;   // the weapon strip's key labels are rebuilt on its next refresh
   }
 
   _updateHints(rdt, p) {

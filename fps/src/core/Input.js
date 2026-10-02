@@ -53,7 +53,79 @@ export const DEFAULT_BINDINGS = {
   scoreboard: ['Tab'],
 };
 
-/** Keys whose browser default action must be suppressed while playing. */
+/**
+ * Key binding overrides (the Controls screen, settings.keyBindings): `{ action: [code, ...] }` for the actions whose keys
+ * differ from DEFAULT_BINDINGS, at most MAX_KEYS_PER_ACTION codes each (an empty list leaves the action unbound).
+ * resolveBindings() merges them over the defaults; Input.applyBindings() makes them live.
+ */
+export const MAX_KEYS_PER_ACTION = 2;
+
+/** Codes nobody may bind: Esc opens the menu and releases the pointer lock; F11 / F12 are fullscreen / dev tools. */
+const RESERVED_CODES = new Set(['Escape', 'F11', 'F12']);
+
+/**
+ * Codes a browser keeps for itself (Ctrl+W closes the tab, Ctrl+T opens one, the Windows key opens the start menu, F5
+ * reloads): bindable in the desktop app only, whose window has no menu and therefore no such shortcuts.
+ */
+export const DESKTOP_ONLY_CODES = new Set(['ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight', 'AltLeft', 'AltRight', 'ContextMenu', 'F5']);
+
+/** True when running inside the desktop (Electron) app. */
+export function isDesktopApp() {
+  return typeof window !== 'undefined' && !!(window.kineticDesktop && window.kineticDesktop.isDesktop);
+}
+
+/**
+ * True when `code` (a KeyboardEvent.code or 'Mouse0'..'Mouse4') may be bound.
+ * @param {string} code
+ * @param {boolean} [desktop] the desktop app (default: detected)
+ */
+export function canBind(code, desktop = isDesktopApp()) {
+  if (typeof code !== 'string' || code.length < 2 || code.length > 24 || !/^[A-Za-z0-9]+$/.test(code)) return false;
+  if (code.startsWith('Mouse')) return /^Mouse[0-4]$/.test(code);
+  if (RESERVED_CODES.has(code)) return false;
+  return desktop || !DESKTOP_ONLY_CODES.has(code);
+}
+
+/**
+ * Defensive normaliser for saved binding overrides: known actions only, each a list of unique bindable codes (at most
+ * MAX_KEYS_PER_ACTION); entries equal to the default are dropped, so the result only holds real changes.
+ * @param {*} input
+ * @param {boolean} [desktop]
+ * @returns {Record<string, string[]>}
+ */
+export function sanitizeBindingOverrides(input, desktop = isDesktopApp()) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const action of Object.keys(DEFAULT_BINDINGS)) {
+    if (!Object.hasOwn(input, action) || !Array.isArray(input[action])) continue;
+    const list = [];
+    for (const c of input[action]) if (canBind(c, desktop) && !list.includes(c) && list.length < MAX_KEYS_PER_ACTION) list.push(c);
+    const dflt = DEFAULT_BINDINGS[action];
+    if (list.length === dflt.length && list.every((c, i) => c === dflt[i])) continue;
+    out[action] = list;
+  }
+  return out;
+}
+
+/**
+ * Effective bindings: a fresh copy of DEFAULT_BINDINGS with the (sanitised) overrides applied. A code moved to another
+ * action by an override is taken off the default action that had it, so one key never drives two actions.
+ * @param {*} overrides
+ * @param {boolean} [desktop]
+ * @returns {Record<string, string[]>}
+ */
+export function resolveBindings(overrides, desktop = isDesktopApp()) {
+  const o = sanitizeBindingOverrides(overrides, desktop);
+  const out = {};
+  const claimed = new Set();
+  for (const action of Object.keys(o)) for (const c of o[action]) claimed.add(c);
+  for (const action of Object.keys(DEFAULT_BINDINGS)) {
+    out[action] = Object.hasOwn(o, action) ? o[action].slice() : DEFAULT_BINDINGS[action].filter(c => !claimed.has(c));
+  }
+  return out;
+}
+
+/** Keys whose browser default action must be suppressed while playing (plus every bound key, see applyBindings). */
 const CAPTURED_CODES = new Set([
   'Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'KeyC', 'KeyE', 'KeyG', 'KeyX', 'KeyQ', 'KeyR', 'KeyV', 'KeyF', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9',
@@ -125,6 +197,8 @@ export class Input {
     this.game = game;
     this.element = element;
     this.bindings = JSON.parse(JSON.stringify(DEFAULT_BINDINGS));
+    /** Codes whose browser default is suppressed while playing: CAPTURED_CODES + every bound key (applyBindings). */
+    this._captured = new Set(CAPTURED_CODES);
 
     /** When false, all actions read as released and look deltas are discarded. */
     this.enabled = true;
@@ -187,14 +261,14 @@ export class Input {
     const el = this.element;
 
     window.addEventListener('keydown', e => {
-      if (this.capture && (CAPTURED_CODES.has(e.code))) e.preventDefault();
+      if (this.capture && this._captured.has(e.code)) e.preventDefault();
       if (e.repeat || this.down.has(e.code)) return;
       this.down.add(e.code);
       this._push(e.code, true, stamp(e), false, 0);
     });
 
     window.addEventListener('keyup', e => {
-      if (this.capture && CAPTURED_CODES.has(e.code)) e.preventDefault();
+      if (this.capture && this._captured.has(e.code)) e.preventDefault();
       if (!this.down.has(e.code)) return;
       this.down.delete(e.code);
       this._push(e.code, false, stamp(e), false, 0);
@@ -321,6 +395,20 @@ export class Input {
     const w = this.wheel + whole;
     this.wheel = w > WHEEL_MAX_STEPS ? WHEEL_MAX_STEPS : w < -WHEEL_MAX_STEPS ? -WHEEL_MAX_STEPS : w;
     this.wheelTime = e.t / 1000;
+  }
+
+  // ---------------------------------------------------------------- bindings
+
+  /**
+   * Make key binding overrides live (settings.keyBindings, see resolveBindings). Held keys keep their physical state; an
+   * action whose key changed simply reads the new key from the next query on.
+   * @param {*} overrides
+   */
+  applyBindings(overrides) {
+    this.bindings = resolveBindings(overrides);
+    const cap = new Set(CAPTURED_CODES);
+    for (const codes of Object.values(this.bindings)) for (const c of codes) if (!c.startsWith('Mouse')) cap.add(c);
+    this._captured = cap;
   }
 
   // ---------------------------------------------------------------- pointer lock

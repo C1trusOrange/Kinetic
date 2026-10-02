@@ -48,7 +48,8 @@ anything this document summarises.
 * Play: `play.bat` (or `python tools/serve.py 8000`) → http://localhost:8000
 * Desktop build (Electron, `desktop/main.js`; needs Node.js): `npm install` once, then `npm start` to run it
   (F11 fullscreen, F12 DevTools) and `npm run package` for `dist/KINETIC-win32-x64.zip`, the copy to hand to
-  friends (unzip, run `KINETIC.exe`). It serves `index.html`, `style.css`, `src/`, `vendor/`, `music/` and `fonts/` over
+  friends (unzip, run `KINETIC.exe`). The main menu and the pause menu show a **Quit game** button there (two clicks; `kineticDesktop.quit()` →
+  IPC `app:quit`, which stops a running relay before the app exits). It serves `index.html`, `style.css`, `src/`, `vendor/`, `music/` and `fonts/` over
   `kinetic://game/`; nothing else is packaged, and the package keeps only the vendor files the game imports.
 * Music: the game plays `music/*.ogg` (Opus 128 kbps). After replacing a `.wav` master, re-encode it with the bundled
   ffmpeg: `node_modules/ffmpeg-static/ffmpeg.exe -i music/kinetic_menu.wav -c:a libopus -b:a 128k music/kinetic_menu.ogg`.
@@ -139,7 +140,13 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 * **Input** (`game.input`): actions `forward back left right jump crouch sprint fire ads reload grenade grapple melee weapon1..weapon9 lastWeapon scoreboard` (the key of a weapon is its `slot`);
   `action(name)` held, `actionPressed(name)`, `actionReleased(name)`, `consumeLook() → {x, y}` raw mouse counts
   (**only Player calls this**; radians = counts × `BASE_LOOK_SPEED` (0.0022) × `settings.sensitivity` × `player.lookScale`; +x turns right → yaw decreases; +y looks down unless `invertY`), `wheel` (+1 next / -1 prev this frame),
-  `locked`, `enabled`. Bindings: WASD, Space, C crouch/slide, Shift sprint, LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by slot), Q last weapon, Tab scores.
+  `locked`, `enabled`. Default bindings: WASD, Space, C crouch/slide, Shift sprint, LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by slot), Q last weapon, Tab scores.
+  **Rebinding**: `settings.keyBindings` holds overrides `{action: [code, code?]}` (≤ `MAX_KEYS_PER_ACTION` = 2, only the actions that differ
+  from `DEFAULT_BINDINGS`); `input.applyBindings(overrides)` (Game: at start and on change) = `resolveBindings` (defaults + overrides, a code
+  an override takes leaves its default action) and suppresses the browser default of every bound key while playing. `canBind(code)`:
+  Esc / F11 / F12 never; `DESKTOP_ONLY_CODES` (Ctrl, Alt, Win, Menu, F5 — browser shortcuts like Ctrl+W) only in the desktop app
+  (`isDesktopApp()`, its window has no menu and so no accelerators). The Controls screen edits them (two slots per action, click + press,
+  Esc cancels, Backspace clears; a key moves off any other action; Reset keys); HUD key hints follow them.
 * **Settings** (`game.settings`): `get(k)`, `set(k, v)`, `onChange(fn)`; keys in `DEFAULT_SETTINGS` (sensitivity, invertY, fov (horizontal deg), viewBob, showFps, quality, masterVolume, playerName, map, mode, bots, difficulty, scoreLimit, timeLimit, glow (0..1 bloom amount, default 0.65), brightness (0.7..1.3 exposure multiplier), botArsenal (per-weapon bot spawn frequency, see `ai/BotConfig.js`)).
 * **Entity** (`src/core/Entity.js`) — base of Player and Bot. Fields: `id, name, team, isPlayer, isBot, color (THREE.Color), alive, health, maxHealth, armor, maxArmor, god, position, velocity, yaw, pitch, radius, height, eyeHeight, onGround, kills, deaths, streak, respawnAt, spawnProtectedUntil, lastAttacker, lastDamageTime, lastLaunchTime`.
   Methods: `getEyePosition(out)`, `getChestPosition(out)`, `getAimDirection(out)`, `getHitboxes()` (head sphere / body capsule / legs capsule, derived from position+height), `takeDamage(info)` (armor absorbs 60%), `heal(n)`, `addArmor(n)`, `applyImpulse(v)`, `launch(v)`, `giveWeapon(id)`, `addAmmo(id|null, fraction)`, `addGrenades(n)` (→ bool consumed), `isProtected()`, `spawn(position, yaw)`, `onDeath(info)`, `update(dt)`.

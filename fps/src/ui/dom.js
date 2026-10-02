@@ -52,9 +52,18 @@ export function keyLabel(code) {
     const n = parseInt(code.slice(5), 10);
     return n === 0 ? 'LMB' : n === 1 ? 'MMB' : n === 2 ? 'RMB' : 'MOUSE ' + (n + 1);
   }
+  if (code.startsWith('Numpad')) {
+    const k = code.slice(6);
+    const sym = { Add: '+', Subtract: '-', Multiply: '*', Divide: '/', Decimal: '.', Enter: 'ENTER', Equal: '=', Comma: ',' };
+    return 'NUM ' + (sym[k] || k.toUpperCase());
+  }
   const map = {
-    Space: 'SPACE', ShiftLeft: 'SHIFT', ShiftRight: 'SHIFT', ControlLeft: 'CTRL', ControlRight: 'CTRL',
-    AltLeft: 'ALT', AltRight: 'ALT', Tab: 'TAB', Escape: 'ESC', Enter: 'ENTER', Backquote: '`',
+    Space: 'SPACE', ShiftLeft: 'SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'CTRL', ControlRight: 'R-CTRL',
+    AltLeft: 'ALT', AltRight: 'R-ALT', MetaLeft: 'WIN', MetaRight: 'WIN', ContextMenu: 'MENU',
+    Tab: 'TAB', Escape: 'ESC', Enter: 'ENTER', Backquote: '`', CapsLock: 'CAPS', Backspace: 'BKSP',
+    Delete: 'DEL', Insert: 'INS', Home: 'HOME', End: 'END', PageUp: 'PGUP', PageDown: 'PGDN',
+    Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', IntlBackslash: '\\', Semicolon: ';',
+    Quote: "'", Comma: ',', Period: '.', Slash: '/',
     ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
   };
   return map[code] || code.toUpperCase();

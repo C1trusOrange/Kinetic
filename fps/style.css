@@ -656,6 +656,18 @@ kbd {
 .ctl-keys .k-sec:not(:first-child) { margin-top: 1.2em; }
 .key-row { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: 0.3em 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font: 600 0.92em var(--k-font); letter-spacing: 0.03em; color: #cfe0ee; }
 .keys { display: flex; gap: 0.3em; flex-shrink: 0; }
+/* rebindable key slots (Controls screen): click, then press the new key */
+.ctl-body { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
+.ctl-keys, .ctl-tips { max-height: 100%; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(61, 224, 255, 0.35) transparent; }
+.ctl-tips { padding-right: 0.4em; }
+.ctl-keys .kb { appearance: none; min-width: 4.6em; padding: 0.18em 0.55em; font: 700 0.8em/1.45 var(--k-font); letter-spacing: 0.06em; color: #d5f2ff; text-align: center;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.22); border-bottom-width: 2px; border-radius: 3px; cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+.ctl-keys .kb:hover, .ctl-keys .kb:focus-visible { outline: none; background: rgba(61, 224, 255, 0.16); border-color: rgba(61, 224, 255, 0.6); }
+.ctl-keys .kb.empty { color: rgba(213, 242, 255, 0.35); }
+.ctl-keys .kb.wait { color: #061018; background: var(--k-cyan); border-color: var(--k-cyan); animation: kb-wait 0.9s ease-in-out infinite; }
+@keyframes kb-wait { 50% { filter: brightness(1.35); } }
+.key-row.fixed { color: var(--k-dim); }
+.ctl-note { letter-spacing: 0.08em; text-transform: none; }
 .tip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
 .tip { --cut: 0.6em; --fill: rgba(6, 12, 22, 0.72); display: flex; gap: 0.9em; padding: 0.75em 1em 0.8em 0.8em; }
 .tip-art { flex: 0 0 5.6em; color: var(--k-cyan); padding-top: 0.2em; }

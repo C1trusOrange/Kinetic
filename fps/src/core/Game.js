@@ -80,6 +80,7 @@ export class Game {
 
     // Subsystems. Constructors must not touch other subsystems (they may not exist yet).
     this.input = new Input(this, this.renderer.domElement);
+    this.input.applyBindings(this.settings.get('keyBindings'));   // the player's own keys (Controls screen)
     this.audio = new AudioSystem(this);
     this.combat = new Combat(this);
     this.effects = new Effects(this);
@@ -263,6 +264,7 @@ export class Game {
       else if (key === 'quality') this._applyQualitySetting();
       else if (key === 'renderScale') this._onResize();
       else if (key === 'lowLatency') this.frameLimiter.setEnabled(value !== false);
+      else if (key === 'keyBindings') this.input.applyBindings(value);
       else if (key === 'masterVolume') this.audio.setMasterVolume(value);
       else if (key === 'musicVolume') this.audio.setMusicVolume(value);
       else if (key === 'glow') this._applyBloomSettings();

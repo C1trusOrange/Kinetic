@@ -182,6 +182,11 @@ function registerIpc() {
     return {};
   }));
   ipcMain.handle('relay:status', reply(async () => relayStatus()));
+  // the menu's Quit game button: answer first, then quit (before-quit stops a running relay)
+  ipcMain.handle('app:quit', reply(async () => {
+    setTimeout(() => app.quit(), 0);
+    return {};
+  }));
 }
 
 // ------------------------------------------------------------------------------------------------ window

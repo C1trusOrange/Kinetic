@@ -199,7 +199,7 @@ async function run(win) {
     if (!line(ok, label, detail)) failed++;
   };
   check(out.origin === 'kinetic://game', 'page origin', `${out.origin} (secure context: ${out.secureContext})`);
-  check(!!out.api && out.api.isDesktop === true && /^\d+\.\d+\.\d+/.test(out.api.version), 'preload api',
+  check(!!out.api && out.api.isDesktop === true && /^\d+\.\d+\.\d+/.test(out.api.version) && out.api.keys.includes('quit'), 'preload api',
     out.api ? `version ${out.api.version}, ${out.api.keys.join(',')}` : 'window.kineticDesktop is missing');
   if (!out.api) {
     console.log(`console: ${consoleLines.join(' | ')}`);
