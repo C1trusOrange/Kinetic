@@ -70,6 +70,7 @@ export class Entity {
     this.streak = 0;
     /** Escalation: index into the weapon ladder. King of the Hill: seconds spent alive inside the live zone. */
     this.tier = 0;
+    this.tierKills = 0;   // Escalation: kills on the current tier
     this.zoneTime = 0;
 
     // bookkeeping (game.time based)

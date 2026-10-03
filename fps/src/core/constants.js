@@ -52,6 +52,9 @@ export const isTeamMode = m => m === 'tdm' || m === 'koth';
  */
 export const ESCALATION_LADDER = ['pistol', 'smg', 'shotgun', 'rifle', 'arc', 'sniper', 'rocket', 'rail'];
 
+/** Escalation: kills needed on each weapon to move up the ladder (on the last weapon: to win). */
+export const ESCALATION_KILLS = 2;
+
 /** King of the Hill tuning (seconds / metres). */
 export const HILL = {
   firstDelay: 8,     // match start -> first zone goes live

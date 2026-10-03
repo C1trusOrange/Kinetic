@@ -1,23 +1,26 @@
 // Rules of the two objective modes, kept out of Game.js:
 //
 //   Escalation ('escalation')  FFA gun game. Everybody climbs the same weapon ladder (ESCALATION_LADDER, filtered to the
-//                              weapons that exist). A kill promotes the killer one tier (weapon replaced, +35 health,
-//                              +1 grenade); the victim of a melee kill and anybody who suicides drops a tier. A kill made
-//                              on the last tier wins the match. Weapon pads are switched off.
+//                              weapons that exist). ESCALATION_KILLS kills on a tier promote the killer one tier (weapon
+//                              replaced, +35 health, +1 grenade; the count starts again); the victim of a melee kill and
+//                              anybody who suicides drops a tier. ESCALATION_KILLS kills on the last tier win the match.
+//                              Weapon pads are switched off.
 //   King of the Hill ('koth')  Blue vs Red. One control zone is live at a time and rotates through the map's zones
 //                              (def.zones, or auto-picked spots). Uncontested holding scores a team point every
 //                              HILL.tick seconds; a kill whose victim stood in the live zone is worth a bonus point.
 //
 // Game.js calls: onMatchStart(match) (after the bots exist, before anyone spawns), update(dt), onDeath(info),
-// clear(), pickWinner(match). Bots / weapons ask loadoutFor(), targetBias(), objectiveGoal(), holdPosition(),
+// clear(), pickWinner(match). An online client calls onNetMatchStart(match) instead: the host runs the rules and
+// net/NetModes.js mirrors them here (King of the Hill: the hill state and zone visuals; Escalation: tiers and kills). Bots / weapons ask loadoutFor(), targetBias(), objectiveGoal(), holdPosition(),
 // suppressChase(). loadoutFor() is the single spawn-loadout resolver (weapons/Loadout.js shape): the Escalation ladder
 // for everybody, else humans (any non-bot, local or remote) get the match pool + their own pick, bots get null (they
 // keep the Bot arsenal). Events on game.events:
 //   'esc:tier'  { entity, tier, delta, weapon, cause }   'esc:final' { entity }
+//   'esc:kill'  { entity, tier, kills, need, weapon, cause }   (a kill that counts on the tier but does not promote)
 //   'hill:move' { zone, index }   'hill:preview' { next }   'hill:relocate' { next }   'hill:capture' { team, prev, zone }
 //   'hill:contested' { zone }     'hill:neutral' { prev }   'hill:score' { team, total, n, reason }
 
-import { ESCALATION_LADDER, HILL } from './constants.js';
+import { ESCALATION_LADDER, ESCALATION_KILLS, HILL } from './constants.js';
 import { WEAPONS } from '../weapons/WeaponDefs.js';
 import { escalationLoadout, resolveFor } from '../weapons/Loadout.js';
 import { Zones, zoneContains, zonePoint } from '../world/Zones.js';
@@ -39,8 +42,9 @@ class EscalationMode {
     if (this.ladder.length < 2) this.ladder = Object.keys(WEAPONS);
     this.winner = null;
     match.ladder = this.ladder;
+    match.killsPerTier = ESCALATION_KILLS;
     match.scoreLimit = this.ladder.length;   // read-only in the menu: the ladder length
-    for (const e of this.game.entities) e.tier = 0;
+    for (const e of this.game.entities) { e.tier = 0; e.tierKills = 0; }
   }
 
   weaponFor(tier) {
@@ -65,12 +69,20 @@ class EscalationMode {
       this._setTier(victim, victim.tier - 1, -1, weapon, 'suicide');
       return;
     }
-    if (this.isFinal(attacker)) {
-      this.winner = attacker;
-      this.game.endMatch('ladder');
-      return;
+    const cause = weapon === 'melee' ? 'humiliation' : 'kill';
+    attacker.tierKills = (attacker.tierKills | 0) + 1;
+    if (attacker.tierKills >= ESCALATION_KILLS) {
+      if (this.isFinal(attacker)) {
+        this.winner = attacker;
+        this.game.endMatch('ladder');
+        return;
+      }
+      this._setTier(attacker, attacker.tier + 1, +1, weapon, cause);
+    } else {
+      this.game.events.emit('esc:kill', {
+        entity: attacker, tier: attacker.tier, kills: attacker.tierKills, need: ESCALATION_KILLS, weapon: this.weaponFor(attacker.tier), cause,
+      });
     }
-    this._setTier(attacker, attacker.tier + 1, +1, weapon, weapon === 'melee' ? 'humiliation' : 'kill');
     if (weapon === 'melee') this._setTier(victim, victim.tier - 1, -1, weapon, 'humiliated');
   }
 
@@ -79,6 +91,7 @@ class EscalationMode {
     tier = clamp(tier, 0, last);
     if (tier === entity.tier) return;
     entity.tier = tier;
+    entity.tierKills = 0;   // a new weapon: the count starts again
     const id = this.ladder[tier];
     if (entity.alive) {
       // the dead get their loadout from loadoutFor() when they respawn
@@ -108,9 +121,9 @@ class EscalationMode {
   pickWinner(match) {
     if (match.reason === 'ladder' && this.winner) return this.winner;
     let best = null;
-    for (const e of this.game.entities) {
-      if (!best || e.tier > best.tier || (e.tier === best.tier && (e.kills > best.kills || (e.kills === best.kills && e.deaths < best.deaths)))) best = e;
-    }
+    // time / score limit: the highest tier, then the most kills on it, then kills / deaths
+    const ahead = (e, b) => e.tier - b.tier || (e.tierKills | 0) - (b.tierKills | 0) || e.kills - b.kills || b.deaths - e.deaths;
+    for (const e of this.game.entities) if (!best || ahead(e, best) > 0) best = e;
     return best;
   }
 }
@@ -124,6 +137,8 @@ class KothMode {
     /** Live state, also exposed as match.koth (HUD, tests). */
     this.s = null;
     this.on = false;
+    /** Online client: the host runs the hill, this machine only shows it (applyNet). */
+    this.mirror = false;
   }
 
   /** The live zone or null (before the first zone goes live / while relocating). */
@@ -161,14 +176,50 @@ class KothMode {
     this._push();
   }
 
+  /**
+   * Online client: show the host's hill. The zone list is resolved from the same map (same order as on the host);
+   * the state arrives with every snapshot (applyNet), the hill:* events as the host's messages.
+   */
+  startMirror(match) {
+    const list = this.zones.load(this.game.world);
+    this.on = list.length > 0;
+    this.mirror = true;
+    this.s = match.koth = {
+      zones: list, index: 0, phase: 'countdown', t: 0, left: HILL.firstDelay, previewed: false,
+      owner: 0, contested: false, progress: 0, presence: { 1: 0, 2: 0 },
+    };
+    this._push();
+  }
+
+  /** Client: the host's hill state from a snapshot (`age` = seconds since the host sent it). */
+  applyNet(st, age = 0) {
+    const s = this.s;
+    if (!this.mirror || !s) return;
+    s.index = Math.max(0, Math.min(st.index | 0, s.zones.length - 1));
+    s.phase = st.phase;
+    s.left = Math.max(0, st.left - Math.max(0, age));
+    s.owner = st.owner | 0;
+    s.contested = !!st.contested;
+    s.progress = st.progress;
+    s.previewed = !!st.previewed;
+    s.presence[1] = st.presence[0] | 0;
+    s.presence[2] = st.presence[1] | 0;
+    this._push();
+  }
+
   clear() {
     this.on = false;
+    this.mirror = false;
     this.s = null;
     this.zones.clear();
   }
 
   update(dt) {
     const s = this.s, m = this.game.match;
+    if (this.mirror) {   // the clock runs on between snapshots; everything else comes from the host
+      if (s && m && !m.over) s.left = Math.max(0, s.left - dt);
+      return;
+    }
     if (!this.on || !s || !m || m.over) return;
     s.t += dt;
     if (s.phase === 'countdown') {
@@ -449,6 +500,19 @@ export class Modes {
     } else if (match.mode === 'koth') {
       this.mode = 'koth';
       this.koth.onMatchStart(match);
+    }
+  }
+
+  /**
+   * Online client, instead of onMatchStart: the host runs the rules; this machine mirrors them (net/NetModes.js):
+   * Escalation tiers / kills arrive as events, King of the Hill state with every snapshot.
+   */
+  onNetMatchStart(match) {
+    this.clear();
+    if (match.mode === 'escalation') this.mode = 'escalation';
+    else if (match.mode === 'koth') {
+      this.mode = 'koth';
+      this.koth.startMirror(match);
     }
   }
 

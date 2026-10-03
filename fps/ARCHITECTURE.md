@@ -627,7 +627,11 @@ body + derived presentation: pose, footsteps, loops, rope; `Avatar.decorators`);
 dmg/death/spawn/pk/exp/shove/splat/reflect + snapshot section 1, pickups); `FxMirror` (one-shot effects / positional
 sounds captured in windows and replayed on the entity timeline); `NetArsenal` (projectile ids + section 2, client
 actions rocket/nade/cook/gale executed by the host, predicted own rockets, client vortex pull, Tempest beam decorator);
-`NetModes` (stub); `HostTicker` (Worker tick); `Teams`; `NetEm` (test network impairment, `?netem=`); `ui/NetMenu`
+`NetModes` (objective modes online: snapshot section 3 = the King of the Hill state every snapshot, hill:* and
+esc:tier / esc:kill / esc:final events as messages; clients run `Modes.onNetMatchStart` = a mirror: the same zone list,
+the host's state, visuals / HUD / markers drawn locally, tiers and kills on every fighter incl. the own one);
+`HostTicker` (Worker tick); `Teams` (`planMatch`: host assignments first, any split; the rest balance around them);
+`NetEm` (test network impairment, `?netem=`); `ui/NetMenu`
 (hub, lobby, online pause / end variants); `ui/Nameplates` (tags over other humans: teammates within 80 m, enemies only
 in sight within 60 m). Storm (Stratos): the host picks every strike and sends `storm {rod, warn}`; clients run that
 strike locally (warning, bolt, no damage) and never pick their own; storm effects are not mirrored.
@@ -673,7 +677,9 @@ whose link goes silent for 2.5 s is held out of play (no death) until it reports
 desktop/relay.js; `--hide P:T:D` minimizes a window, `--close P:T`, `--relay k=v`), `python tools/mp_check.py <out>
 --expect <suite>`, all suites: `bash tools/mp/run_all.sh [--node-relay]` (move, smoke, hostloop, session, duel,
 latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher / Ion Blade hits,
-mapban = a called-off vote then a vote with a changed ban and an early close, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
+mapban = a called-off vote then a vote with a changed ban and an early close, koth = host-assigned teams + the
+client's hill against the host's, escalation = the client's climb at two kills per weapon (events, own tier, ladder
+HUD), menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
 Node relay). Unit tests: `python tools/run.py tools/mp/unit.html --wait "window.__UNIT__ && window.__UNIT__.done"
 --eval window.__UNIT__`. Relay: `python tools/test_relay_node.py`, `python tools/test_netserver.py`. Online server
 installer: `python tools/test_install.py` (install.sh against a stand-in root with stub system commands). Desktop
@@ -690,8 +696,9 @@ shell, incl. an online relay from `kinetic://game`: `KINETIC_SELFTEST=1 npx elec
 * A joined human's snapshot state is its report evaluated at the snapshot's time (≤ one report interval of extrapolation),
   not the raw report stamped with the build time.
 * Teleport detection allows 0.75 m beyond the implied-speed rule (step-ups, mantles).
-* Not built yet: the rest of mp-modes (King of the Hill zones / scores and Escalation tier events on clients, rejoin
-  keeping the slot; storm strikes are done), most mp-ui polish (net status, team columns, kick button, settings code,
+* Team modes: the lobby shows every player's team as START will make it; the host clicks a player's team to move
+  them (`net.assignTeam(peer, team)`, kept across matches, any split; bots even the sides).
+* Not built yet: rejoin keeping the slot, most mp-ui polish (net status, team columns, kick button, settings code,
   host performance hints), predicted own grenades, Javelin charge glow on avatars.
 
 ---

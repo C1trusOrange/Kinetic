@@ -412,6 +412,7 @@ export class NetClient {
       a.deaths = ent.deaths | 0;
       a.streak = ent.streak | 0;
       a.tier = ent.tier | 0;
+      a.tierKills = ent.tk | 0;
       a.zoneTime = ent.zoneTime || 0;
       a.netHold = !!ent.hold;
       if (ent.alive && readVec(ent.pos, _v)) a.spawn(_v, Number(ent.yaw) || 0);

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs every multiplayer suite and checks each one (from fps/; ~10 minutes; exit code = number of failed suites).
-# Suites: move smoke hostloop session duel latejoin arsenal weapons2 mapban menu (menu always uses the Node relay).
+# Suites: move smoke hostloop session duel latejoin arsenal weapons2 mapban koth escalation menu (menu always uses the
+# Node relay).
 #   bash tools/mp/run_all.sh                 the Python relay (tools/serve.py, as in the browser version)
 #   bash tools/mp/run_all.sh --node-relay    the desktop app's Node relay (desktop/relay.js)
 #   bash tools/mp/run_all.sh --node-relay move duel   only these suites
@@ -52,6 +53,12 @@ run mapban \
   --page "index.html?$C/mapban.js&net=host&room={room}&players=3&map=sandbox&bots=0&mode=ffa&mapvote=ban&duration=6" \
   --page "index.html?$C/mapban.js&net=join&room={room}&name=C1&duration=6" \
   --page "index.html?$C/mapban.js&net=join&room={room}&name=C2&duration=6"
+run koth \
+  --page "index.html?$C/koth.js&net=host&room={room}&players=99&map=sandbox&bots=2&mode=koth&duration=22" \
+  --page "index.html?$C/koth.js&net=join&room={room}&name=C1&duration=22"
+run escalation \
+  --page "index.html?$C/escalation.js&net=host&room={room}&players=2&map=sandbox&bots=0&mode=escalation&duration=24" \
+  --page "index.html?$C/escalation.js&net=join&room={room}&name=C1&duration=24"
 # hosting on an online server through the menus (tools/mp/menu_online.js): always on the Node relay, set up as
 # server/install.sh sets one up (host key, rooms unlisted, no LAN info)
 MENU_WAIT="window.__GAME__ && (window.__MENU_RUN__ || (window.__MENU_RUN__ = import('/tools/mp/menu_online.js').then(m => m.run())\

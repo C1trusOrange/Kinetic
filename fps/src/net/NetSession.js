@@ -388,6 +388,11 @@ export class NetSession {
     else if (this.isHost) this.host.setHostTeam(team | 0);
   }
 
+  /** Host: put a player (peer 0 = the host) on team 1 / 2 for the next matches (team modes), 0 = automatic. */
+  assignTeam(peer, team) {
+    if (this._need('host', 'assignTeam')) this.host.assignTeam(peer | 0, team | 0);
+  }
+
   /** Host: change the match rules shown in the lobby. */
   setConfig(cfg) {
     if (!this._need('host', 'setConfig')) return;

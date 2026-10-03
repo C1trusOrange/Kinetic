@@ -62,6 +62,7 @@ export class ModeHUD {
     this._offs.push(
       ev.on('esc:tier', e => this._onTier(e)),
       ev.on('esc:final', e => this._onFinal(e)),
+      ev.on('esc:kill', e => this._onTierKill(e)),
       ev.on('hill:move', e => this._onMove(e)),
       ev.on('hill:relocate', e => this._onRelocate(e)),
       ev.on('hill:preview', e => this._onPreview(e)),
@@ -78,6 +79,7 @@ export class ModeHUD {
     this._c = Object.create(null);
     this._mode = m ? m.mode : null;
     this._tier = -1;
+    this._tk = -1;
     this._flip = false;
     this._contestAt = -99;
     const escalation = this._mode === 'escalation';
@@ -95,19 +97,23 @@ export class ModeHUD {
     let html = '<div class="lc-head">LADDER</div>';
     // top of the strip = the final weapon
     for (let i = n - 1; i >= 0; i--) {
-      html += `<div class="lc${i === n - 1 ? ' fin' : ''}" data-i="${i}"><b>${i + 1}</b>${weaponIcon(ids[i])}<i class="lc-ck">${ICON.check}</i></div>`;
+      html += `<div class="lc${i === n - 1 ? ' fin' : ''}" data-i="${i}"><b>${i + 1}</b>${weaponIcon(ids[i])}<span class="lc-k"></span><i class="lc-ck">${ICON.check}</i></div>`;
     }
     this.ladder.innerHTML = html;
     this._chips = Array.from(this.ladder.querySelectorAll('.lc'));
     this._chips.reverse();   // index = tier
   }
 
-  _paintLadder(tier) {
+  _paintLadder(tier, kills) {
     const chips = this._chips || [];
+    const m = this.game.match, need = (m && m.killsPerTier) || 1;
     for (let i = 0; i < chips.length; i++) {
       const c = chips[i];
       c.classList.toggle('cur', i === tier);
       c.classList.toggle('done', i < tier);
+      // kills on the current weapon: one pip per kill needed
+      const k = c.querySelector('.lc-k');
+      if (k) k.innerHTML = i === tier && need > 1 ? '<i class="on"></i>'.repeat(Math.min(kills, need)) + '<i></i>'.repeat(Math.max(0, need - kills)) : '';
     }
     if (this._flip && chips[tier]) {
       this._flip = false;
@@ -138,10 +144,27 @@ export class ModeHUD {
     if (e.entity === p) {
       const m = g.match;
       const id = m.ladder ? m.ladder[m.ladder.length - 1] : '';
-      this.hud.announce('FINAL WEAPON', weaponName(id).toUpperCase() + ' · ONE KILL TO WIN', 'alert', 2400);
+      const need = m.killsPerTier || 1;
+      this.hud.announce('FINAL WEAPON', weaponName(id).toUpperCase() + ' · ' + (need === 1 ? 'ONE KILL' : need + ' KILLS') + ' TO WIN', 'alert', 2400);
       this.hud.e.flash.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
     } else {
       this.hud.announce(e.entity.name.toUpperCase() + ' IS ON THE FINAL WEAPON', 'STOP THEM', 'alert', 2400);
+    }
+  }
+
+  /** A kill that counts on the tier without promoting (Escalation needs ESCALATION_KILLS per weapon). */
+  _onTierKill(e) {
+    const g = this.game, p = g.player, m = g.match;
+    if (!m || !e || !e.entity) return;
+    const left = (e.need | 0) - (e.kills | 0);
+    if (left <= 0) return;
+    const final = m.ladder && e.tier >= m.ladder.length - 1;
+    const more = left === 1 ? 'ONE MORE KILL' : left + ' MORE KILLS';
+    if (e.entity === p) {
+      this.hud.announce(more, final ? 'TO WIN THE MATCH' : 'TO THE NEXT WEAPON', final ? 'alert' : 'gold', 1300);
+      this._tk = -1;   // repaint the pips
+    } else if (final && left === 1) {
+      this.hud.announce(e.entity.name.toUpperCase() + ' NEEDS ONE MORE KILL', 'STOP THEM', 'alert', 2000);
     }
   }
 
@@ -198,9 +221,10 @@ export class ModeHUD {
 
   update(rdt, m, p) {
     if (m.mode === 'escalation') {
-      if (this._tier !== p.tier) {
+      if (this._tier !== p.tier || this._tk !== (p.tierKills | 0)) {
         this._tier = p.tier;
-        this._paintLadder(p.tier);
+        this._tk = p.tierKills | 0;
+        this._paintLadder(p.tier, this._tk);
       }
     } else if (m.mode === 'koth' && m.koth) {
       this._updateHill(m.koth, p);

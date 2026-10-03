@@ -10,6 +10,7 @@ import {
 import { NetClock, InterpBuffer, DelayEstimator, makeBodySample, RollingP95 } from '/src/net/NetClock.js';
 import { normalizeServer, displayServer, DEFAULT_PORT } from '/src/net/ServerAddress.js';
 import { resolveVote, votePool, MAX_BANS } from '/src/net/MapVote.js';
+import { planMatch } from '/src/net/Teams.js';
 
 const results = { done: false, ok: false, passed: 0, failed: 0, failures: [] };
 window.__UNIT__ = results;
@@ -291,6 +292,38 @@ await test('map vote', () => {
   const two = resolveVote(['a', 'b'], ['a', 'b', 'b'], rnd);
   check(two.banned.length === 1 && two.banned[0] === 'b' && two.map === 'a', `small pool keeps a map (${JSON.stringify(two)})`);
   check(MAX_BANS === 2, 'two bans per vote');
+});
+
+
+await test('teams', () => {
+  const H = (peer, pref = 0, assigned = false) => ({ peer, pref, assigned });
+  const teams = r => r.humans.map(h => h.team);
+  const sides = (r, botCount) => {
+    const c = { 1: 0, 2: 0 };
+    for (const h of r.humans) c[h.team]++;
+    for (const t of r.botTeams) c[t]++;
+    check(r.botTeams.length === botCount, `bot count ${r.botTeams.length}`);
+    return c;
+  };
+  // automatic: alternate, bots even the sides
+  const auto = planMatch({ mode: 'tdm', humans: [H(0), H(1), H(2)], botCount: 3 });
+  check(teams(auto).join() === '1,2,1', `auto split ${teams(auto)}`);
+  const s1 = sides(auto, 3);
+  check(s1[1] === 3 && s1[2] === 3, `auto sides ${JSON.stringify(s1)}`);
+  // the host's assignments win, whatever the split; bots make up the difference
+  const three = planMatch({ mode: 'tdm', humans: [H(0, 1, true), H(1, 1, true), H(2, 1, true), H(3)], botCount: 4 });
+  check(teams(three).join() === '1,1,1,2', `assigned 3 v 1 ${teams(three)}`);
+  const s2 = sides(three, 4);
+  check(s2[1] === 4 && s2[2] === 4, `bots even an assigned split ${JSON.stringify(s2)}`);
+  // unassigned players balance around the assigned ones
+  const one = planMatch({ mode: 'koth', humans: [H(0), H(1, 2, true), H(2), H(3)], botCount: 0 });
+  check(teams(one).join() === '1,2,1,2', `balance around an assignment ${teams(one)}`);
+  // a preference without an assignment keeps the sides within one
+  const pref = planMatch({ mode: 'tdm', humans: [H(0, 1), H(1, 1), H(2, 1)], botCount: 0 });
+  check(teams(pref).join() === '1,2,1', `preferences stay within one ${teams(pref)}`);
+  // free-for-all ignores teams
+  const ffa = planMatch({ mode: 'ffa', humans: [H(0, 1, true), H(1)], botCount: 2 });
+  check(teams(ffa).join() === '0,0' && ffa.botTeams.length === 0, 'ffa has no teams');
 });
 
 results.ok = results.failed === 0;

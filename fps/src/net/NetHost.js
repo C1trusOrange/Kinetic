@@ -44,7 +44,7 @@ function wireDir3(v) {
 
 function makePeer(peer, name, addr) {
   return {
-    peer, sid: '', name, addr: addr || '', color: -1, team: 0, pref: 0, ready: false, loaded: false, progress: 0, vis: 'visible',
+    peer, sid: '', name, addr: addr || '', color: -1, team: 0, pref: 0, assigned: false, ready: false, loaded: false, progress: 0, vis: 'visible',
     ping: 0, jitterP95: 0, lagP95: 0, fps: 0, connected: true, inMatch: false, helloed: false, entity: null, pick: null,
     snapHz: NET.SNAP_HZ, snapAcc: 0, lowJitterSince: 0, cg: 0, lag: new RollingP95(2000, 256, 250), lastAck: 0,
   };
@@ -70,6 +70,8 @@ export class NetHost {
     this.kickedSids = new Set();
     this.hostName = 'Host';
     this.hostTeamPref = 0;
+    /** The host put itself on hostTeamPref (team modes; see assignTeam). */
+    this.hostAssigned = false;
     /** The frozen config of the running / loading match. */
     this.matchCfg = null;
     this.hostLoaded = false;
@@ -321,7 +323,7 @@ export class NetHost {
     const r = this.peers.get(peer);
     const team = m.team | 0;
     if (!r || (team !== TEAM_BLUE && team !== TEAM_RED)) return;
-    if (this.game.settings.get('mpTeams') !== 'pick') return;
+    if (this.game.settings.get('mpTeams') !== 'pick' || r.assigned) return;   // the host's assignment wins
     const count = { [TEAM_BLUE]: 0, [TEAM_RED]: 0 };
     count[this.hostTeamPref === TEAM_RED ? TEAM_RED : TEAM_BLUE]++;
     for (const o of this.peers.values()) if (o !== r && o.helloed) count[o.pref === TEAM_RED ? TEAM_RED : TEAM_BLUE]++;
@@ -334,6 +336,33 @@ export class NetHost {
   /** The host's own team preference (team modes with picking). */
   setHostTeam(team) {
     this.hostTeamPref = team === TEAM_RED ? TEAM_RED : team === TEAM_BLUE ? TEAM_BLUE : 0;
+    this.broadcastLobby();
+  }
+
+  /**
+   * Host: put a player (peer 0 = the host) on a team for the next matches (team modes), any split; 0 = back to the
+   * automatic balance. The first assignment also pins everybody else where the lobby shows them, so only the clicked
+   * player moves (players who join later are placed by the balance). The lobby shows every player's team as START
+   * would make it (lobbyRows).
+   */
+  assignTeam(peer, team) {
+    const t = team === TEAM_RED ? TEAM_RED : team === TEAM_BLUE ? TEAM_BLUE : 0;
+    if (t) {
+      const now = this._projectedTeams();
+      if (!this.hostAssigned && now.has(0)) { this.hostTeamPref = now.get(0); this.hostAssigned = true; }
+      for (const r of this.peers.values()) {
+        if (r.helloed && !r.assigned && now.has(r.peer)) { r.pref = now.get(r.peer); r.assigned = true; }
+      }
+    }
+    if (peer === 0) {
+      this.hostTeamPref = t;
+      this.hostAssigned = t !== 0;
+    } else {
+      const r = this.peers.get(peer);
+      if (!r || !r.helloed) return;
+      r.pref = t;
+      r.assigned = t !== 0;
+    }
     this.broadcastLobby();
   }
 
@@ -367,17 +396,41 @@ export class NetHost {
     const rows = [{
       peer: 0, name: this.hostName, color: colorOf(s.get('playerColor')) >= 0 ? colorOf(s.get('playerColor')) : PLAYER_COLOR,
       team: this.hostTeamPref, ready: true, loaded: this.hostLoaded, progress: this.hostLoaded ? 1 : 0, vis: 'visible', ping: 0,
-      host: true, connected: true,
+      host: true, connected: true, assigned: this.hostAssigned,
     }];
     const list = [...this.peers.values()].filter(r => r.helloed).sort((a, b) => a.peer - b.peer);
     for (const r of list) {
       rows.push({
         peer: r.peer, name: r.name, color: r.entity ? r.entity.color.getHex() : r.color >= 0 ? r.color : HUMAN_COLORS[rows.length % HUMAN_COLORS.length],
         team: r.entity ? r.entity.team : r.pref, ready: r.ready, loaded: r.loaded, progress: +r.progress.toFixed(2), vis: r.vis,
-        ping: r.ping, host: false, connected: r.connected,
+        ping: r.ping, host: false, connected: r.connected, assigned: !!r.assigned,
       });
     }
+    // team modes: everybody not in a running match shows the team START would give them (assignments + the balance)
+    const cfg = this.net.room && this.net.room.cfg, game = this.game;
+    if (cfg && isTeamMode(cfg.mode)) {
+      const plan = this._projectedTeams();
+      const playing = !!(game.match && !game.match.over && game.match.online);
+      for (const row of rows) {
+        const r = row.peer === 0 ? null : this.peers.get(row.peer);
+        const inMatch = playing && (row.peer === 0 || (r && r.entity));
+        if (!inMatch) row.team = plan.get(row.peer) || 0;
+        else if (row.peer === 0) row.team = game.player.team | 0;
+      }
+    }
     return rows;
+  }
+
+  /** Team modes: peer -> the team START would give each human in the room now (host assignments + the balance). */
+  _projectedTeams() {
+    const cfg = this.net.room && this.net.room.cfg;
+    const out = new Map();
+    if (!cfg || !isTeamMode(cfg.mode)) return out;
+    const humans = [{ peer: 0, pref: this.hostTeamPref, assigned: this.hostAssigned }];
+    const list = [...this.peers.values()].filter(r => r.helloed).sort((a, b) => a.peer - b.peer);
+    for (const r of list) humans.push({ peer: r.peer, pref: r.pref, assigned: !!r.assigned });
+    for (const h of planMatch({ mode: cfg.mode, humans, botCount: 0 }).humans) out.set(h.peer, h.team);
+    return out;
   }
 
   /** The room as sent in 'lobby' / 'welcome'. */
@@ -531,8 +584,8 @@ export class NetHost {
       used.add(c);
       return c;
     };
-    const humans = [{ peer: 0, name: this.hostName, pref: this.hostTeamPref, color: pickColor(hostColor >= 0 ? hostColor : PLAYER_COLOR, 0) }];
-    loaded.forEach((r, i) => humans.push({ peer: r.peer, name: r.name, pref: r.pref, color: pickColor(r.color, i + 1) }));
+    const humans = [{ peer: 0, name: this.hostName, pref: this.hostTeamPref, assigned: this.hostAssigned, color: pickColor(hostColor >= 0 ? hostColor : PLAYER_COLOR, 0) }];
+    loaded.forEach((r, i) => humans.push({ peer: r.peer, name: r.name, pref: r.pref, assigned: !!r.assigned, color: pickColor(r.color, i + 1) }));
     const botCount = Math.min(cfg.botCount, NET.MAX_FIGHTERS - humans.length);
     const plan = planMatch({ mode: cfg.mode, humans, botCount });
     const team = isTeamMode(cfg.mode);
@@ -583,6 +636,7 @@ export class NetHost {
       e.deaths = 0;
       e.streak = 0;
       e.tier = 0;
+      e.tierKills = 0;
       e.zoneTime = 0;
     }
     game.modes.onMatchStart(game.match);
@@ -617,11 +671,11 @@ export class NetHost {
       match: {
         mapName: m.mapName, timeLeft: Number.isFinite(m.timeLeft) ? r1(m.timeLeft) : NET.NEVER, startT: net0(m.startTime),
         teamScores: { 1: m.teamScores[1] || 0, 2: m.teamScores[2] || 0 }, phase: m.phase, liveAt: Math.round(m.liveAtNet),
-        ladder: m.ladder || null, botCount: m.botCount, scoreLimit: m.scoreLimit,
+        ladder: m.ladder || null, killsPerTier: m.killsPerTier || undefined, botCount: m.botCount, scoreLimit: m.scoreLimit,
       },
       ents: game.entities.map(e => ({
         id: e.id, alive: !!e.alive, hold: !!e.netHold, pos: wirePos(e.authPos), yaw: r3(e.yaw),
-        kills: e.kills | 0, deaths: e.deaths | 0, streak: e.streak | 0, tier: e.tier | 0, zoneTime: r1(e.zoneTime || 0),
+        kills: e.kills | 0, deaths: e.deaths | 0, streak: e.streak | 0, tier: e.tier | 0, tk: e.tierKills | 0, zoneTime: r1(e.zoneTime || 0),
         ra: e.respawnAt >= 0 ? net0(e.respawnAt) : NET.NEVER,
       })),
       pickups: ((game.world.pickups && game.world.pickups.list) || []).map(p => ({
@@ -663,7 +717,7 @@ export class NetHost {
     const rp = new RemotePlayer(game, { peer: r.peer, sid: r.sid, name: r.name, team: plan.team, color, cg: r.cg, pick: r.pick });
     game.addEntity(rp);
     if (!team) rp.team = rp.id;
-    rp.kills = rp.deaths = rp.streak = rp.tier = 0;
+    rp.kills = rp.deaths = rp.streak = rp.tier = rp.tierKills = 0;
     rp.zoneTime = 0;
     rp.alive = false;
     rp.netHold = true;

@@ -274,6 +274,13 @@ export class NetMenu {
         return true;
       }
       case 'mp-voteend': if (net.isHost) net.closeVote(); return true;
+      case 'mp-team': {
+        // host: move a player to the other team (the lobby shows every player's team as START would make it)
+        const peer = el ? Number(el.dataset.peer) : NaN;
+        const row = net.room && net.room.players ? net.room.players.find(p => p.peer === peer) : null;
+        if (net.isHost && row) net.assignTeam(peer, row.team === 2 ? 1 : 2);
+        return true;
+      }
       case 'mp-votecancel': if (net.isHost) net.cancelVote(); return true;
       case 'mp-endall': if (net.isHost) net.endMatchForAll(); return true;
       default: return false;
@@ -516,6 +523,14 @@ export class NetMenu {
     const players = room.players || [];
     r.lbcount.textContent = `${players.length}/${room.max || 8}`;
     const team = isTeamMode(cfg.mode);
+    // team modes: the host moves players between the teams (click), everybody sees where they will play
+    const canMove = net.isHost && (room.phase === 'lobby' || room.phase === 'vote' || room.phase === 'ended');
+    const teamCell = p => {
+      const name = esc(TEAM_NAMES[p.team] || '');
+      if (!canMove) return `<span class="lb-team t${p.team}">${name}</span>`;
+      return `<button class="lb-team t${p.team}${p.assigned ? ' set' : ''}" data-act="mp-team" data-peer="${p.peer}"`
+        + ` title="${p.assigned ? 'Placed by you' : 'Placed automatically'}: click to move to the other team">${name}</button>`;
+    };
     r.lbrows.innerHTML = players.map(p => {
       const color = team && p.team ? TEAM_COLORS[p.team] : p.color;
       const status = room.phase === 'loading' ? (p.loaded ? 'Loaded' : `Loading ${Math.round((p.progress || 0) * 100)}%${p.vis === 'hidden' ? ' (in background)' : ''}`)
@@ -524,7 +539,7 @@ export class NetMenu {
       const me = p.peer === net.me.peer;
       return `<div class="lb-row${me ? ' me' : ''}${p.connected === false ? ' off' : ''}">`
         + `<i class="lb-chip" style="background:${hexOf(color)}"></i><span class="lb-name">${esc(p.name)}${p.host ? ' <em>HOST</em>' : ''}${me ? ' <em>YOU</em>' : ''}</span>`
-        + `${team && p.team ? `<span class="lb-team">${esc(TEAM_NAMES[p.team] || '')}</span>` : ''}`
+        + (team && p.team ? teamCell(p) : '')
         + `<span class="lb-st${p.ready || p.host ? ' ok' : ''}">${esc(status)}</span><span class="lb-ping">${p.host ? '' : `${p.ping | 0} ms`}</span></div>`;
     }).join('');
     const ready = players.filter(p => !p.host && p.ready).length;
@@ -537,7 +552,7 @@ export class NetMenu {
     const mine = players.find(p => p.peer === net.me.peer);
     if (net.isClient) r.lbready.querySelector('.lbl').textContent = mine && mine.ready ? 'Not ready' : 'Ready';
     r.lbstatus.textContent = net.isHost
-      ? (clients ? `${clients} friend${clients === 1 ? '' : 's'} in the room · ${ready} ready` : 'Waiting for friends to join')
+      ? (clients ? `${clients} friend${clients === 1 ? '' : 's'} in the room · ${ready} ready${team ? ' · click a team to move a player' : ''}` : 'Waiting for friends to join')
       : room.phase === 'playing' || room.phase === 'loading' ? 'A match is running: you join the next one'
         : room.phase === 'vote' ? 'The map vote is running' : 'Waiting for the host to start';
     r.lbleave.textContent = net.isHost ? 'Close room' : 'Leave room';

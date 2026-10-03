@@ -33,10 +33,10 @@ export function dedupeName(name, taken) {
 /**
  * Teams and colours of a match's humans and bots.
  * Free-for-all modes: team 0 (the game sets team = entity id), colour HUMAN_COLORS[i] (or the human's own `color`).
- * Team modes: each human joins the team with fewer humans (tie: fewer total, then Blue); a valid preference (1 / 2) is
- * honoured while the human counts stay within one. Bots fill each team to half of (humans + bots), the odd slot going to
- * the team with fewer humans.
- * @param {{mode: string, humans: {peer: number, name?: string, pref?: number, color?: number}[], botCount: number}} o
+ * Team modes: a human the host assigned to a team (`assigned` with pref 1 / 2) goes there, whatever the split; every
+ * other human joins the team with fewer humans (tie: Blue), a valid preference (1 / 2) honoured while the human counts
+ * stay within one. Bots fill each team to half of (humans + bots), the odd slot going to the team with fewer humans.
+ * @param {{mode: string, humans: {peer: number, name?: string, pref?: number, assigned?: boolean, color?: number}[], botCount: number}} o
  *   humans: host first, then the clients in peer order
  * @returns {{humans: {peer: number, team: number, color: number}[], botTeams: number[]}}
  */
@@ -49,8 +49,11 @@ export function planMatch({ mode, humans, botCount }) {
     };
   }
   const count = { [TEAM_BLUE]: 0, [TEAM_RED]: 0 };
-  const out = [];
+  const teamOf = new Map();
+  const fixed = h => h.assigned && (h.pref === TEAM_BLUE || h.pref === TEAM_RED);
+  for (const h of humans) if (fixed(h)) { teamOf.set(h, h.pref); count[h.pref]++; }   // the host's assignments first
   for (const h of humans) {
+    if (teamOf.has(h)) continue;
     const fewer = count[TEAM_RED] < count[TEAM_BLUE] ? TEAM_RED : TEAM_BLUE;
     let team = fewer;
     if (h.pref === TEAM_BLUE || h.pref === TEAM_RED) {
@@ -58,8 +61,9 @@ export function planMatch({ mode, humans, botCount }) {
       if (count[h.pref] + 1 - count[other] <= 1) team = h.pref;
     }
     count[team]++;
-    out.push({ peer: h.peer, team, color: TEAM_COLORS[team] });
+    teamOf.set(h, team);
   }
+  const out = humans.map(h => ({ peer: h.peer, team: teamOf.get(h), color: TEAM_COLORS[teamOf.get(h)] }));
   const total = humans.length + n;
   const fewerHumans = count[TEAM_RED] < count[TEAM_BLUE] ? TEAM_RED : TEAM_BLUE;
   const target = { [TEAM_BLUE]: Math.floor(total / 2), [TEAM_RED]: Math.floor(total / 2) };

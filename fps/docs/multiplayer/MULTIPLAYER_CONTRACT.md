@@ -103,7 +103,7 @@ Package tags: **[A]** mp-core-A (session/replication/lifecycle), **[B]** mp-core
 | `src/net/HostTicker.js` | A | Worker-driven tick: hidden tab, rAF stalls, host tick boost, hidden-safe loading yields (§7.1.1). |
 | `src/net/Teams.js` | A | Team/color/name planning (`planMatch`, `planLateJoin`, `sanitizeName`, `dedupeName`). |
 | `src/net/NetArsenal.js` | A stub → **ars** | `export function install(net) {}` stub created by A; mp-arsenal replaces it. |
-| `src/net/NetModes.js` | A stub → **modes** | Stub by A; mp-modes replaces it. |
+| `src/net/NetModes.js` | A stub → **modes** | Built: hill state (section 3) + hill / Escalation events; Rejoin still open. |
 | `src/net/Rejoin.js` | modes | Rebind policy (`policy.onDrop/onRejoin`), client rejoin record, reload auto-rejoin, bot replacement policy. |
 | `src/ui/NetMenu.js` | A minimal → **ui** | MP screens (hub, lobby) and pause/end variants; Menu.js delegates to it. |
 | `src/ui/NetHud.js` | ui | Countdown, CLICK TO PLAY / DEPLOY, net status, host banner, system feed lines, predicted hit markers glue. |
@@ -893,11 +893,11 @@ jitter p95 (`nq.j`) > `JITTER_FALLBACK_MS` (back after 10 s below `JITTER_RECOVE
 | k | Fields | Scope | Client handling |
 |---|---|---|---|
 | `welcome` | `peer, sid, you` (entity id or 0), `cg`, `phase, epoch, room, build`, `err?` ('build'\|'kicked'\|'full'\|'in-progress') | unicast | store (`me.cg = cg`); `net:lobby`; `err` → reject `joinRoom` / `net:closed{reason: err}`; if `phase` is loading/playing and late join allowed → expect `load` |
-| `lobby` | `room: {code, phase, hostName, cfg, players:[{peer, name, color, team, ready, loaded, progress, vis, ping, host, connected}], epoch, locked, urls, lan}` | broadcast | `net.room = room`; `net:lobby` |
+| `lobby` | `room: {code, phase, hostName, cfg, players:[{peer, name, color, team, ready, loaded, progress, vis, ping, host, connected, assigned}], epoch, locked, urls, lan}` (team modes: `team` = the team START will give, `assigned` = placed by the host via `net.assignTeam`) | broadcast | `net.room = room`; `net:lobby` |
 | `load` | `e`, `cfg` | broadcast / unicast (late) | `net.epoch = e`; `client.inMatchEpoch = -1`; `game.netLoadMatch(cfg)`; `prog`/`loaded` |
 | `vote` | `pool` map ids, `until` host ms, `voted` peers who have banned, `n` voters | broadcast (debounced 100 ms) / unicast to a joiner | `net.vote`, phase `vote`, `net:vote` (the vote screen) |
 | `vres` | `banned[]`, `map`, `tally {id: n}` | broadcast, then `load` after 3.5 s | `net.vote.result`, `net:vote` |
-| `begin` | `e, you, grantSeq, cfg, roster[], match {mapName, timeLeft (s \| -1), startT, teamScores, phase, liveAt, ladder?, firstBlood}, ents[{id, alive, hold, pos, yaw, kills, deaths, streak, tier, zoneTime, ra (\| -1), pu}], pickups[{id, available, nr (\| -1)}], smokes[{p, r, u}], spawn: {p, y, ss, pu, lo?} \| null, deploy: bool, at` + extension fields | unicast | `game.netBeginMatch(msg)` (§7.1.3); `grantAck = grantSeq`; `inMatchEpoch = e` at its end |
+| `begin` | `e, you, grantSeq, cfg, roster[], match {mapName, timeLeft (s \| -1), startT, teamScores, phase, liveAt, ladder?, killsPerTier?, firstBlood}, ents[{id, alive, hold, pos, yaw, kills, deaths, streak, tier, tk (kills on the tier), zoneTime, ra (\| -1), pu}], pickups[{id, available, nr (\| -1)}], smokes[{p, r, u}], spawn: {p, y, ss, pu, lo?} \| null, deploy: bool, at` + extension fields | unicast | `game.netBeginMatch(msg)` (§7.1.3); `grantAck = grantSeq`; `inMatchEpoch = e` at its end |
 | `ros` | `add[] rows + ent state`, `rem[] {id, name, color, team, kind}` | broadcast | create/dispose avatars (guards §4.6); `rem` → `departed` |
 | `phase` | `ph` 'countdown'\|'live', `at` | broadcast | `phaseAt = at`; the switch happens at `hostNowMs() >= liveAt` |
 | `spawn` | `e, p, y, ss, pu, lo?, at` (`lo` only in Escalation) | broadcast (every entity, bots included; suppressed while `beginMatch` builds) | own: §7.2.7 (ignored if `ss === stateSpawnSeq` already applied); avatar: `spawn(p, y)`, `lifeAt = hpAt = at`; emit `spawn {entity}` |
@@ -941,8 +941,8 @@ jitter p95 (`nq.j`) > `JITTER_FALLBACK_MS` (back after 10 s below `JITTER_RECOVE
 | `shove`, `splat`, `reflect` | same | target/victim / attacker, owner | — |
 | `match:end` | `end` (direct NetHost message, A: sent by `endMatchMessage`, not a NetEvents entry — like `lobby`, `load`, `begin`, `ros`, `phase`, `sys`) | — / winnerId | via `netApplyMatchEnd` |
 | `smoke` (ars) | `smoke {p, r, u, o}` | — / o | `combat.addSmoke(p, r, (u - hostNow)/1000)` |
-| `esc:tier`, `esc:final` (modes) | `esc {e, tier, delta, w, cause, at}`, `escf {e}` | e / — | entity `tier`, `scoreAt` |
-| `hill:*` (modes) | `hill {ev, z (zone index), team, prev, total, n, reason, ts?, at}` | z / — | koth state; `ts` → team scores (`scoreAt`) |
+| `esc:tier`, `esc:kill`, `esc:final` (modes, built: `NetModes.js`) | `esc {e, t, d, w, c}`, `esck {e, t, n, nd, w, c}` (a kill on the tier, n of nd, Escalation needs 2 per weapon), `escf {e}` | e / — | entity `tier` / `tierKills` (also the own fighter) |
+| `hill:*` (modes, built: `NetModes.js`) | one kind per event, zones by index: `hmv {i}` move, `hrl {i}` relocate, `hpv {i}` preview, `hcp {t, pv, i}` capture, `hct {i}` contested, `hnt {pv}` neutral, `hsc {t, tot, n, r}` score | — | re-emitted for the HUD; `hsc` sets the team score (`scoreAt`); the hill state itself is snapshot section 3 (index u8, phase u8, left u16 ds, owner u8, flags u8 contested / previewed, progress u8, presence u8 × 2; empty in other modes) |
 | storm strike (modes) | `storm {rod, warn}` | rod / — | `world.storm.beginStrike(rod, warn)` |
 | `player:jump/land/grapple`, `weapon:switch`, `grenade:switch` | never replicated (local only) | | |
 

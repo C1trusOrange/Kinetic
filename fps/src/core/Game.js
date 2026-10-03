@@ -408,6 +408,7 @@ export class Game {
       e.deaths = 0;
       e.streak = 0;
       e.tier = 0;
+      e.tierKills = 0;
       e.zoneTime = 0;
     }
     this.modes.onMatchStart(this.match);   // Escalation ladder / King of the Hill zones (before anyone spawns)
@@ -811,9 +812,11 @@ export class Game {
         online: true,
         epoch: net.epoch,
         ladder: Array.isArray(mm.ladder) ? mm.ladder : undefined,
+        killsPerTier: mm.killsPerTier | 0 || undefined,
         departed: [],
       };
       if (!Number.isFinite(this.match.startTime)) this.match.startTime = this.time;
+      this.modes.onNetMatchStart(this.match);   // the host runs the mode; this machine mirrors it (net/NetModes.js)
       const p = this.player;
       const mine = b.roster.find(r => r && r.id === b.you);
       if (mine) {
@@ -836,6 +839,7 @@ export class Game {
       p.streak = own ? own.streak | 0 : 0;
       p.tier = own ? own.tier | 0 : 0;
       p.zoneTime = own ? own.zoneTime || 0 : 0;
+      p.tierKills = own ? own.tk | 0 : 0;
       const pk = this.world.pickups && this.world.pickups.list;
       if (pk && Array.isArray(b.pickups)) {
         for (const q of b.pickups) {
@@ -1038,10 +1042,10 @@ export class Game {
         id: e.id, name: e.name, kills: e.kills, deaths: e.deaths, team: e.team,
         isPlayer: !!e.isLocal, isLocal: e === this.player, isBot: !!e.isBot, isHuman: !!e.isHuman,
         alive: e.alive, color: '#' + e.color.getHexString(),
-        tier: e.tier | 0, zoneTime: e.zoneTime || 0,
+        tier: e.tier | 0, tierKills: e.tierKills | 0, zoneTime: e.zoneTime || 0,
         ping: e.ping | 0, host: !!e.netHost, connected: e.connected !== false, hold: !!e.netHold,
       }))
-      .sort((a, b) => b.tier - a.tier || b.kills - a.kills || a.deaths - b.deaths);
+      .sort((a, b) => b.tier - a.tier || b.tierKills - a.tierKills || b.kills - a.kills || a.deaths - b.deaths);
   }
 
   _updateMatch(dt) {

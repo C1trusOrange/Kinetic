@@ -264,7 +264,7 @@ export class Menu {
             <div class="seg seg-mode" data-opt="mode">
               <button data-v="ffa"><b>Free for all</b><small>Every fighter for themselves</small></button>
               <button data-v="tdm"><b>Team deathmatch</b><small>Blue vs Red, you are Blue</small></button>
-              <button data-v="escalation"><b>Escalation</b><small>Kill to upgrade your weapon, finish with the last one</small></button>
+              <button data-v="escalation"><b>Escalation</b><small>Two kills per weapon to climb the ladder, two with the last one win</small></button>
               <button data-v="koth"><b>King of the Hill</b><small>Hold the moving zone, Blue vs Red</small></button>
             </div></div>
           <div class="opt"><div class="opt-h">Bots <output data-r="botsout">7</output></div>
@@ -761,7 +761,7 @@ export class Menu {
     root.querySelector('.setup-maps').classList.toggle('voting', room && c.mapVote === 'ban');
     setSeg('scoreLimit', c.scoreLimit);
     setSeg('timeLimit', c.timeLimit);
-    // Escalation ends on the last-tier kill: the score limit is fixed (read-only); King of the Hill counts points
+    // Escalation ends on the last-tier kills: the score limit is fixed (read-only); King of the Hill counts points
     const locked = c.mode === 'escalation';
     const slSeg = root.querySelector('.seg[data-opt="scoreLimit"]');
     if (slSeg) { slSeg.classList.toggle('locked', locked); for (const b of slSeg.children) b.disabled = locked; }

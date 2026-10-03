@@ -775,6 +775,11 @@ kbd {
 .lc.cur b { color: #fff; }
 .lc.cur svg.w-ico { color: #fff; }
 .lc.cur.fin { background: linear-gradient(90deg, rgba(104, 14, 28, 0.88), rgba(6, 10, 18, 0.1)); }
+/* kills on the current weapon (Escalation needs two per weapon): one pip per kill */
+.lc-k { display: flex; gap: 0.22em; margin-left: auto; }
+.lc-k i { width: 0.42em; height: 0.42em; transform: rotate(45deg); border: 1px solid rgba(255, 255, 255, 0.6); }
+.lc-k i.on { background: var(--k-cyan); border-color: var(--k-cyan); box-shadow: 0 0 0.4em var(--k-cyan); }
+.lc.fin .lc-k i.on { background: #ff5a6a; border-color: #ff5a6a; box-shadow: 0 0 0.4em #ff5a6a; }
 @keyframes lc-pulse { 0%, 100% { box-shadow: 0 0 0 rgba(61, 224, 255, 0); } 50% { box-shadow: 0 0 1.1em rgba(61, 224, 255, 0.35); } }
 
 .hud-hill { --hc: #dfe9f5; left: 50%; top: 5.5em; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 0.25em; min-width: 15em; padding: 0.35em 1.4em 0.4em; background: linear-gradient(180deg, rgba(7, 13, 24, 0.7), rgba(7, 13, 24, 0.5)); box-shadow: inset 0 -0.18em 0 var(--hc); }
@@ -1144,6 +1149,13 @@ kbd {
 .lb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
 .lb-name em { font: 700 0.7em var(--k-font); font-style: normal; letter-spacing: 0.14em; color: var(--k-cyan); margin-left: 0.4em; }
 .lb-team { font: 600 0.75em var(--k-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--k-dim); }
+/* team modes: the team each player will play on; the host's are buttons (click = move to the other team) */
+.lb-team.t1 { color: #7fb4ff; }
+.lb-team.t2 { color: #ff8a8a; }
+button.lb-team { border: 1px solid currentColor; padding: 0.25em 0.8em; min-width: 5.2em; cursor: pointer; background: rgba(255, 255, 255, 0.04);
+  clip-path: polygon(0.35em 0, 100% 0, calc(100% - 0.35em) 100%, 0 100%); transition: background 0.15s; }
+button.lb-team:hover, button.lb-team:focus-visible { background: rgba(255, 255, 255, 0.14); outline: none; }
+button.lb-team.set { background: color-mix(in srgb, currentColor 18%, transparent); }
 .lb-st { font: 600 0.75em var(--k-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--k-dim); text-align: right; }
 .lb-st.ok { color: #7dffb3; }
 .lb-ping { font: 500 0.75em var(--k-font); color: var(--k-dim); text-align: right; }
