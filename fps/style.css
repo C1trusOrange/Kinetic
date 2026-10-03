@@ -1148,6 +1148,34 @@ kbd {
 .lb-st.ok { color: #7dffb3; }
 .lb-ping { font: 500 0.75em var(--k-font); color: var(--k-dim); text-align: right; }
 .end-wait { font: 600 0.85em var(--k-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--k-cyan); padding: 0.5em 0; }
+/* map ban vote (net/MapVote.js): six cards, the clock in the header; result: banned maps grey, the next map lit */
+.s-vote .k-head > div:nth-child(2) { flex: 1; }
+.vote-clock { display: flex; align-items: baseline; gap: 0.25em; padding: 0.3em 0.9em; background: rgba(61, 224, 255, 0.12); clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%); }
+.vote-clock b { font: 800 2.4em/1 var(--k-cond); color: #fff; min-width: 1.3em; text-align: right; font-variant-numeric: tabular-nums; }
+.vote-clock small { font: 700 0.75em var(--k-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--k-cyan); }
+.vote-clock.low { background: rgba(255, 92, 92, 0.18); }
+.vote-clock.low small { color: #ff8a8a; }
+.vote-clock.off { opacity: 0.35; }
+.vote-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(9em, 1fr); gap: 1em; max-height: 30em; }
+.vote-map { min-height: 9em; }
+.vote-map::after { border-width: 0.2em; }
+.vote-map.mine::after { border-color: #ff4d5e; }
+.vote-map.mine .mp-fade { background: linear-gradient(0deg, rgba(60, 4, 12, 0.94) 0%, rgba(60, 4, 12, 0.5) 45%, rgba(60, 4, 12, 0.1) 80%); }
+.vote-map.done { cursor: default; transform: none; }
+.vote-map.out .mp-art, .vote-map.out .mp-info { filter: grayscale(1) brightness(0.5); }
+.vote-map.next::after { border-color: var(--k-cyan); }
+.vote-map.next { filter: brightness(1.12); }
+.vote-tag { position: absolute; right: 0.8em; top: 0.8em; padding: 0.3em 0.7em; font: 700 0.72em var(--k-font); letter-spacing: 0.14em; text-transform: uppercase; color: #fff; background: rgba(4, 8, 14, 0.7); }
+.vote-tag:empty { display: none; }
+.vote-map.mine .vote-tag, .vote-map.out .vote-tag { background: #d8283c; }
+.vote-map.next .vote-tag { background: var(--k-cyan); color: #03141f; }
+/* match setup: Host pick / Ban vote in the Arena header (multiplayer rooms only) */
+.k-sec.sec-vote::after { order: 1; }
+.sec-vote .seg-mini { order: 2; flex: none; gap: 0.2em; }
+.seg-mini button { flex: none; padding: 0.45em 1.1em; font-size: 0.95em; }
+.setup-maps.voting .k-map { filter: saturate(0.5) brightness(0.75); }
+.setup-maps.voting .k-map:hover { filter: saturate(0.8) brightness(0.95); }
+.setup-maps.voting .mp-check { display: none; }
 
 /* multiplayer: name tags over other humans (src/ui/Nameplates.js), system lines in the kill feed */
 .hud-names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

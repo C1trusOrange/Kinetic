@@ -190,7 +190,7 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `match:start` / `match:end` | `match` | Game |
 | `game:pause` / `game:resume` / `game:menu` | — | Game |
 | `hit:predicted` | `{target, weapon, headshot, ci}` — online client: its own hit, before the host confirms (HUD marker) | NetClient |
-| `net:status` / `net:lobby` / `net:phase` / `net:closed` / `net:sys` / `net:countdown` | see §6.12 | NetSession, NetHost, NetClient |
+| `net:status` / `net:lobby` / `net:phase` / `net:closed` / `net:sys` / `net:countdown` / `net:vote` | see §6.12 | NetSession, NetHost, NetClient |
 | `quality` / `resize` | preset / `{width, height}` | Game |
 
 Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock drum bow sword grenade melee fall explosion splat ringout`.
@@ -654,15 +654,26 @@ view. Hitscan / melee / beam hits are decided by the shooter on what it saw (fav
 against snapshot history (position, range, rate, amount, weapon).
 
 **Flow.** Main menu → Multiplayer hub (name; host; join by address + code or the room list) → host setup (Match setup,
-Create room) → lobby (code, address for friends, players, ready, host: Lock room, Start) → everyone loads (barrier,
-45 s timeout) → begin (countdown 3 s, CLICK TO PLAY for pointer lock) → match → end (host: Rematch / Back to lobby / Close room; clients follow).
+Create room) → lobby (code, address for friends, players, ready, host: Lock room, Start) → [map ban vote] → everyone
+loads (barrier, 45 s timeout) → begin (countdown 3 s, CLICK TO PLAY for pointer lock) → match → end (host: Rematch /
+Back to lobby / Close room; clients follow).
+**Map ban vote** (`src/net/MapVote.js`; room rule `cfg.mapVote` 'host' | 'ban', the Host pick / Ban vote toggle in the
+Arena header of Match setup when hosting, setting `mpMapVote`): with 'ban', START opens session phase `vote` instead of
+loading. Every human bans one of the six arenas (the training map is never in the pool) on the vote screen
+(NetMenu `s-vote`) and may change it; bots don't vote; it is blind (who has banned, not what). After 20 s, or 1.5 s
+after the last change once everyone has banned, or the host's End vote now, the host takes out the two most-banned
+maps (ties at random, never an unbanned map), draws the next map from the rest, shows the result for 3.5 s and then
+loads it as usual. Host-authoritative: client → host `ban {m}`, host → clients `vote {pool, until, voted, n}` and
+`vres {banned, map, tally}` (lobby kinds, so not epoch-gated); joiners during a vote get the state and vote too. The
+host can call it off (back to the lobby); a host alone in the room, offline play and Rematch never vote.
 Late joiners load, see an overview, and spawn with 3 s protection on their first click (deploy gate, ≤ 10 s). A client
 whose link goes silent for 2.5 s is held out of play (no death) until it reports again. Host leaving closes the room.
 
 **Tests.** `python tools/run_mp.py ... --report --json <out>` (one headless window per page; `--node-relay` uses
 desktop/relay.js; `--hide P:T:D` minimizes a window, `--close P:T`, `--relay k=v`), `python tools/mp_check.py <out>
 --expect <suite>`, all suites: `bash tools/mp/run_all.sh [--node-relay]` (move, smoke, hostloop, session, duel,
-latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher / Ion Blade hits, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
+latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher / Ion Blade hits,
+mapban = a called-off vote then a vote with a changed ban and an early close, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
 Node relay). Unit tests: `python tools/run.py tools/mp/unit.html --wait "window.__UNIT__ && window.__UNIT__.done"
 --eval window.__UNIT__`. Relay: `python tools/test_relay_node.py`, `python tools/test_netserver.py`. Online server
 installer: `python tools/test_install.py` (install.sh against a stand-in root with stub system commands). Desktop

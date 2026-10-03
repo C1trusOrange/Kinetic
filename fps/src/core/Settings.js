@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   mpLateJoin: true,
   mpBotFill: true,
   mpTeams: 'auto',       // 'auto' | 'pick'
+  mpMapVote: 'host',     // 'host' (the host picks the map) | 'ban' (players ban maps before each match: net/MapVote.js)
   mpPublic: true,
   mpLastCode: '',
   mpPort: 27500,         // port of the desktop app's built-in server when hosting
@@ -96,6 +97,7 @@ export class Settings {
         this.data.mpSnapHz = this.data.mpSnapHz === 30 ? 30 : 60;
         this.data.mpMaxPlayers = Math.round(clampNum(this.data.mpMaxPlayers, 2, 8, DEFAULT_SETTINGS.mpMaxPlayers));
         if (this.data.mpTeams !== 'pick') this.data.mpTeams = 'auto';
+        if (this.data.mpMapVote !== 'ban') this.data.mpMapVote = 'host';
         this.data.mpPort = Math.round(clampNum(this.data.mpPort, 1024, 65535, DEFAULT_SETTINGS.mpPort));
         if (this.data.mpHostOn !== 'online') this.data.mpHostOn = 'pc';
         this.data.mpServer = this.data.mpServer.trim().slice(0, 200);

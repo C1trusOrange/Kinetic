@@ -18,6 +18,7 @@ import { NetAvatar } from './NetAvatar.js';
 import { DelayEstimator, RollingP95 } from './NetClock.js';
 import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs.js';
 import { maxRampStage } from '../weapons/special/arc.js';
+import { applyVoteState, applyVoteResult } from './MapVote.js';
 
 const GRAPPLE_CODE = { idle: 0, flying: 1, attached: 2, retract: 3 };
 const _v = new THREE.Vector3();
@@ -136,6 +137,8 @@ export class NetClient {
     net.on('end', m => this.onEnd(m));
     net.on('sys', m => this.game.events.emit('net:sys', { kind: String(m.kind || ''), name: String(m.name || ''), color: m.color | 0 }));
     net.on('pings', m => this.onPings(m));
+    net.on('vote', m => this.onVote(m));
+    net.on('vres', m => this.onVoteResult(m));
     installEvents(net);
     net.registerSection(1, PICKUP_SECTION);
     net.on('clr', m => this._onClaimRejected(m));
@@ -260,10 +263,25 @@ export class NetClient {
     if (!msg.room || typeof msg.room !== 'object') return;
     net.room = { ...msg.room, server: net.server };
     if (msg.room.phase === 'lobby' && net.phase !== 'lobby' && net.phase !== 'connecting') {
+      // back from a match, or the host called the map vote off
+      if (net.vote) { net.vote = null; game.events.emit('net:vote', { vote: null }); }
       game.netReturnToLobby();
       net._setPhase('lobby');
     }
     game.events.emit('net:lobby', { room: net.room });
+  }
+
+  /** Map ban vote state (net/MapVote.js): the vote screen shows it. */
+  onVote(msg) {
+    const net = this.net;
+    if (!applyVoteState(net, msg)) return;
+    if (net.phase !== 'vote') net._setPhase('vote');
+    this.game.events.emit('net:vote', { vote: net.vote });
+  }
+
+  /** Map ban vote result: shown until the host's 'load' (the drawn map) arrives. */
+  onVoteResult(msg) {
+    if (applyVoteResult(this.net, msg)) this.game.events.emit('net:vote', { vote: this.net.vote });
   }
 
   onLoad(msg) {
@@ -273,6 +291,7 @@ export class NetClient {
     this.inMatchEpoch = -1;
     this.cfg = msg.cfg;
     this.snapHz = msg.cfg.snapHz === 30 ? 30 : NET.SNAP_HZ;
+    net.vote = null;
     net._setPhase('loading');
     const epoch = net.epoch, gen = net.sessionGen;
     game.netLoadMatch(msg.cfg).then(ok => {

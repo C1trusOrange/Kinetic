@@ -41,6 +41,7 @@ function parseArsenalParam(v) {
  *   net=host|join  room=<CODE>  name=<display name>  players=<N: the host starts once N humans incl. itself are in the
  *   lobby>  server=<address> (default: the page's server)  snaphz=30|60  godall=1 (host: every human ignores damage)
  *   netem=lan|wifi|bad|<spec> (test network impairment, net/NetEm.js)  buildOverride=<id>  latejoin=<s> (join that much later)
+ *   mapvote=ban (host: the room votes on the map before each match, net/MapVote.js)
  *   duration counts real seconds from the match start; a run also finishes 5 s after the match ends. A scenario may
  *   export frame(game, report, nowMs), called every frame in any state: 'done' finishes the run, 'wait' holds the
  *   default end.
@@ -171,6 +172,7 @@ export class AutoTest {
         mapId, mode: p.get('mode') || 'ffa', botCount: parseInt(p.get('bots') ?? '2', 10), difficulty: p.get('diff') || 'normal',
         scoreLimit: parseInt(p.get('score') ?? '0', 10) || 0, timeLimit: parseFloat(p.get('time') ?? '0') || 0,
         arsenal: parseArsenalParam(p.get('arsenal')), pool: p.get('pool') || undefined,
+        mapVote: p.get('mapvote') === 'ban' ? 'ban' : 'host',
       }, { name, code: code || null, maxPlayers: 8, public: true, server });
       this._waitPlayers = Math.max(1, parseInt(p.get('players') || '1', 10));
     } else {

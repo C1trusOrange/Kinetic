@@ -59,7 +59,7 @@ export const K = Object.freeze({
   EXPLOSION: 'exp', END: 'end', SYS: 'sys', PINGS: 'pings',
 });
 
-export const LOBBY_KINDS = new Set(['hello', 'welcome', 'lobby', 'load', 'pings', 'sys', 'bye', 'ready', 'team', 'pick', 'nq']);
+export const LOBBY_KINDS = new Set(['hello', 'welcome', 'lobby', 'load', 'pings', 'sys', 'bye', 'ready', 'team', 'pick', 'nq', 'vote', 'vres', 'ban']);
 
 /** weapon id -> wire index (WEAPON_ORDER index + 1; 0 = none). */
 export const WEAPON_INDEX = Object.freeze(Object.fromEntries(WEAPON_ORDER.map((id, i) => [id, i + 1])));

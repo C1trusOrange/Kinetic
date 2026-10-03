@@ -1,4 +1,4 @@
-// Multiplayer unit tests (codecs, clock, interpolation, teams). Run:
+// Multiplayer unit tests (codecs, clock, interpolation, teams, map vote). Run:
 //   python tools/run.py "tools/mp/unit.html" --wait "window.__UNIT__ && window.__UNIT__.done" --eval "window.__UNIT__"
 // window.__UNIT__ = {done, ok, passed, failed, failures: [..]}; a failure is also logged with console.error (run.py exits 1).
 import { PKT, BinaryReader, BinaryWriter, seqDelta } from '/src/net/protocol.js';
@@ -9,6 +9,7 @@ import {
 } from '/src/net/NetCodec.js';
 import { NetClock, InterpBuffer, DelayEstimator, makeBodySample, RollingP95 } from '/src/net/NetClock.js';
 import { normalizeServer, displayServer, DEFAULT_PORT } from '/src/net/ServerAddress.js';
+import { resolveVote, votePool, MAX_BANS } from '/src/net/MapVote.js';
 
 const results = { done: false, ok: false, passed: 0, failed: 0, failures: [] };
 window.__UNIT__ = results;
@@ -256,6 +257,40 @@ await test('server addresses', () => {
   for (const [base, want] of shown) check(displayServer(base) === want, `display ${base} -> ${displayServer(base)} (want ${want})`);
   // what is shown leads back to the same server when typed
   for (const [base] of shown.slice(0, 6)) check(normalizeServer(displayServer(base)) === base, `round trip ${base}`);
+});
+
+await test('map vote', () => {
+  const pool = ['foundry', 'skyline', 'ruins', 'stratos', 'aerie', 'spillway'];
+  check(votePool().every(id => id !== 'sandbox') && votePool().length >= 5, `pool skips the training map (${votePool()})`);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  // the two most-banned go, the draw comes from the rest
+  for (let i = 0; i < 50; i++) {
+    const r = resolveVote(pool, ['foundry', 'foundry', 'skyline', 'ruins'], rnd);
+    check(r.banned[0] === 'foundry', `most bans first (${r.banned})`);
+    check(r.banned.length === 2 && (r.banned[1] === 'skyline' || r.banned[1] === 'ruins'), `tie for second broken at random (${r.banned})`);
+    check(!r.banned.includes(r.map) && pool.includes(r.map), `drawn map ${r.map} is in the pool and not banned`);
+    check(r.tally.foundry === 2 && r.tally.skyline === 1 && r.tally.aerie === 0, 'tally');
+  }
+  // both sides of the tie come up
+  const second = new Set();
+  for (let i = 0; i < 60; i++) second.add(resolveVote(pool, ['foundry', 'foundry', 'skyline', 'ruins'], rnd).banned[1]);
+  check(second.size === 2, `tie goes either way (${[...second]})`);
+  // a map nobody banned is never out
+  const one = resolveVote(pool, ['aerie', 'aerie'], rnd);
+  check(one.banned.length === 1 && one.banned[0] === 'aerie', `only banned maps go (${one.banned})`);
+  const none = resolveVote(pool, [], rnd);
+  check(none.banned.length === 0 && pool.includes(none.map), 'no bans: any map');
+  // ids outside the pool are ignored
+  const junk = resolveVote(pool, ['sandbox', '', 'nope', 'ruins'], rnd);
+  check(junk.banned.length === 1 && junk.banned[0] === 'ruins' && !('sandbox' in junk.tally), `unknown ids ignored (${junk.banned})`);
+  // every map gets drawn eventually; a two-map pool keeps one
+  const drawn = new Set();
+  for (let i = 0; i < 200; i++) drawn.add(resolveVote(pool, ['foundry', 'skyline'], rnd).map);
+  check(drawn.size === 4 && !drawn.has('foundry') && !drawn.has('skyline'), `draw covers the rest (${[...drawn]})`);
+  const two = resolveVote(['a', 'b'], ['a', 'b', 'b'], rnd);
+  check(two.banned.length === 1 && two.banned[0] === 'b' && two.map === 'a', `small pool keeps a map (${JSON.stringify(two)})`);
+  check(MAX_BANS === 2, 'two bans per vote');
 });
 
 results.ok = results.failed === 0;

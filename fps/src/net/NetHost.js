@@ -20,6 +20,7 @@ import { getMap, MAPS } from '../world/maps/index.js';
 import { isTeamMode, TEAM_COLORS, TEAM_BLUE, TEAM_RED, PLAYER_COLOR, DIFFICULTIES, MODES } from '../core/constants.js';
 import { freezePool } from '../weapons/Loadout.js';
 import { clamp } from '../core/utils.js';
+import { HostVote } from './MapVote.js';
 
 const GRAPPLE_CODE = { idle: 0, flying: 1, attached: 2, retract: 3 };
 const HISTORY = 64;   // snapshot-rate samples per entity (~1 s at 60 Hz): what clients were shown, for claim checks
@@ -72,6 +73,8 @@ export class NetHost {
     /** The frozen config of the running / loading match. */
     this.matchCfg = null;
     this.hostLoaded = false;
+    /** The map ban vote between START and the load (room rule mapVote 'ban', net/MapVote.js). */
+    this.vote = new HostVote(this);
     /**
      * Connection policies (mp-modes replaces them): a dropped human is removed like a leave; no rebinding of rejoins;
      * late joins unchanged; nothing happens on leave.
@@ -154,6 +157,10 @@ export class NetHost {
     net.on('cl', (m, p) => this.onClaim(m, p));
     net.on('fire', (m, p) => this.onClientFire(m, p));
     net.on('fall', (m, p) => this.onFall(m, p));
+    net.on('ban', (m, p) => {
+      const r = this.peers.get(p);
+      if (r && r.helloed) this.vote.ban(p, m.m);
+    });
     const game = this.game, ev = game.events;
     this._off.push(ev.on('match:end', () => { this._endPending = true; }));
     this._off.push(ev.on('spawn', e => { if (e && e.entity) e.entity.teleportHold = NET.TELEPORT_HOLD; }));
@@ -266,6 +273,7 @@ export class NetHost {
     }, peer);
     this._sys('join', r);
     this.broadcastLobby();
+    this.vote.sendTo(peer);   // joined during a map vote: it votes too
     // a match is loading or running: this player loads it now and joins when done (late join)
     if ((net.phase === 'loading' || net.phase === 'playing') && this.matchCfg && this.matchCfg.lateJoin !== false) {
       if (net.phase === 'loading' && !this._begun) this._expected.add(peer);
@@ -402,7 +410,7 @@ export class NetHost {
       const cfg = room.cfg || {};
       net.transport.meta({
         host: this.hostName, map: cfg.mapId, mode: cfg.mode, players: room.players.length, max: room.max, phase: net.phase,
-        lateJoin: false, build: net.build,
+        lateJoin: false, build: net.build, vote: cfg.mapVote === 'ban',
       }).catch(() => {});
     }
   }
@@ -473,6 +481,7 @@ export class NetHost {
   /** Everyone back to the lobby. */
   toLobby() {
     const net = this.net;
+    this.vote.cancel();
     for (const r of this.peers.values()) {
       r.ready = false;
       r.loaded = false;
@@ -489,6 +498,7 @@ export class NetHost {
   /** Host frame start: deploy deadlines, the load barrier. */
   beginFrame() {
     const net = this.net;
+    this.vote.update();
     if (this._begun && this.remotes.size) {
       const now = net.clock.hostNowMs();
       for (const rp of this.remotes.values()) if (rp.awaitingDeploy && now >= rp.deployDeadline) this.onDeploy(rp.peer);

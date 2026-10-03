@@ -10,12 +10,13 @@
  * then friends only type the room code. In a browser the page's own server (tools/serve.py) is used.
  */
 import { esc, hexOf } from './dom.js';
-import { ICON } from './Icons.js';
+import { ICON, mapArt, mapPalette } from './Icons.js';
 import { modeName } from './ModeHUD.js';
 import { normalizeCode, isValidCode, CODE_ALPHABET } from '../net/protocol.js';
 import { normalizeServer, displayServer, DEFAULT_PORT } from '../net/ServerAddress.js';
 import { sanitizeName } from '../net/Teams.js';
 import { TEAM_COLORS, TEAM_NAMES, isTeamMode } from '../core/constants.js';
+import { MAX_BANS } from '../net/MapVote.js';
 
 const JOIN_ERRORS = {
   'no-such-room': 'No room with that code on this server.',
@@ -135,6 +136,16 @@ export class NetMenu {
         <button class="k-btn" data-act="mp-ready" data-r="lbready"><span class="lbl">Ready</span></button>
         <button class="k-btn primary big" data-act="mp-start" data-r="lbstart"><span class="lbl">Start match</span><b>${ICON.arrow}</b></button>
       </footer>
+    </section>
+    <section class="k-screen s-vote" data-screen="vote">
+      <header class="k-head"><button class="k-back" data-act="mp-leave">${ICON.back}<span>Leave</span></button><div><h2>Map vote</h2><small data-r="vsub"></small></div>
+        <div class="vote-clock" data-r="vclock"><b data-r="vsecs">20</b><small>sec</small></div></header>
+      <div class="vote-grid" data-r="vgrid"></div>
+      <footer class="k-foot"><div class="summary" data-r="vstatus"></div>
+        <button class="k-btn ghost" data-act="mp-leave"><span class="lbl" data-r="vleave">Leave room</span></button>
+        <button class="k-btn ghost" data-act="mp-votecancel" data-r="vcancel"><span class="lbl">Call off the vote</span></button>
+        <button class="k-btn" data-act="mp-voteend" data-r="vend"><span class="lbl">End vote now</span></button>
+      </footer>
     </section>`;
   }
 
@@ -164,7 +175,8 @@ export class NetMenu {
     }
     const ev = this.game.events;
     ev.on('net:lobby', () => this._onLobby());
-    ev.on('net:phase', () => this._onLobby());
+    ev.on('net:phase', () => { this._onLobby(); this._onVote(); });
+    ev.on('net:vote', () => this._onVote());
     this._syncHubMode();
   }
 
@@ -255,6 +267,14 @@ export class NetMenu {
         if (net.isHost) { this.setupMode = 'edit'; this.menu._go('setup'); }
         return true;
       case 'mp-tolobby': if (net.isHost) net.toLobby(); return true;
+      case 'mp-ban': {
+        // one ban per player: clicking another map moves it, clicking your ban again takes it back
+        const v = net.vote, id = el && el.dataset.ban;
+        if (v && !v.result && id) net.ban(v.mine === id ? '' : id);
+        return true;
+      }
+      case 'mp-voteend': if (net.isHost) net.closeVote(); return true;
+      case 'mp-votecancel': if (net.isHost) net.cancelVote(); return true;
       case 'mp-endall': if (net.isHost) net.endMatchForAll(); return true;
       default: return false;
     }
@@ -299,6 +319,8 @@ export class NetMenu {
     }
     if (name === 'lobby') this._fillLobby();
     if (name === 'main') this.setupMode = 'solo';
+    if (name === 'vote') this._fillVote();
+    else this._stopVoteClock();
   }
 
   /** The setup screen's Deploy button in host / edit mode. */
@@ -471,8 +493,9 @@ export class NetMenu {
     if (!room) return;
     const cfg = room.cfg || {};
     const def = (this.game.maps || []).find(d => d.id === cfg.mapId);
+    const mapLabel = cfg.mapVote === 'ban' ? 'Map vote' : def ? def.name : cfg.mapId || '';
     r.lbcode.textContent = room.code || '····';
-    r.lbsub.textContent = `Room ${room.code || ''} · ${def ? def.name : cfg.mapId || ''} · ${cfg.mode ? modeName(cfg.mode) : ''}`;
+    r.lbsub.textContent = `Room ${room.code || ''} · ${mapLabel} · ${cfg.mode ? modeName(cfg.mode) : ''}`;
     // where friends connect
     let addr = '';
     if (net.isHost) {
@@ -487,7 +510,7 @@ export class NetMenu {
     r.lbaddr.innerHTML = addr;
     const lim = cfg.mode === 'escalation' ? 'Finish the ladder' : cfg.scoreLimit ? `${cfg.scoreLimit} ${cfg.mode === 'koth' ? 'points' : 'kills'}` : 'No score limit';
     r.lbrules.innerHTML = [
-      def ? esc(def.name) : esc(cfg.mapId || ''), cfg.mode ? esc(modeName(cfg.mode)) : '', esc(lim),
+      cfg.mapVote === 'ban' ? 'Map: ban vote before each match' : esc(mapLabel), cfg.mode ? esc(modeName(cfg.mode)) : '', esc(lim),
       cfg.timeLimit ? `${cfg.timeLimit} min` : 'No time limit', `${cfg.botCount | 0} bot${(cfg.botCount | 0) === 1 ? '' : 's'} · ${esc(cfg.difficulty || '')}`,
     ].filter(Boolean).map(t => `<div>${t}</div>`).join('');
     const players = room.players || [];
@@ -496,7 +519,8 @@ export class NetMenu {
     r.lbrows.innerHTML = players.map(p => {
       const color = team && p.team ? TEAM_COLORS[p.team] : p.color;
       const status = room.phase === 'loading' ? (p.loaded ? 'Loaded' : `Loading ${Math.round((p.progress || 0) * 100)}%${p.vis === 'hidden' ? ' (in background)' : ''}`)
-        : room.phase === 'playing' || room.phase === 'ended' ? 'In match' : p.host ? 'Host' : p.ready ? 'Ready' : 'Not ready';
+        : room.phase === 'playing' || room.phase === 'ended' ? 'In match' : room.phase === 'vote' ? 'Voting'
+          : p.host ? 'Host' : p.ready ? 'Ready' : 'Not ready';
       const me = p.peer === net.me.peer;
       return `<div class="lb-row${me ? ' me' : ''}${p.connected === false ? ' off' : ''}">`
         + `<i class="lb-chip" style="background:${hexOf(color)}"></i><span class="lb-name">${esc(p.name)}${p.host ? ' <em>HOST</em>' : ''}${me ? ' <em>YOU</em>' : ''}</span>`
@@ -514,8 +538,85 @@ export class NetMenu {
     if (net.isClient) r.lbready.querySelector('.lbl').textContent = mine && mine.ready ? 'Not ready' : 'Ready';
     r.lbstatus.textContent = net.isHost
       ? (clients ? `${clients} friend${clients === 1 ? '' : 's'} in the room · ${ready} ready` : 'Waiting for friends to join')
-      : room.phase === 'playing' || room.phase === 'loading' ? 'A match is running: you join the next one' : 'Waiting for the host to start';
+      : room.phase === 'playing' || room.phase === 'loading' ? 'A match is running: you join the next one'
+        : room.phase === 'vote' ? 'The map vote is running' : 'Waiting for the host to start';
     r.lbleave.textContent = net.isHost ? 'Close room' : 'Leave room';
+  }
+
+  /** net:vote / net:phase: a vote pulls everyone in the menus onto the vote screen; back to the lobby when it is off. */
+  _onVote() {
+    const net = this.net, m = this.menu;
+    if (!m.built) return;
+    if (net.phase === 'vote' && net.vote) {
+      if (m.screen !== 'vote' && this.game.state === 'menu') { m._origin = 'lobby'; m._go('vote'); }
+      else if (m.screen === 'vote') this._fillVote();
+    } else if (m.screen === 'vote' && net.online && net.phase === 'lobby') {
+      this.showLobby();
+    }
+  }
+
+  _fillVote() {
+    const net = this.net, r = this.menu.r, v = net.vote;
+    if (!v) return;
+    const maps = this.game.maps || [];
+    const nameOf = id => { const d = maps.find(x => x.id === id); return d ? d.name : id; };
+    const key = v.pool.join(',');
+    if (this._votePool !== key) {   // the cards: built once per pool
+      this._votePool = key;
+      r.vgrid.innerHTML = v.pool.map(id => {
+        const def = maps.find(d => d.id === id) || { id, name: id };
+        const pal = mapPalette(def);
+        // the setup screen holds the same art: own gradient ids (a url(#id) would find the hidden copy first)
+        const gid = String(id).replace(/[^a-z0-9]/gi, '');
+        const art = mapArt(def).replaceAll(`ma-${gid}`, `mv-${gid}`);
+        return `<button class="k-map vote-map" data-act="mp-ban" data-ban="${esc(id)}" style="--c0:${esc(pal.base)};--c1:${esc(pal.accent)}">`
+          + `<div class="mp-art">${art}</div><div class="mp-fade"></div>`
+          + `<div class="mp-info"><span class="mp-sub">${esc(def.subtitle || '')}</span><h3>${esc(def.name || id)}</h3></div>`
+          + '<span class="vote-tag"></span></button>';
+      }).join('');
+    }
+    const res = v.result;
+    for (const card of r.vgrid.querySelectorAll('.vote-map')) {
+      const id = card.dataset.ban;
+      const out = !!res && res.banned.includes(id), next = !!res && res.map === id;
+      card.classList.toggle('mine', !res && v.mine === id);
+      card.classList.toggle('out', out);
+      card.classList.toggle('next', next);
+      card.classList.toggle('done', !!res);
+      card.disabled = !!res;
+      const n = res ? res.tally[id] | 0 : 0, bans = `${n} ban${n === 1 ? '' : 's'}`;
+      card.querySelector('.vote-tag').textContent = res ? (next ? 'Next map' : out ? `Banned · ${bans}` : bans) : v.mine === id ? 'Your ban' : '';
+    }
+    const total = Math.max(v.n, v.voted.length);
+    if (res) {
+      r.vsub.textContent = res.banned.length ? `${res.banned.map(nameOf).join(' and ')} ${res.banned.length === 1 ? 'is' : 'are'} out` : 'Nobody banned a map';
+      r.vstatus.textContent = `Next map: ${nameOf(res.map)}`;
+    } else {
+      r.vsub.textContent = `Ban one map. The ${MAX_BANS} most-banned are out; the next map is drawn from the rest.`;
+      r.vstatus.textContent = `${v.voted.length} of ${total} player${total === 1 ? '' : 's'} banned`
+        + (v.mine ? ` · your ban: ${nameOf(v.mine)} (click it again to take it back)` : ' · click a map to ban it');
+    }
+    r.vend.style.display = net.isHost && !res ? '' : 'none';
+    r.vcancel.style.display = net.isHost && !res ? '' : 'none';
+    r.vleave.textContent = net.isHost ? 'Close room' : 'Leave room';
+    if (!this._voteTimer) this._voteTimer = setInterval(() => this._tickVote(), 200);
+    this._tickVote();
+  }
+
+  /** The vote clock (host-time deadline; 5 Hz while a vote is on screen, stops by itself when it is over). */
+  _tickVote() {
+    const net = this.net, r = this.menu.r, v = net.vote;
+    if (!v || !r.vsecs) { this._stopVoteClock(); return; }
+    const left = v.result ? 0 : Math.max(0, Math.ceil((v.until - net.clock.hostNowMs()) / 1000));
+    r.vsecs.textContent = String(left);
+    r.vclock.classList.toggle('low', !v.result && left <= 5);
+    r.vclock.classList.toggle('off', !!v.result);
+  }
+
+  _stopVoteClock() {
+    if (!this._voteTimer) return;
+    clearInterval(this._voteTimer);
+    this._voteTimer = 0;
   }
 
   _startRooms() {
@@ -549,7 +650,7 @@ export class NetMenu {
       : rooms.length ? rooms.map(room => {
       const meta = room.meta || {};
       const def = (this.game.maps || []).find(d => d.id === meta.map);
-      return `<div class="mp-room"><span><b>${esc(room.name || meta.host || 'Game')}</b> · ${esc(def ? def.name : meta.map || '?')} · ${esc(meta.mode ? modeName(meta.mode) : '')} · ${room.players | 0}/${room.max | 0}${room.locked ? ' · locked' : ''}</span>`
+      return `<div class="mp-room"><span><b>${esc(room.name || meta.host || 'Game')}</b> · ${esc(meta.vote ? 'Map vote' : def ? def.name : meta.map || '?')} · ${esc(meta.mode ? modeName(meta.mode) : '')} · ${room.players | 0}/${room.max | 0}${room.locked ? ' · locked' : ''}</span>`
         + `<button class="k-btn ghost mp-room-join" data-act="mp-room" data-code="${esc(room.code)}"${room.locked ? ' disabled' : ''}><span class="lbl">Join</span></button></div>`;
     }).join('') : '<div class="mp-empty">No open rooms on that server.</div>';
     if (html !== this._lastRooms) {

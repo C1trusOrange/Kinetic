@@ -7,7 +7,7 @@
  * Design: docs/multiplayer/MULTIPLAYER_CONTRACT.md (sections 2.1.2, 5, 7).
  *
  * Events on game.events: net:status {status, ping, reconnectUntilMs}, net:lobby {room}, net:error {code, message},
- * net:closed {reason}, net:sys {kind, name, color}, net:phase {phase}, net:countdown {left}.
+ * net:closed {reason}, net:sys {kind, name, color}, net:phase {phase}, net:countdown {left}, net:vote {vote} (map ban vote).
  */
 import * as THREE from 'three';
 import { WsRelayTransport } from './WsRelayTransport.js';
@@ -81,7 +81,7 @@ export class NetSession {
     this.game = game;
     /** 'offline' | 'host' | 'client' */
     this.role = 'offline';
-    /** 'offline' | 'connecting' | 'lobby' | 'loading' | 'playing' | 'ended' */
+    /** 'offline' | 'connecting' | 'lobby' | 'vote' (map ban vote before the load) | 'loading' | 'playing' | 'ended' */
     this.phase = 'offline';
     /** 'ok' | 'interrupted' | 'reconnecting' | 'closed' */
     this.status = 'ok';
@@ -96,6 +96,8 @@ export class NetSession {
     this.server = '';
     /** Lobby model: {code, urls, hostName, cfg, players, phase, locked, lan, epoch}. */
     this.room = null;
+    /** The map ban vote while one runs (phase 'vote', net/MapVote.js): {pool, until, voted, n, mine, result} | null. */
+    this.vote = null;
     /** {peer, sid, entityId, cg} */
     this.me = { peer: -1, sid: '', entityId: 0, cg: 0 };
     /** Smoothed round trip to the host in ms (client). */
@@ -412,10 +414,37 @@ export class NetSession {
     this.host.broadcastLobby();
   }
 
-  /** Host: start the match (call synchronously inside a click handler: pointer lock). */
+  /**
+   * Host: start the match (call synchronously inside a click handler: pointer lock). With the room rule mapVote 'ban'
+   * this opens the map ban vote instead; the match loads on the drawn map when it ends.
+   */
   start() {
     if (!this._need('host', 'start')) return;
+    if (this.phase === 'vote') return;
+    if (this.room && this.room.cfg && this.room.cfg.mapVote === 'ban' && this.host.vote.open()) return;
     this.host.start();
+  }
+
+  /** Map ban vote: ban this map ('' takes the ban back; one ban per player, changeable until the vote closes). */
+  ban(mapId) {
+    const v = this.vote;
+    if (!v || v.result || this.phase !== 'vote') return;
+    const id = v.pool.includes(mapId) ? mapId : '';
+    if (this.isHost) { this.host.vote.ban(0, id); return; }
+    if (!this.isClient) return;
+    this.vote = { ...v, mine: id };
+    this.send({ k: 'ban', m: id });
+    this.game.events.emit('net:vote', { vote: this.vote });
+  }
+
+  /** Host: close the map ban vote now (the result is drawn from the bans so far). */
+  closeVote() {
+    if (this._need('host', 'closeVote')) this.host.vote.closeNow();
+  }
+
+  /** Host: call the map ban vote off (back to the lobby). */
+  cancelVote() {
+    if (this._need('host', 'cancelVote')) this.host.vote.cancel();
   }
 
   /** Host, while loading: begin without the players still loading (they join when they finish). */
@@ -744,6 +773,7 @@ export class NetSession {
     this.status = 'ok';
     this.reconnectUntilMs = 0;
     this.room = null;
+    this.vote = null;
     this.me = { peer: -1, sid: this.sid, entityId: 0, cg: 0 };
     this.epoch = 0;
     this.ping = 0;

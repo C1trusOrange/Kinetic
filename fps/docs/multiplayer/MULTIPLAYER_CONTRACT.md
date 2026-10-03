@@ -881,6 +881,7 @@ jitter p95 (`nq.j`) > `JITTER_FALLBACK_MS` (back after 10 s below `JITTER_RECOVE
 | `loaded` | — | load finished | barrier or `attachLate` |
 | `deploy` | — | deploy gate (§7.2.14) | `onDeploy(peer)` |
 | `nq` | `j` arrival-jitter p95 ms, `l` lag p95 ms, `fps` | 1 Hz | per-peer snapshot rate (§5.5), lobby/scoreboard |
+| `ban` | `m` map id (`''` = take the ban back) | map ban vote (phase `vote`) | `HostVote.ban(peer, m)`: one ban per peer, ids outside the pool ignored (`src/net/MapVote.js`) |
 | `fire` | `w`, `o[3]`, `d[3]`, `t` (capture net ms) | every local `weapon:fire` with shooter = local player | `rp.onFire` (scheduled); emit `weapon:fire {shooter: rp, weapon, origin, direction}` now (AI hearing); broadcast `fire {e: rp.id, w, o, d, t}` |
 | `cl` | `ci` u16 claim id, `t` target id, `n` amount, `w` weapon, `h` 0/1, `p[3]`, `d[3]`, `kb[3]?`, `st` (target sample time shown), `ft` (net ms at the shot) | every `applyDamage` intercepted (§5.10) | validate + apply, or `clr` |
 | `fall` | — | fall backstop (§5.12) | kill plane for `rp` (credit `lastAttacker` within 6 s) |
@@ -894,6 +895,8 @@ jitter p95 (`nq.j`) > `JITTER_FALLBACK_MS` (back after 10 s below `JITTER_RECOVE
 | `welcome` | `peer, sid, you` (entity id or 0), `cg`, `phase, epoch, room, build`, `err?` ('build'\|'kicked'\|'full'\|'in-progress') | unicast | store (`me.cg = cg`); `net:lobby`; `err` → reject `joinRoom` / `net:closed{reason: err}`; if `phase` is loading/playing and late join allowed → expect `load` |
 | `lobby` | `room: {code, phase, hostName, cfg, players:[{peer, name, color, team, ready, loaded, progress, vis, ping, host, connected}], epoch, locked, urls, lan}` | broadcast | `net.room = room`; `net:lobby` |
 | `load` | `e`, `cfg` | broadcast / unicast (late) | `net.epoch = e`; `client.inMatchEpoch = -1`; `game.netLoadMatch(cfg)`; `prog`/`loaded` |
+| `vote` | `pool` map ids, `until` host ms, `voted` peers who have banned, `n` voters | broadcast (debounced 100 ms) / unicast to a joiner | `net.vote`, phase `vote`, `net:vote` (the vote screen) |
+| `vres` | `banned[]`, `map`, `tally {id: n}` | broadcast, then `load` after 3.5 s | `net.vote.result`, `net:vote` |
 | `begin` | `e, you, grantSeq, cfg, roster[], match {mapName, timeLeft (s \| -1), startT, teamScores, phase, liveAt, ladder?, firstBlood}, ents[{id, alive, hold, pos, yaw, kills, deaths, streak, tier, zoneTime, ra (\| -1), pu}], pickups[{id, available, nr (\| -1)}], smokes[{p, r, u}], spawn: {p, y, ss, pu, lo?} \| null, deploy: bool, at` + extension fields | unicast | `game.netBeginMatch(msg)` (§7.1.3); `grantAck = grantSeq`; `inMatchEpoch = e` at its end |
 | `ros` | `add[] rows + ent state`, `rem[] {id, name, color, team, kind}` | broadcast | create/dispose avatars (guards §4.6); `rem` → `departed` |
 | `phase` | `ph` 'countdown'\|'live', `at` | broadcast | `phaseAt = at`; the switch happens at `hostNowMs() >= liveAt` |
@@ -1354,6 +1357,15 @@ Clients send `ready/team/pick`; H updates and re-broadcasts `lobby` (debounced 1
 3. H `checkBarrier()` each frame: `hostLoaded && (every lobby peer loaded || now > start + LOAD_TIMEOUT_S || forced)` →
    `beginMatch(loadedPeers)`. After `FORCE_START_AFTER_S` the host's loading overlay offers "Start without Sam" (`net.forceBegin()`).
    Stragglers become late joiners when their `loaded` arrives. Overlay text: `Waiting for players 2/3 — Sam 62% (in background)`.
+
+#### 7.2.4b Map ban vote (room rule `cfg.mapVote === 'ban'`; added after wave 2, `src/net/MapVote.js`)
+1. H START → `net.start()` → `HostVote.open()` (≥ 1 connected client; else straight to 7.2.4): phase `vote`, `vote` broadcast,
+   `lobby` (phase `vote`). Clients switch to phase `vote` on the first `vote` and show the vote screen.
+2. Players send `ban {m}` (changeable); H re-broadcasts `vote` (who has banned, not what). Joiners get `vote` unicast.
+3. The vote closes at `until` (20 s), 1.5 s after the last change once every voter has banned, or on the host's End vote:
+   H `resolveVote` (two most-banned out, ties random, never an unbanned map; the map drawn from the rest),
+   `room.cfg.mapId = map`, `vres` broadcast; after 3.5 s `HostVote.update` calls `NetHost.start()` (7.2.4) on that map.
+4. Host Call off / everyone else left → phase `lobby`, `lobby` broadcast (clients return to the lobby). Rematch never votes.
 
 #### 7.2.5 Begin, roster, spawns
 1. H `NetHost.beginMatch`: `_building = true` (suppresses `spawn` broadcasts); `_nextEntityId=1`; `Teams.planMatch`; host player

@@ -192,6 +192,7 @@ export class Menu {
       timeLimit: Math.max(0, s.get('timeLimit')),
       arsenal: sanitizeArsenal(s.get('botArsenal')),
       pool: sanitizePool(s.get('loadoutPool')),   // spawn weapon pool (match rule), edited on the Loadouts screen
+      mapVote: s.get('mpMapVote') === 'ban' ? 'ban' : 'host',   // multiplayer rooms only: the host picks / ban vote
     };
     this.loadout = new LoadoutScreen(this);
 
@@ -255,7 +256,9 @@ export class Menu {
     <section class="k-screen s-setup" data-screen="setup">
       <header class="k-head"><button class="k-back" data-act="back">${ICON.back}<span>Back</span></button><div><h2>Match setup</h2><small>Choose your arena and rules</small></div></header>
       <div class="setup-body">
-        <div class="setup-maps"><div class="k-sec">Arena</div><div class="map-grid">${cards}</div></div>
+        <div class="setup-maps"><div class="k-sec sec-vote">Arena<div class="seg seg-mini" data-opt="mapVote" data-r="mapvote"
+          title="Ban vote: before each match every player bans one map, the two most-banned are out and the map is drawn from the rest"><button data-v="host">Host pick</button><button data-v="ban">Ban vote</button></div></div>
+          <div class="map-grid">${cards}</div></div>
         <div class="setup-opts k-cut">
           <div class="opt"><div class="opt-h">Mode</div>
             <div class="seg seg-mode" data-opt="mode">
@@ -458,7 +461,7 @@ export class Menu {
     if (seg && t.dataset.v !== undefined) {
       if (seg.dataset.opt) {
         const k = seg.dataset.opt;
-        this._setCfg(k, k === 'mode' || k === 'difficulty' ? t.dataset.v : Number(t.dataset.v));
+        this._setCfg(k, k === 'mode' || k === 'difficulty' || k === 'mapVote' ? t.dataset.v : Number(t.dataset.v));
       } else if (seg.dataset.set) {
         g.settings.set(seg.dataset.set, t.dataset.v);
         this._syncSettings();
@@ -706,7 +709,8 @@ export class Menu {
     const def = this._mapDef(c.mapId);
     const lim = c.mode === 'escalation' ? 'FINISH THE LADDER' : c.scoreLimit ? c.scoreLimit + (c.mode === 'koth' ? ' POINTS' : ' FRAGS') : 'NO SCORE LIMIT';
     const lo = this.loadout.summary();   // spawn loadout rules ('' in Escalation)
-    return `${(def.name || c.mapId).toUpperCase()} · ${modeShort(c.mode)} · ${c.botCount} BOT${c.botCount === 1 ? '' : 'S'} · ${c.difficulty.toUpperCase()}`
+    const mapName = this.net.setupMode !== 'solo' && c.mapVote === 'ban' ? 'MAP BAN VOTE' : (def.name || c.mapId).toUpperCase();
+    return `${mapName} · ${modeShort(c.mode)} · ${c.botCount} BOT${c.botCount === 1 ? '' : 'S'} · ${c.difficulty.toUpperCase()}`
       + ` · ${lim} · ${c.timeLimit ? c.timeLimit + ' MIN' : 'NO TIME LIMIT'}`
       + ` · ARSENAL: ${this._arsenalName().toUpperCase()}${lo ? ' · ' + lo : ''}`;
   }
@@ -726,7 +730,7 @@ export class Menu {
     if (key === 'pool') value = sanitizePool(value);
     c[key] = value;
     const s = this.game.settings;
-    const map = { mapId: 'map', mode: 'mode', botCount: 'bots', difficulty: 'difficulty', scoreLimit: 'scoreLimit', timeLimit: 'timeLimit', arsenal: 'botArsenal', pool: 'loadoutPool' };
+    const map = { mapId: 'map', mode: 'mode', botCount: 'bots', difficulty: 'difficulty', scoreLimit: 'scoreLimit', timeLimit: 'timeLimit', arsenal: 'botArsenal', pool: 'loadoutPool', mapVote: 'mpMapVote' };
     if (map[key]) s.set(map[key], value);
     this._syncSetup();
   }
@@ -750,6 +754,11 @@ export class Menu {
     };
     setSeg('mode', c.mode);
     setSeg('difficulty', c.difficulty);
+    // a multiplayer room can let the players ban maps instead (net/MapVote.js); the picked map is then only the default
+    const room = this.net.setupMode !== 'solo';
+    setSeg('mapVote', c.mapVote);
+    this.r.mapvote.style.display = room ? '' : 'none';
+    root.querySelector('.setup-maps').classList.toggle('voting', room && c.mapVote === 'ban');
     setSeg('scoreLimit', c.scoreLimit);
     setSeg('timeLimit', c.timeLimit);
     // Escalation ends on the last-tier kill: the score limit is fixed (read-only); King of the Hill counts points
