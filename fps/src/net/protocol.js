@@ -17,7 +17,7 @@
  */
 
 /** Game protocol version: sent with host/join; the relay refuses joins whose version differs from the host's. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;   // 2: weapons glock / drum / bow / sword, arrow projectiles, Tempest ramp + heat
 /** WebSocket endpoint of the relay (same host and port as the page). */
 export const RELAY_PATH = '/ws';
 export const HOST_PEER = 0;

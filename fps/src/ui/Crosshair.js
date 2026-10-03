@@ -199,8 +199,11 @@ export function adsModeOf(ads, id) {
 // ------------------------------------------------------------------------------------ share codes
 
 // v1 layout: XH1-<style>-<rrggbb>-<size>-<thickness>-<gap>-<dot 0|1>-<dotSize>-<outline>-<opacity %>-<dynamic 0|1>-<weapon
-// reticles 0|1>-<ADS h|f|s per weapon in CODE_V1_IDS order>. The id list is frozen per version (new weapons -> v2).
+// reticles 0|1>-<ADS h|f|s per weapon in CODE_V1_IDS order>. The id list is frozen per version (new weapons -> a new
+// version): v2 = the same layout with 'XH2' and the CODE_V2_IDS list. Codes are written as v2; v1 codes still decode.
 const CODE_V1_IDS = ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale'];
+const CODE_V2_IDS = [...CODE_V1_IDS, 'glock', 'drum', 'bow', 'sword'];
+const CODE_IDS = { xh1: CODE_V1_IDS, xh2: CODE_V2_IDS };
 const STYLE_CHAR = { cross: 'c', tee: 't', circle: 'o', dot: 'd' };
 const ADS_CHAR = { hide: 'h', fade: 'f', show: 's' };
 
@@ -208,13 +211,13 @@ const ADS_CHAR = { hide: 'h', fade: 'f', show: 's' };
  * Compact, human-copyable share code for a crosshair (localStorage is per origin, so LAN players carry their
  * crosshair between hosts with it).
  * @param {{get?:Function}|object} src settings or an object with xh* keys
- * @returns {string} e.g. 'XH1-c-ffffff-12-3-3-1-4-1-100-1-1-hhfhhhhhh'
+ * @returns {string} e.g. 'XH2-c-ffffff-12-3-3-1-4-1-100-1-1-hhfhhhhhhhffs'
  */
 export function encodeCrosshair(src) {
   const c = readCrosshair(src);
   const b = x => (x ? '1' : '0');
-  const ads = CODE_V1_IDS.map(id => ADS_CHAR[adsModeOf(c.ads, id)]).join('');
-  return ['XH1', STYLE_CHAR[c.style], c.color.slice(1), c.size, c.thickness, c.gap, b(c.dot), c.dotSize, c.outline,
+  const ads = CODE_V2_IDS.map(id => ADS_CHAR[adsModeOf(c.ads, id)]).join('');
+  return ['XH2', STYLE_CHAR[c.style], c.color.slice(1), c.size, c.thickness, c.gap, b(c.dot), c.dotSize, c.outline,
     Math.round(c.opacity * 100), b(c.dynamic), b(c.weaponStyles), ads].join('-');
 }
 
@@ -227,7 +230,8 @@ export function encodeCrosshair(src) {
 export function decodeCrosshair(code) {
   if (typeof code !== 'string') return null;
   const parts = code.trim().replace(/^["'`]+|["'`]+$/g, '').toLowerCase().split('-');
-  if (parts.length !== 13 || parts[0] !== 'xh1') return null;
+  const ids = CODE_IDS[parts[0]];
+  if (parts.length !== 13 || !ids) return null;
   const style = Object.keys(STYLE_CHAR).find(k => STYLE_CHAR[k] === parts[1]);
   const color = normalizeColor('#' + parts[2]);
   const num = s => (/^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN);
@@ -236,7 +240,7 @@ export function decodeCrosshair(code) {
   const bits = [6, 10, 11].map(i => bit(parts[i]));
   if (!style || !color || nums.some(n => !Number.isFinite(n)) || bits.some(x => x === null) || !/^[hfs]+$/.test(parts[12])) return null;
   const ads = {};
-  CODE_V1_IDS.forEach((id, i) => {
+  ids.forEach((id, i) => {
     const ch = parts[12][i];
     if (ch) ads[id] = Object.keys(ADS_CHAR).find(k => ADS_CHAR[k] === ch);
   });

@@ -257,7 +257,7 @@ export class CrosshairScreen {
   _import() {
     const vals = decodeCrosshair(this.r.code.value);
     if (!vals) {
-      this._msg('That is not a crosshair code: codes start with XH1-.', 'bad');
+      this._msg('That is not a crosshair code: codes start with XH2- (or XH1-).', 'bad');
       return;
     }
     const s = this.game.settings;
