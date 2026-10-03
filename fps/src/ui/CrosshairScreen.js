@@ -26,7 +26,7 @@ const COLOR_NAME = { '#ffffff': 'White', '#4dff6a': 'Green', '#ffe23d': 'Yellow'
 const SIGHT_INFO = {
   pistol: 'Iron sights · front dot', rifle: 'Holo sight', shotgun: 'Ghost ring · pellet ring', sniper: 'Scope',
   rocket: 'Holo sight', smg: 'Holo sight', arc: 'Holo sight', rail: 'Holo sight', gale: 'Notch sight',
-  glock: 'Iron sights · front dot',
+  glock: 'Iron sights · front dot', drum: 'Red dot · pellet ring', bow: 'Ring pin · arrows drop',
 };
 const SLIDERS = [
   { key: 'xhSize', label: 'Length' },

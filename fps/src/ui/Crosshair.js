@@ -25,7 +25,7 @@ export const XH_ADS_MODES = ['hide', 'fade', 'show'];
  */
 export const DEFAULT_XH_ADS = Object.freeze({
   pistol: 'hide', rifle: 'hide', shotgun: 'fade', sniper: 'hide', rocket: 'hide', smg: 'hide', arc: 'hide', rail: 'hide', gale: 'hide',
-  glock: 'hide',
+  glock: 'hide', drum: 'fade', bow: 'fade',
 });
 /** ADS behaviour of a weapon id that has no entry above (weapons added later: keep the old faint fade). */
 const ADS_FALLBACK = 'fade';
@@ -70,7 +70,7 @@ export const XH_KEYS = Object.freeze(Object.keys(XH_DEFAULTS));
 export const XH_SWATCHES = Object.freeze(['#ffffff', '#4dff6a', '#ffe23d', '#3de0ff', '#ff4dd8', '#ff4040']);
 
 /** Per-weapon reticle variant (data-style) used when xhWeaponStyles is on. */
-export const WEAPON_XH_STYLE = Object.freeze({ shotgun: 'ring', rocket: 'rocket', rail: 'rail', arc: 'arc', gale: 'cone' });
+export const WEAPON_XH_STYLE = Object.freeze({ shotgun: 'ring', rocket: 'rocket', rail: 'rail', arc: 'arc', gale: 'cone', drum: 'ring' });
 
 /** HUD font size (px) at 1920x1080: the reference size of xhSize / xhThickness / xhDotSize. */
 export const XH_REF_EM = 17.72;

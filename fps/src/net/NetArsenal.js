@@ -1,11 +1,12 @@
 /**
- * Multiplayer arsenal: rockets, grenades (all types, incl. cooked off in the hand and dropped on death) and Gale blasts.
+ * Multiplayer arsenal: rockets, Kestrel arrows, grenades (all types, incl. cooked off in the hand and dropped on death) and
+ * Gale blasts.
  *
  * Host: every projectile gets an id; snapshot section 2 carries all of them (kind, state, owner, position, velocity,
  * fuse). A client's rocket / grenade / cook-off / Gale blast arrives as an 'act' message and is executed here with the
  * client's RemotePlayer as the owner (the host decides damage and explosions; their effects are mirrored).
  * Clients: projectiles are shown on the entity timeline from section 2 (no local physics, no damage); the shooter's own
- * rocket is shown at once as a predicted visual-only copy (the host's copy of it is not drawn); a client's Gale self
+ * rocket / arrow is shown at once as a predicted visual-only copy (the host's copy of it is not drawn); a client's Gale self
  * push is predicted locally (it is part of its own movement); a Vortex pulls the local player from the replicated well
  * (the host never moves a body it does not simulate).
  */
@@ -16,10 +17,12 @@ import { WEAPONS, GRENADE_TYPES } from '../weapons/WeaponDefs.js';
 import { createGrenadeModel } from '../weapons/WeaponModels.js';
 import { galeBlast, galeSelfPush } from '../weapons/special/gale.js';
 import { updateBeamVisual, maxRampStage } from '../weapons/special/arc.js';
+import { fireArrow, arrowSpeed } from '../weapons/special/bow.js';
+import { GRAVITY } from '../core/constants.js';
 import { Avatar, MF } from './Avatar.js';
 
-const KIND = { rocket: 0, frag: 1, vortex: 2, static: 3, kinetic: 4, smoke: 5 };
-const KIND_BY = ['rocket', 'frag', 'vortex', 'static', 'kinetic', 'smoke'];
+const KIND = { rocket: 0, frag: 1, vortex: 2, static: 3, kinetic: 4, smoke: 5, arrow: 6 };
+const KIND_BY = ['rocket', 'frag', 'vortex', 'static', 'kinetic', 'smoke', 'arrow'];
 const STATE = { flight: 0, deploy: 1, active: 2 };
 const STATE_BY = ['flight', 'deploy', 'active'];
 const IN_AIR = 0x80;   // kindState bit: a vortex deployed in the air (its well is at its position)
@@ -84,11 +87,16 @@ function installHost(net) {
   let actCtx = null;
   const nextPid = () => (pidSeq = (pidSeq % 65535) + 1);
   // every new projectile gets an id (and, while a client action runs, that client's action number)
-  const origRocket = proj.spawnRocket, origGrenade = proj.spawnGrenade;
+  const origRocket = proj.spawnRocket, origGrenade = proj.spawnGrenade, origArrow = proj.spawnArrow;
   proj.spawnRocket = function (o) {
     const r = origRocket.call(this, o);
     if (r) { r.pid = nextPid(); r.ownerSeq = actCtx ? actCtx.seq : 0; }
     return r;
+  };
+  proj.spawnArrow = function (o) {
+    const a = origArrow.call(this, o);
+    if (a) { a.pid = nextPid(); a.ownerSeq = actCtx ? actCtx.seq : 0; }
+    return a;
   };
   proj.spawnGrenade = function (o) {
     const g = origGrenade.call(this, o);
@@ -98,12 +106,13 @@ function installHost(net) {
   net.onEnd(() => {
     proj.spawnRocket = origRocket;
     proj.spawnGrenade = origGrenade;
+    proj.spawnArrow = origArrow;
   });
 
   net.registerSection(2, {
     encode(w) {
-      const rs = proj.rockets, gs = proj.grenades;
-      const n = Math.min(255, rs.length + gs.length);
+      const rs = proj.rockets, gs = proj.grenades, as = proj.arrows || [];
+      const n = Math.min(255, rs.length + gs.length + as.length);
       w.u8(n);
       let k = 0;
       for (let i = 0; i < rs.length && k < n; i++, k++) {
@@ -123,11 +132,23 @@ function installHost(net) {
         w.u8(Math.max(0, Math.min(255, Math.round(g.fuse * 50))));
         if (st !== 0) w.i8(Math.round(g.normal.x * 127)).i8(Math.round(g.normal.y * 127)).i8(Math.round(g.normal.z * 127));
       }
+      for (let i = 0; i < as.length && k < n; i++, k++) {
+        const a = as[i];
+        const st = a.state === 'stuck' ? 1 : 0;
+        w.u16(a.pid || 0).u8(KIND.arrow | (st << 4)).u8(a.owner ? a.owner.id : 0).u8(a.ownerSeq || 0);
+        w.i16(Q.pos(a.position.x)).i16(Q.pos(a.position.y)).i16(Q.pos(a.position.z));
+        w.i16(Q.vel(a.velocity.x)).i16(Q.vel(a.velocity.y)).i16(Q.vel(a.velocity.z));
+        w.u8(0);
+        if (st !== 0) w.i8(Math.round(a.direction.x * 127)).i8(Math.round(a.direction.y * 127)).i8(Math.round(a.direction.z * 127));
+      }
     },
   });
 
   const buckets = new Map();
-  const RATE = { rocket: WEAPONS.rocket.fireRate * 1.3 + 1, nade: 3, cook: 2, gale: (WEAPONS.gale.fireRate || 2) * 1.3 + 1 };
+  const RATE = {
+    rocket: WEAPONS.rocket.fireRate * 1.3 + 1, nade: 3, cook: 2, gale: (WEAPONS.gale.fireRate || 2) * 1.3 + 1,
+    arrow: WEAPONS.bow.fireRate * 1.3 + 1,
+  };
   const allow = (peer, a) => {
     const key = peer + ':' + a, now = performance.now(), refill = RATE[a] || 2, cap = refill * NET.ACTION_BURST;
     let b = buckets.get(key);
@@ -184,6 +205,13 @@ function installHost(net) {
           if (!readVec(m.d, _d) || _d.lengthSq() < 0.5) { reject('bad'); break; }
           galeBlast(game, rp, _o.clone(), _d.normalize().clone(), WEAPONS.gale.blast, !!m.ads, { selfPush: false });
           break;
+        case 'arrow': {
+          // the client's draw power sets speed and damage (clamped); the host flies the arrow and lands the hit
+          if (!readVec(m.d, _d) || _d.lengthSq() < 0.5) { reject('bad'); break; }
+          const power = Math.max(0, Math.min(1, num(m.p, 1)));
+          fireArrow(game, rp, { origin: _o.clone(), dir: _d.normalize().clone(), def: WEAPONS.bow, power });
+          break;
+        }
         default:
           reject('bad');
       }
@@ -217,7 +245,13 @@ function installClient(net) {
     obj.group.visible = true;
     return obj;
   };
-  const freeRockets = [], freeGrenades = [];
+  const freeRockets = [], freeGrenades = [], freeArrows = [];
+  const takeArrow = () => {
+    const o = freeArrows.pop() || proj._makeArrow();
+    o.model.scale.setScalar(1);
+    o.group.visible = true;
+    return o;
+  };
   const takeRocket = () => {
     const o = freeRockets.pop() || rocketVisual();
     o.group.visible = true;
@@ -246,6 +280,7 @@ function installClient(net) {
     if (!o) return;
     o.group.visible = false;
     if (rec.kind === 'rocket') freeRockets.push(o);
+    else if (rec.kind === 'arrow') freeArrows.push(o);
     else {
       if (o.rig) proj.types.fx.vortexRelease(o);
       if (o.loop) { o.loop.stop(); o.loop = null; }
@@ -267,6 +302,14 @@ function installClient(net) {
     },
     cook(o, ty) {
       send('cook', { o: wirePos(o), ty });
+    },
+    arrow(o, d, power) {
+      const s = send('arrow', { o: wirePos(o), d: wireDir(d), p: r2(power) });
+      const obj = takeArrow();
+      obj.group.position.copy(o);
+      obj.group.quaternion.setFromUnitVectors(_fwd, d);
+      const vel = d.clone().normalize().multiplyScalar(arrowSpeed(WEAPONS.bow, power));
+      predicted.push({ seq: s, kind: 'arrow', obj, pos: o.clone(), dir: d.clone().normalize(), vel, speed: 0, age: 0, stopped: false, hostSeen: false });
     },
   };
   client.hooks.blast = (shooter, origin, dir, b, ads) => {
@@ -310,8 +353,8 @@ function installClient(net) {
         rec.n.set(nx, ny, nz);
         rec.inAir = (ks & IN_AIR) !== 0;
         if (state !== rec.state) rec.nextState = state;
-        if (rec.own && kind === 'rocket') {
-          const pr = predicted.find(p => p.seq === oseq);
+        if (rec.own && (kind === 'rocket' || kind === 'arrow')) {
+          const pr = predicted.find(p => p.seq === oseq && (p.kind || 'rocket') === kind);
           if (pr) pr.hostSeen = true;
         }
       }
@@ -327,15 +370,33 @@ function installClient(net) {
     for (let i = predicted.length - 1; i >= 0; i--) {
       const p = predicted[i];
       p.age += dt;
-      const hostCopy = [...live.values()].find(x => x.own && x.kind === 'rocket' && x.oseq === p.seq);
-      const done = p.age > 6 || (p.hostSeen && (!hostCopy || hostCopy.goneAt)) || (p.stopped && p.age > 1.5);
+      const kind = p.kind || 'rocket';
+      const hostCopy = [...live.values()].find(x => x.own && x.kind === kind && x.oseq === p.seq);
+      // an own arrow stays in the wall until the host's copy of it fades; a rocket hides at once (its explosion follows)
+      const life = kind === 'arrow' ? WEAPONS.bow.arrow.stick + 1.5 : 1.5;
+      const done = p.age > (kind === 'arrow' ? 12 : 6) || (p.hostSeen && (!hostCopy || hostCopy.goneAt)) || (p.stopped && p.age > life);
       if (done) {
         p.obj.group.visible = false;
-        freeRockets.push(p.obj);
+        (kind === 'arrow' ? freeArrows : freeRockets).push(p.obj);
         predicted.splice(i, 1);
         continue;
       }
       if (p.stopped) continue;
+      if (kind === 'arrow') {
+        p.vel.y -= GRAVITY * WEAPONS.bow.arrow.gravity * dt;
+        const sp = p.vel.length();
+        _d.copy(p.vel).multiplyScalar(1 / Math.max(1e-4, sp));
+        const hitA = game.world.raycast(p.pos, _d, sp * dt + 0.02);
+        if (hitA) {
+          p.stopped = true;
+          p.pos.copy(hitA.point).addScaledVector(_d, 0.06);
+        } else {
+          p.pos.addScaledVector(_d, sp * dt);
+        }
+        p.obj.group.position.copy(p.pos);
+        p.obj.group.quaternion.setFromUnitVectors(_fwd, _d);
+        continue;
+      }
       const step = p.speed * dt;
       const hit = game.world.raycast(p.pos, p.dir, step + 0.06);
       if (hit) {
@@ -361,8 +422,8 @@ function installClient(net) {
       const b = rec.b;
       if (!b) continue;
       if (renderMs < (rec.a ? rec.a.t : b.t) - iv) continue;   // not on the timeline yet
-      if (rec.own && rec.kind === 'rocket') continue;          // drawn by the predicted copy
-      if (!rec.obj) rec.obj = rec.kind === 'rocket' ? takeRocket() : takeGrenade(rec.kind);
+      if (rec.own && (rec.kind === 'rocket' || rec.kind === 'arrow')) continue;   // drawn by the predicted copy
+      if (!rec.obj) rec.obj = rec.kind === 'rocket' ? takeRocket() : rec.kind === 'arrow' ? takeArrow() : takeGrenade(rec.kind);
       const a = rec.a && rec.a.t < b.t ? rec.a : null;
       let x, y, z;
       if (a && renderMs <= b.t) {
@@ -375,6 +436,13 @@ function installClient(net) {
       const o = rec.obj;
       o.position.set(x, y, z);
       o.group.position.copy(o.position);
+      if (rec.kind === 'arrow') {
+        // flight: along its velocity; stuck: along the direction the host sent in the normal slot
+        if (rec.nextState) { rec.state = rec.nextState; rec.nextState = null; }
+        if (rec.state === 'flight') _d.set(b.vx, b.vy, b.vz); else _d.copy(rec.n);
+        if (_d.lengthSq() > 1e-6) o.group.quaternion.setFromUnitVectors(_fwd, _d.normalize());
+        continue;
+      }
       if (rec.kind === 'rocket') {
         _d.set(b.vx, b.vy, b.vz);
         if (_d.lengthSq() > 1e-6) {
@@ -426,7 +494,7 @@ function installClient(net) {
   client.onClear(() => {
     for (const rec of live.values()) release(rec);
     live.clear();
-    for (const p of predicted) { p.obj.group.visible = false; freeRockets.push(p.obj); }
+    for (const p of predicted) { p.obj.group.visible = false; ((p.kind || 'rocket') === 'arrow' ? freeArrows : freeRockets).push(p.obj); }
     predicted.length = 0;
   });
 }

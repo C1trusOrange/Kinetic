@@ -1461,7 +1461,7 @@ export class BotBrain {
 
     let strafeAmt = cfg.strafe;
     let radial = 0;
-    if (id === 'shotgun') {
+    if (id === 'shotgun' || id === 'drum') {
       radial = d > pr + 1.5 ? 1 : d < 2.5 ? -0.5 : 0.15;
     } else if (id === 'arc') {
       // Tempest: hold the beam on the target from close-mid range, strafing hard (the beam never misses inside range)
@@ -1484,7 +1484,7 @@ export class BotBrain {
       radial = 0.1;
     }
     let standing = false;
-    if ((id === 'sniper' || id === 'rail') && d > wd.minRange + 6 && d < wd.maxRange * 0.85) {
+    if ((id === 'sniper' || id === 'rail' || id === 'bow') && d > wd.minRange + 6 && d < wd.maxRange * 0.85) {
       strafeAmt *= 0.2;
       radial = 0;
       if (this.settle > 0.15) this.standUntil = Math.max(this.standUntil, t + 0.4);
@@ -1560,7 +1560,7 @@ export class BotBrain {
     // crouch / jump variety
     if (t >= this.crouchCheckAt) {
       this.crouchCheckAt = t + 0.5;
-      if (!it.crouch && d > 12 && radial < 0.4 && id !== 'shotgun' && id !== 'arc' && id !== 'gale' && chance(cfg.crouchiness * 2.2)) {
+      if (!it.crouch && d > 12 && radial < 0.4 && id !== 'shotgun' && id !== 'drum' && id !== 'arc' && id !== 'gale' && chance(cfg.crouchiness * 2.2)) {
         it.crouch = true;
         this.crouchUntil = t + randRange(0.7, 1.6);
       }
@@ -1593,6 +1593,7 @@ export class BotBrain {
     const v = rec.visible ? e.velocity : rec.vel;
     const h = e.height;
     const rocket = !!def && def.kind === 'projectile' && !!def.projectile;
+    const arrow = !!def && def.kind === 'arrow' && !!def.arrow;
     const y = rocket && e.onGround ? p.y + 0.12 : p.y + h * cfg.aimHeight;
     out.set(p.x, y, p.z);
     // "smooth pursuit": a skilled player anticipates the lag of their own aim, so lead by a fraction of it
@@ -1610,6 +1611,15 @@ export class BotBrain {
       }
       lead += tt * cfg.leadSkill;
       if (!e.onGround) out.y += (v.y * tt - 0.5 * GRAVITY * tt * tt) * cfg.leadSkill * 0.5;
+    } else if (arrow) {
+      // Kestrel (full draw): lead by the flight time and hold over for the drop (skill-scaled, so weak bots miss long shots)
+      const eye = bot.getEyePosition(_eye);
+      const speed = def.arrow.speed;
+      const dist = Math.hypot(p.x - eye.x, out.y - eye.y, p.z - eye.z);
+      const tt = dist / speed;
+      lead += tt * cfg.leadSkill;
+      out.y += 0.5 * GRAVITY * def.arrow.gravity * tt * tt * (0.75 + 0.25 * cfg.leadSkill);
+      if (!e.onGround) out.y += v.y * tt * cfg.leadSkill * 0.5;
     } else if (!e.onGround) {
       out.y += clamp(v.y * pursuit * 0.6, -0.5, 0.5);
     }
@@ -1758,6 +1768,7 @@ export class BotBrain {
     let tol = (Math.atan(0.5 / d) + 0.014) * this.cfg.fireTol;
     if (def.pellets > 1) tol *= 2.2;
     if (def.kind === 'projectile') tol = Math.max(tol, 0.06) * 1.5;
+    if (def.kind === 'arrow') tol = Math.max(tol, 0.025) * 1.3;
     if (bot.charging) tol *= 2.5;           // a Javelin charge in progress is not dropped for a little aim wobble
     if (def.kind === 'beam') tol = Math.max(tol, 0.045) * 1.4;              // a continuous beam: keep it on through small wobbles
     if (def.kind === 'blast') tol = def.blast.halfAngle * 0.6;              // a wide cone: no need for pinpoint aim
@@ -1766,7 +1777,7 @@ export class BotBrain {
       return;
     }
     // sniper: let the reticle settle
-    if (bot.weaponId === 'sniper' || bot.weaponId === 'rail') {
+    if (bot.weaponId === 'sniper' || bot.weaponId === 'rail' || bot.weaponId === 'bow') {
       this.settle += dt * (bot.speed < 1.5 ? 1 : 0.35);
       if (this.settle < wd.aimTime * (0.8 + this.cfg.reaction) && !bot.charging) return;
     } else {

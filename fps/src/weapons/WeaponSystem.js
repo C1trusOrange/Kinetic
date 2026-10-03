@@ -10,6 +10,7 @@ import { momentumOf, damageScale, rateScale, spreadScale, tracerFor, soundRate, 
 import { fireRail, updateCharge, cancelCharge, updateViewFx } from './special/rail.js';
 import { getRailBeams } from '../fx/RailBeam.js';
 import { fireArc, updateBeamVisual, beamCadence, BeamHeat, feedBattery, resetRamp } from './special/arc.js';
+import { fireArrow } from './special/bow.js';
 
 // ---------------------------------------------------------------------------------------------
 // constants
@@ -54,6 +55,9 @@ for (let i = 0; i < 9; i++) KEY_INDEX['weapon' + (i + 1)] = i;
 const FIRE_RIVALS = ['grenade', 'melee', 'reload', ...SWITCH_KEYS];
 
 const DEFAULT_HIP = new THREE.Vector3(0.17, -0.2, -0.42);
+/** Kestrel string: a unit-length thin cylinder along Y, scaled / aimed between a limb tip and the nock every frame. */
+const STRING_GEO = new THREE.CylinderGeometry(0.0015, 0.0015, 1, 4, 1, true);
+const STRING_MAT = new THREE.MeshStandardMaterial({ color: 0x15171b, roughness: 0.55, metalness: 0.2 });
 
 // viewmodel pose tables: [px, py, pz, rx, ry, rz]
 const ZERO6 = [0, 0, 0, 0, 0, 0];
@@ -63,6 +67,8 @@ const MELEE_HIT = [-0.21, -0.075, -0.27, -0.4, 1.15, 0.45];
 const RELOAD_POSE = {
   pistol: [-0.03, -0.03, 0.02, 0.16, 0.1, 0.32],
   glock: [-0.03, -0.03, 0.02, 0.16, 0.1, 0.32],
+  drum: [-0.035, -0.06, 0.04, 0.2, 0.1, 0.42],
+  bow: [0, 0, 0, 0, 0, 0],
   rifle: [-0.035, -0.04, 0.03, 0.1, 0.1, 0.3],
   shotgun: [-0.03, 0.045, 0.0, 0.3, 0.1, 0.72],
   sniper: [-0.04, -0.045, 0.04, 0.12, 0.12, 0.34],
@@ -87,6 +93,7 @@ const ARM_AWAY = [0.06, -0.32, -1.0, 0.0, -0.1, -0.2];
 const RELOAD_CFG = {
   pistol: { travel: 0.1, dir: [0, -1, 0.06], fetch: [0.0, -0.08, 0.04] },
   glock: { travel: 0.11, dir: [0, -1, 0.06], fetch: [0.0, -0.08, 0.04] },
+  drum: { travel: 0.16, dir: [0, -1, 0.1], fetch: [-0.03, -0.12, 0.06] },
   rifle: { travel: 0.15, dir: [0, -1, 0.1], fetch: [-0.02, -0.1, 0.06] },
   sniper: { travel: 0.12, dir: [0, -1, 0], fetch: [-0.02, -0.09, 0.05] },
   smg: { travel: 0.12, dir: [0, -1, 0.12], fetch: [-0.02, -0.09, 0.05] },
@@ -121,6 +128,7 @@ const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
 const _v4 = new THREE.Vector3();
 const _v5 = new THREE.Vector3();
+const _hd2 = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _m4 = new THREE.Matrix4();
 const _Z = new THREE.Vector3(0, 0, 1);
@@ -506,6 +514,29 @@ export class WeaponSystem {
     }
     vm.gatePos = new THREE.Vector3().fromArray(cfg.gate || [0, -0.03, 0.02]);
     vm.fetchPos = new THREE.Vector3().fromArray(cfg.fetch || [-0.09, -0.15, 0.12]);
+    vm.cant = model.cant || 0;
+    // Kestrel: the string is drawn live (tip -> nock -> tip) and the right hand rides the nock back with the draw
+    const mk = model.markers;
+    if (mk && mk.nock && mk.tipTop && mk.tipBot && model.draw) {
+      const loc = o => root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+      vm.bow = { draw: model.draw, tipTop: loc(mk.tipTop), tipBot: loc(mk.tipBot), nock: loc(mk.nock), strings: [], d: 0,
+        handCenter: new THREE.Vector3(), elbow: null, armIsAncestor: false };
+      for (let i = 0; i < 2; i++) {
+        const m = new THREE.Mesh(STRING_GEO, STRING_MAT);
+        m.frustumCulled = false;
+        root.add(m);
+        vm.bow.strings.push(m);
+      }
+      if (P.rightHand) {
+        _box.setFromObject(P.rightHand.obj);
+        if (!_box.isEmpty()) root.worldToLocal(_box.getCenter(vm.bow.handCenter));
+      }
+      if (P.rightArm) {
+        vm.bow.elbow = root.worldToLocal(P.rightArm.obj.getWorldPosition(new THREE.Vector3()));
+        let a = P.rightHand ? P.rightHand.obj.parent : null;
+        while (a) { if (a === P.rightArm.obj) { vm.bow.armIsAncestor = true; break; } a = a.parent; }
+      }
+    }
     return vm;
   }
 
@@ -1389,7 +1420,9 @@ export class WeaponSystem {
 
     if (def.kind === 'beam') { this._fireBeam(def, inv, now, spread, prevFireAt); return; }
     if (def.kind === 'blast') { this._fireBlast(def, inv, now); return; }
-    if (def.kind === 'projectile') {
+    if (def.kind === 'arrow') {
+      this._fireArrow(def, opts && opts.power != null ? opts.power : 1, spread);
+    } else if (def.kind === 'projectile') {
       this._fireRocket(def, spread);
     } else if (def.charge) {
       this._fireRail(def, opts && opts.power != null ? opts.power : 1, spread);
@@ -1594,6 +1627,22 @@ export class WeaponSystem {
     }
   }
 
+  /**
+   * Kestrel shot: the arrow leaves from just in front of the eye along the crosshair (spread applied) at the draw's
+   * speed; its drop does the rest. Online clients send it to the host, which flies it (like a rocket).
+   */
+  _fireArrow(def, power, spread) {
+    const game = this.game;
+    _dir.copy(_fwd);
+    if (spread > 0) randomInCone(_fwd, spread, _dir);
+    _v2.copy(_eye).addScaledVector(_dir, 0.35);
+    const wall = game.world.raycast(_eye, _dir, 0.4);
+    if (wall) _v2.copy(_eye).addScaledVector(_dir, Math.max(0.05, wall.distance - 0.06));
+    if (game.net && game.net.isClient) game.net.client.act.arrow(_v2, _dir, power);
+    else fireArrow(game, game.player, { origin: _v2, dir: _dir, def, power });
+    this._fovKick.kick(0.015 + 0.02 * power);
+  }
+
   _fireRocket(def, spread) {
     const game = this.game;
     const p = game.player;
@@ -1646,6 +1695,7 @@ export class WeaponSystem {
     this._slideRecoil.kick(1);
     this._trigger = 1;
     this._fireAmt = 1;
+    if (def.kind === 'arrow') return;   // a bow has no muzzle flash (or brass)
     // muzzle flash
     const fl = def.flash;
     this.flashT = fl.time;
@@ -1662,6 +1712,7 @@ export class WeaponSystem {
     this.flashLight.intensity = fl.light * VIEW_FLASH_LIGHT;
     // brass (shells for the shotgun are ejected during the pump)
     if (def.view && def.view.eject === 'brass') this._ejectCasing(false);
+    else if (def.view && def.view.eject === 'shell' && !def.cycleTime) this._ejectCasing(true);
   }
 
   _ejectCasing(shell) {
@@ -2125,7 +2176,8 @@ export class WeaponSystem {
     this._bobAmp += (bobTarget - this._bobAmp) * damp(8, dt);
     this._bobPhase += dt * (0.6 + p.speed * 0.95) * (grounded ? 1 : 0.3);
 
-    const adsE = sm(this.adsAmount);
+    // a drawn Kestrel comes up into the aiming pose by itself (an archer anchors under the eye); FOV / sensitivity stay ADS-only
+    const adsE = vm.bow ? Math.max(sm(this.adsAmount), 0.9 * sm(vm.bow.d)) : sm(this.adsAmount);
     const dyn = 1 - 0.82 * adsE;
     const spr = sm(this.sprintBlend) * (this.reloading ? 0.45 : 1);
     const eq = 1 - sm(this.equipAmount);
@@ -2136,7 +2188,7 @@ export class WeaponSystem {
     let px = lerp(hip.x, ap.x, adsE);
     let py = lerp(hip.y, ap.y, adsE);
     let pz = lerp(hip.z, ap.z, adsE);
-    let rx = 0, ry = 0, rz = 0;
+    let rx = 0, ry = 0, rz = (vm.cant || 0) * (1 - adsE);   // the Kestrel is canted at the hip
 
     // ---- idle breathing
     const bt = this._clock;
@@ -2415,7 +2467,8 @@ export class WeaponSystem {
       this._gaugeM += (this.momentum - this._gaugeM) * damp(14, dt);
       updateGauge(parts, this._gaugeM);
     }
-    if (def.charge) {
+    if (vm.bow) this._animateBow(vm, dt);
+    if (def.charge && def.pierce) {
       updateViewFx(parts, this.chargeAmount, this.ammo / Math.max(1, def.magSize), this._clock);
       if (this.charging && this.flashT <= 0) {
         const c = this.chargeAmount;
@@ -2428,6 +2481,64 @@ export class WeaponSystem {
         this._chargeGlow = true;
       }
     }
+  }
+
+  /**
+   * Kestrel: the nock (string centre, the nocked arrow and the right hand) travels back with the draw, snapping forward on
+   * release; the arrow is hidden from the shot until it is nocked again (the fire-rate cooldown).
+   */
+  _animateBow(vm, dt) {
+    const b = vm.bow;
+    const want = this.charging ? this.chargeAmount : 0;
+    b.d += (want - b.d) * damp(this.charging ? 26 : 48, dt);
+    const d = b.d * b.draw;
+    const inv = this.inv.bow;
+    const nocked = !!inv && inv.ammo + (Number.isFinite(inv.reserve) ? inv.reserve : 1) > 0 && this.game.time >= this.nextFireAt - 0.18;
+    const ap = vm.parts.arrow;
+    if (ap) {
+      this._movePart(ap, 0, 0, d);
+      ap.obj.visible = ap.visible && nocked;
+    }
+    _v1.copy(b.nock);
+    _v1.z += d;
+    this._setString(b.strings[0], b.tipTop, _v1);
+    this._setString(b.strings[1], _v1, b.tipBot);
+    if (vm.parts.rightHand || vm.parts.rightArm) this._moveDrawHand(vm, d);
+  }
+
+  /** Aim / stretch a unit string cylinder from a to b (root space). */
+  _setString(m, a, b) {
+    _v2.subVectors(b, a);
+    const len = _v2.length();
+    if (len < 1e-5) return;
+    m.position.addVectors(a, b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(_Y, _v2.multiplyScalar(1 / len));
+    m.scale.set(1, len, 1);
+  }
+
+  /** Kestrel: move the right (string) hand back by `d` along +Z (root space), swinging the forearm part of the way. */
+  _moveDrawHand(vm, d) {
+    const P = vm.parts, b = vm.bow;
+    const arm = P.rightArm;
+    _hd2.set(0, 0, d);
+    if (arm && b.armIsAncestor && b.elbow) {
+      _v1.subVectors(b.handCenter, b.elbow);
+      _v2.copy(_v1).add(_hd2);
+      const lu = _v1.length(), lv = _v2.length();
+      if (lu < 1e-4 || lv < 1e-4) return;
+      _q1.setFromUnitVectors(_v4.copy(_v1).multiplyScalar(1 / lu), _v5.copy(_v2).multiplyScalar(1 / lv));
+      _q3.identity().slerp(_q1, 0.6);
+      _v4.copy(_v1).applyQuaternion(_q3);
+      _v2.sub(_v4);
+      _q2.copy(arm.toLocal);
+      _v2.applyQuaternion(_q2);
+      _q3.premultiply(_q2).multiply(_q2.invert());
+      arm.obj.position.copy(arm.pos).add(_v2);
+      arm.obj.quaternion.copy(_q3).multiply(arm.restQuat);
+      return;
+    }
+    if (P.rightHand) this._movePart(P.rightHand, 0, 0, d);
+    if (arm) this._movePart(arm, 0, 0, d);
   }
 
   /** Tempest coil / gauge and Gale rotor / rings / dial (all cosmetic, driven by the shot glow `_fireAmt`). */

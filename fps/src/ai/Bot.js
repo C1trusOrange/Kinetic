@@ -12,6 +12,7 @@ import { BotBrain } from './BotBrain.js';
 import { MOVE, getPreset, DEFAULT_ARSENAL, resolveArsenal, pickArsenalWeapon } from './BotConfig.js';
 import { momentumOf, damageScale, rateScale, spreadScale, tracerFor, soundRate } from '../weapons/special/smg.js';
 import { fireRail, chargeGlow } from '../weapons/special/rail.js';
+import { fireArrow } from '../weapons/special/bow.js';
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -682,7 +683,7 @@ export class Bot extends Entity {
     const need = def.bot && def.bot.charge ? def.bot.charge : 0.95;
     const frac = clamp(held / def.charge.time, 0, 1);
     if (this._chargeLoop) { this._chargeLoop.setRate(0.7 + 1.5 * frac); this._chargeLoop.setPosition(muzzle); }
-    if (t >= this._chargeGlowAt) {
+    if (def.pierce && t >= this._chargeGlowAt) {   // the Javelin glows; a drawn bow just creaks
       this._chargeGlowAt = t + 0.15;
       chargeGlow(game, muzzle, this.getAimDirection(_dir), frac);
     }
@@ -741,7 +742,13 @@ export class Bot extends Entity {
     this.stats.shots++;
     if (def.kind === 'beam') { this._fireBeam(def, inv, eye, dir, muzzle, spread, scale); return; }
     if (def.kind === 'blast') { this._fireBlast(def, inv, eye, dir, muzzle); return; }
-    if (def.kind === 'projectile' && def.projectile) {
+    if (def.kind === 'arrow') {
+      // Kestrel: loosed from just in front of the eye along the aim (the brain already led the target and held over)
+      randomInCone(dir, spread, _pdir);
+      const wall = game.world.raycast(eye, _pdir, 0.5);
+      _org.copy(eye).addScaledVector(_pdir, wall ? Math.max(0.05, wall.distance - 0.06) : 0.4);
+      fireArrow(game, this, { origin: _org, dir: _pdir, def, power, dmgScale: scale });
+    } else if (def.kind === 'projectile' && def.projectile) {
       const p = def.projectile;
       // converge on the point the crosshair rests on (like the player), launched from the muzzle
       const wall = game.world.raycast(eye, dir, 80);
@@ -786,7 +793,7 @@ export class Bot extends Entity {
 
     game.audio.play(def.sound, { position: muzzle, rate: soundRate(def, mom) });
     const fl = def.flash;
-    game.effects.muzzleFlash(muzzle, dir, { scale: fl ? clamp(fl.size / 0.25, 0.6, 1.8) : 1, color: fl ? fl.color : def.tracerColor });
+    if (def.kind !== 'arrow') game.effects.muzzleFlash(muzzle, dir, { scale: fl ? clamp(fl.size / 0.25, 0.6, 1.8) : 1, color: fl ? fl.color : def.tracerColor });
     game.events.emit('weapon:fire', { shooter: this, weapon: def.id, origin: eye.clone(), direction: dir.clone() });
 
     inv.mag--;

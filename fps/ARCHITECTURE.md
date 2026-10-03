@@ -193,7 +193,7 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `net:status` / `net:lobby` / `net:phase` / `net:closed` / `net:sys` / `net:countdown` | see §6.12 | NetSession, NetHost, NetClient |
 | `quality` / `resize` | preset / `{width, height}` | Game |
 
-Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock grenade melee fall explosion splat ringout`.
+Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock drum bow grenade melee fall explosion splat ringout`.
 `constants.WEAPON_IDS` only ever grows at its end: the online protocol sends weapons as their index in it.
 
 **Tempest / Gale (content drop).** `WEAPONS.arc` (`kind:'beam'`, slot 7, 24 ticks/s while the trigger is held, chain-lightning to 2 more targets) and `WEAPONS.gale` (`kind:'blast'`, slot 9, cone shove + reflect + self push). Shared routines: `weapons/special/arc.js` `fireArc(game, shooter, {origin, dir, muzzle, def, dmgScale, fresh}) → {hit, dist, chained, stage}` and `weapons/special/gale.js` `galeBlast(...)` (= `combat.blast(shooter, origin, dir, def.blast, ads)`), `reflectProjectiles`, wall-splat tracking (`Combat.update(dt)` after `bots.update`). `Combat.applyDamage` ignores knockback on spawn-protected entities unless attacker === target. FX: `effects.channel(key, from, to, opts)` (continuous beam, re-call each tick/frame), `effects.lightning(from, to, opts)` (one-shot bolt), `effects.arcHit`, `effects.galeBlast`, `effects.galeRing` (all in `fx/Beams.js`).
@@ -384,6 +384,19 @@ Shipped sidearms: `pistol` = **Viper .50** hand cannon (48 dmg, ×2 head, 2.6/s,
 (15 dmg, 7.5/s semi, 18 mag, endless reserve; `burst {count 3, rate 20, cooldown 0.36, ads 0.6}`: aiming down sights turns a trigger pull into a
 3-round burst — WeaponSystem `_updateBurst`; bots fire it semi-automatic). Original suggestion: pistol (semi, 28 dmg, 12 mag, infinite reserve), rifle "AR-7 Pulse" (auto 11/s, 17 dmg, 32 mag, holo sight), shotgun "Breacher 12" (pump 1.25/s, 12 × 9 pellets, shell reload), sniper "Longbow" (bolt, 95 dmg, ×2.5 head, scoped `adsZoom` ≈ 0.28), rocket "Hammer" (projectile 42 m/s, direct 105 + splash 95 r 4.8, knockback 15, self ×0.35).
 
+**Thresher (`drum`) and Kestrel (`bow`).** The Thresher is an automatic 8-pellet drum shotgun (6 × 8 dmg, 3.3 shots/s, 8-round drum,
+falloff 4 → 14 m; an automatic `eject: 'shell'` weapon throws a shell per shot). The Kestrel is `kind: 'arrow'`: hold fire to draw
+(the Javelin's `updateCharge` with `charge.auto: false` and no cancel past `minFrac`; `readySound`), release to loose an arrow
+(`special/bow.js`: speed `arrow.minSpeed..speed`, damage `charge.minDamage..damage` by draw power; × `headshotMult` on the head,
+× 0.8 on the legs). `projectiles.spawnArrow({owner, origin, velocity, damage, headMult})` flies it with GRAVITY × `arrow.gravity`,
+damages the first entity (weapon `'bow'`) or sticks in the world for `arrow.stick` s (`projectiles.arrows`, `createArrowModel()`:
+origin at the tip). It is a `battery` weapon (one quiver, HUD `ammoName` ARROWS). View model: held in the LEFT hand (the view sits
+left of centre, canted by `model.cant` at the hip); the string is drawn live between the `tipTop` / `tipBot` markers and the nock,
+which travels back `model.draw` m with the right hand and the nocked `arrow` part; a drawn bow comes up into the aiming pose.
+Bots draw for `bot.charge` s, lead the flight time and hold over for the drop. Online: a client's shot is the `act` 'arrow'
+`{o, d, p}` (the host flies it); section 2 carries arrows as kind 6 (stuck = state 1 with its direction in the normal slot); the
+shooter sees a predicted copy at once.
+
 **Special weapons (Slipstream `smg` slot 6, Javelin `rail` slot 8).** Their mechanics live in `src/weapons/special/`:
 `smg.js` (momentum: horizontal speed scales damage / spread / fire rate through `def.speedBonus`; view-model LED gauge) and `rail.js` (hold-to-charge state machine
 `updateCharge`, piercing beam `fireRail` used by the player AND bots, view-model charge glow). The beam ribbons and shock rings are `src/fx/RailBeam.js`
@@ -446,6 +459,7 @@ export function createWeaponModel(id, { view = false } = {}) → {
 }
 export function createGrenadeModel() → THREE.Group   // ~0.1 m frag grenade, origin at center
 export function createRocketModel() → THREE.Group    // ~0.6 m rocket, nose toward -Z, origin at center, emissive exhaust glow at the tail
+export function createArrowModel() → THREE.Group     // ~0.73 m Kestrel arrow, origin at the TIP, shaft toward +Z
 ```
 
 * `view: true` models include **first-person arms**: sleeves + armored gloves, right hand on the grip, left hand on the handguard/pump (both hands on the pistol grip), forearms running back toward the lower screen corners and far enough (z ≈ +0.3 in root space) that no cut end is visible at hip or ADS. `view: false` (bots, pickups) has no arms and ≤ 1200 tris; view models ≤ 4000 tris including arms.
@@ -633,7 +647,7 @@ whose link goes silent for 2.5 s is held out of play (no death) until it reports
 **Tests.** `python tools/run_mp.py ... --report --json <out>` (one headless window per page; `--node-relay` uses
 desktop/relay.js; `--hide P:T:D` minimizes a window, `--close P:T`, `--relay k=v`), `python tools/mp_check.py <out>
 --expect <suite>`, all suites: `bash tools/mp/run_all.sh [--node-relay]` (move, smoke, hostloop, session, duel,
-latejoin, arsenal, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
+latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher hits, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
 Node relay). Unit tests: `python tools/run.py tools/mp/unit.html --wait "window.__UNIT__ && window.__UNIT__.done"
 --eval window.__UNIT__`. Relay: `python tools/test_relay_node.py`, `python tools/test_netserver.py`. Online server
 installer: `python tools/test_install.py` (install.sh against a stand-in root with stub system commands). Desktop

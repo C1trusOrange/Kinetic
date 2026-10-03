@@ -119,7 +119,7 @@ function makeMockGame() {
 async function viewWeapons() {
   const WM = await import('/src/weapons/WeaponModels.js');
   studio();
-  const ids = P.get('id') ? P.get('id').split(',') : ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock'];
+  const ids = P.get('id') ? P.get('id').split(',') : ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock', 'drum', 'bow'];
   const yaw = parseFloat(P.get('yaw') || '0');
   const group = new THREE.Group();
   scene.add(group);

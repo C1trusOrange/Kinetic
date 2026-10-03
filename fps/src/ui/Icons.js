@@ -52,6 +52,15 @@ Object.assign(WEAPON_BODY, {
   glock:
     '<path d="M18 6h44v6.6H18z"/><path d="M62 7.2h3.6v4H62z"/><path d="M18 12.6h34v2.8H18z"/><path d="M22 15.4h11.4l-3.6 11.6H18.4z"/>'
     + '<path d="M18.6 25.2h11v2.4h-11.6z"/><path d="M34.6 15.4h10v5.6h-10v-2.2h7.6v-3.4z"/><path d="M58 4.6h1.8V6H58z"/><path d="M20 4.6h3V6h-3z"/>',
+  // Thresher: short stock, squat receiver, fat drum, short ported barrel + handguard
+  drum:
+    '<path d="M2 9h12v9H5L2 15z"/><path d="M14 7h30v10H14z"/><path d="M20 4.4h10v2.6H20z"/><path d="M44 8.4h28v3.6H44z"/><path d="M71 7h6v6.4h-6z"/>'
+    + '<path d="M46 12h16v4.6H46z"/><circle cx="35" cy="20" r="7"/><path d="M16 17h7l-2.4 8.4h-7z"/>',
+  // Kestrel: recurve bow drawn on its side, string and a nocked arrow
+  bow:
+    '<path d="M6 13h66v1.6H6z"/><path d="M72 11.4l6 2.4-6 2.4z"/><path d="M6 11.6l4 2.2-4 2.2z"/>'
+    + '<path d="M36 2c-5 0-7 2-6.4 4.6l1 5h4l.6-4.4C35.6 5.8 37 4.6 40 4.4z"/><path d="M36 26c-5 0-7-2-6.4-4.6l1-5h4l.6 4.4c.4 1.4 1.8 2.6 4.8 2.8z"/>'
+    + '<path d="M29.8 11.6h6v4.8h-6z"/><path d="M39.6 4.2l-14 9.8 14 9.8-.6.8-15-10.6 15-10.6z"/>',
 });
 
 const EXTRA_BODY = {

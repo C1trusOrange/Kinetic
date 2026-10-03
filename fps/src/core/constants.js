@@ -35,7 +35,7 @@ export const BOT_NAMES = [
  * the online protocol sends a weapon as its index in this list (GameProtocol.WEAPON_INDEX), so the order of the existing
  * ids never changes. The number keys select by inventory position (WeaponSystem), not by `slot`.
  */
-export const WEAPON_IDS = ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock'];
+export const WEAPON_IDS = ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock', 'drum', 'bow'];
 
 /** Bot difficulty ids. */
 export const DIFFICULTIES = ['easy', 'normal', 'hard', 'insane'];

@@ -18,17 +18,17 @@ import { ICON, weaponIcon } from './Icons.js';
 /** Weapon accents (the same colours as the Bot arsenal in Menu.js). */
 const W_COLOR = {
   pistol: '#9db3c6', rifle: '#3de0ff', shotgun: '#ff9a3c', sniper: '#5dff9a', rocket: '#ff4a5a',
-  smg: '#ffc23a', arc: '#b47bff', rail: '#e6f6ff', gale: '#bfeaff', glock: '#f2c12e',
+  smg: '#ffc23a', arc: '#b47bff', rail: '#e6f6ff', gale: '#bfeaff', glock: '#f2c12e', drum: '#ff5a64', bow: '#e0b070',
 };
 /** Weapon class shown under the name. */
 const W_CLASS = {
   pistol: 'Hand cannon', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Launcher',
-  smg: 'SMG', arc: 'Arc gun', rail: 'Railgun', gale: 'Repulsor', glock: 'Burst pistol',
+  smg: 'SMG', arc: 'Arc gun', rail: 'Railgun', gale: 'Repulsor', glock: 'Burst pistol', drum: 'Auto shotgun', bow: 'Bow',
 };
 /** Compact names for the 'Spawn holding' buttons. */
 const W_SHORT = {
   pistol: 'Viper', rifle: 'AR-7', shotgun: 'Breacher', sniper: 'Longbow', rocket: 'Hammer',
-  smg: 'Slipstream', arc: 'Tempest', rail: 'Javelin', gale: 'Gale', glock: 'Hornet',
+  smg: 'Slipstream', arc: 'Tempest', rail: 'Javelin', gale: 'Gale', glock: 'Hornet', drum: 'Thresher', bow: 'Kestrel',
 };
 const AMMO_LABEL = { standard: 'Standard', full: 'Full' };
 const AMMO_INFO = { standard: 'Starting reserve', full: 'Max reserve' };
@@ -404,7 +404,7 @@ export class LoadoutScreen {
       const def = WEAPONS[id];
       const res = spawnReserve(def, pool.ammo);
       // battery weapons (Tempest: no magazine) carry one pool of cells
-      const body = def.battery ? `<b>${def.magSize + res}</b><small>cells</small>` : `<b>${def.magSize}</b><small>/ ${Number.isFinite(res) ? res : '∞'}</small>`;
+      const body = def.battery ? `<b>${def.magSize + res}</b><small>${(def.ammoName || 'cells').toLowerCase()}</small>` : `<b>${def.magSize}</b><small>/ ${Number.isFinite(res) ? res : '∞'}</small>`;
       return `<span class="lo-am" style="--wc:${color(id)}" title="${esc(weaponName(id))}"><i>${weaponIcon(id)}</i>${body}</span>`;
     }).join('');
     const G = GRENADE_TYPES;

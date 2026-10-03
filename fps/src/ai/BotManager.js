@@ -26,7 +26,7 @@ for (let i = 0; i < 8; i++) {
 /** How far each weapon is heard, relative to the bot's hearing range. */
 const LOUDNESS = { pistol: 0.7, rifle: 1.0, shotgun: 1.05, sniper: 1.35, rocket: 1.25 };
 Object.assign(LOUDNESS, { smg: 0.9, rail: 1.3, arc: 0.9, gale: 1.1 });
-Object.assign(LOUDNESS, { pistol: 1.0, glock: 0.7 });   // the Viper .50 booms; the P-9 Hornet is the quiet one
+Object.assign(LOUDNESS, { pistol: 1.0, glock: 0.7, drum: 1.05, bow: 0.45 });   // a bow is nearly silent   // the Viper .50 booms; the P-9 Hornet is the quiet one
 
 /**
  * Owns every bot in a match: spawning with unique names / colors / teams, per-frame updates,

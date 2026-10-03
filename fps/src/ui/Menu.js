@@ -41,6 +41,8 @@ const ARS_LEVEL_LABEL = { off: 'Off', rare: 'Rare', normal: 'Normal', common: 'C
 const ARS_EXTRA = {
   smg: { label: 'Submachine gun', short: 'SMG', color: '#ffc23a' }, rail: { label: 'Railgun', short: 'Rail', color: '#e6f6ff' },
   glock: { label: 'Burst pistol', short: 'Hornet', color: '#f2c12e' },
+  drum: { label: 'Auto shotgun', short: 'Thresher', color: '#ff5a64' },
+  bow: { label: 'Recurve bow', short: 'Kestrel', color: '#e0b070' },
 };
 const ARS_FALLBACK_COLORS = ['#c58bff', '#7affc4', '#ff7aa8', '#d4ff3a'];
 const arsLabel = id => ARS_LABEL[id] || (ARS_EXTRA[id] && ARS_EXTRA[id].label) || weaponName(id);
@@ -57,6 +59,8 @@ const LOADING_TIPS = [
   'Press X to cycle grenade types: Vortex pulls enemies in, Static shocks them, Kinetic launches, Smoke blocks sight.',
   'Headshots deal double damage. The Longbow one-shots to the head, but it only comes from weapon pads.',
   'Aim down sights with the P-9 Hornet to fire three-round bursts.',
+  'Kestrel arrows drop over distance: aim a little high on far targets. A full draw headshot is a one-shot.',
+  'The Tempest hits harder the longer it stays on one target, but overheats after three seconds. R vents it.',
   'The number keys pick weapons in your loadout order; pad pickups get the next number.',
   'Spawn protection ends the moment you fire your weapon.',
   'Jump pads and double jumps refresh your wall-run and grapple.',

@@ -185,7 +185,7 @@ export function updateCharge(ws, dt, now, inv, def) {
   if (ws._chargeLoop) ws._chargeLoop.setRate(0.7 + 1.5 * ws.chargeAmount);
   if (ws.chargeAmount >= 1 && !ws._chargeReady) {
     ws._chargeReady = true;
-    game.audio.play('rail_ready', { volume: 0.8 });
+    game.audio.play(c.readySound || 'rail_ready', { volume: 0.8 });
   }
   if (c.auto && ws._chargeHold >= c.holdLimit) {
     cancelCharge(ws);

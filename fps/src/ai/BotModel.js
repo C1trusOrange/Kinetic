@@ -1172,6 +1172,7 @@ export class BotModel {
     this._wLen = len;
     const lz = clamp(len * 0.42, 0.04, 0.26);
     this._leftOff.set(len < 0.34 ? -0.012 : 0, len < 0.34 ? -0.05 : -0.035, -lz);
+    if (weaponModel.id === 'bow') this._leftOff.set(-0.016, 0.035, 0.14);   // the free hand on the string at the nock
   }
 
   /**

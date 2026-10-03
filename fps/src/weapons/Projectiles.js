@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createRocketModel, createGrenadeModel } from './WeaponModels.js';
+import { createRocketModel, createGrenadeModel, createArrowModel } from './WeaponModels.js';
 import { WEAPONS, GRENADE, GRENADE_TYPES, GRENADE_ORDER } from './WeaponDefs.js';
 import { GrenadeSystem } from './GrenadeTypes.js';
 import { GRAVITY } from '../core/constants.js';
@@ -13,6 +13,8 @@ const GRENADE_BOUNCE_FRICTION = 0.72;
 const GRENADE_ROLL_DRAG = 3.4;
 const GRENADE_AIR_DRAG = 0.12;
 const REST_SPEED = 1.3;
+const ARROW_MAX_AGE = 5;       // seconds in flight before an arrow is dropped
+const ARROW_FADE = 0.5;        // a stuck arrow shrinks away over its last half second
 
 const _fwd = new THREE.Vector3(0, 0, -1);
 const _dir = new THREE.Vector3();
@@ -51,6 +53,9 @@ export class Projectiles {
     this.grenades = [];
     /** Active rockets `{position, direction, owner, ...}`. */
     this.rockets = [];
+    /** Active Kestrel arrows `{position, velocity, owner, state: 'flight'|'stuck', ...}` (flying and stuck in walls). */
+    this.arrows = [];
+    this._arrowPool = [];
     this.root = new THREE.Group();
     this.root.name = 'projectiles';
     game.scene.add(this.root);
@@ -72,6 +77,7 @@ export class Projectiles {
     });
     for (let i = 0; i < 4; i++) this._rocketPool.push(this._makeRocket());
     for (let i = 0; i < 6; i++) this._grenadePool.push(this._makeGrenade());
+    for (let i = 0; i < 6; i++) this._arrowPool.push(this._makeArrow());
     for (const t of GRENADE_ORDER) this._glowMatFor(t);
     this.types.init();
   }
@@ -118,6 +124,19 @@ export class Projectiles {
       active: false, group, model, owner: null,
       position: new THREE.Vector3(), direction: new THREE.Vector3(0, 0, -1),
       speed: 42, age: 0, damage: 105, splashDamage: 95, radius: 4.8, knockback: 15, selfScale: 0.35, spin: 0,
+    };
+  }
+
+  _makeArrow() {
+    const group = new THREE.Group();
+    const model = createArrowModel();
+    group.add(model);
+    group.visible = false;
+    this.root.add(group);
+    return {
+      active: false, group, model, owner: null, state: 'flight',
+      position: new THREE.Vector3(), velocity: new THREE.Vector3(), direction: new THREE.Vector3(0, 0, -1),
+      damage: 85, headMult: 2, gravity: 0.35, age: 0, life: 0, stick: 6,
     };
   }
 
@@ -169,6 +188,36 @@ export class Projectiles {
     r.group.visible = true;
     this.rockets.push(r);
     return r;
+  }
+
+  /**
+   * Loose a Kestrel arrow (special/bow.js computes speed and damage from the draw). It falls at GRAVITY x
+   * WEAPONS.bow.arrow.gravity, hits the first entity (x headMult on the head, x0.8 on the legs) or sticks in the world.
+   * @param {{owner:object, origin:THREE.Vector3, velocity:THREE.Vector3, damage?:number, headMult?:number}} o
+   * @returns {object} the arrow
+   */
+  spawnArrow({ owner, origin, velocity, damage, headMult }) {
+    const def = WEAPONS.bow;
+    if (owner && owner.breakSpawnProtection) owner.breakSpawnProtection();   // a shot is an attack
+    const a = this._arrowPool.find(x => !x.active) || (this._arrowPool.push(this._makeArrow()), this._arrowPool[this._arrowPool.length - 1]);
+    a.active = true;
+    a.owner = owner || null;
+    a.state = 'flight';
+    a.position.copy(origin);
+    a.velocity.copy(velocity);
+    a.direction.copy(velocity).normalize();
+    a.damage = damage ?? def.damage;
+    a.headMult = headMult ?? def.headshotMult;
+    a.gravity = def.arrow.gravity;
+    a.stick = def.arrow.stick;
+    a.age = 0;
+    a.life = 0;
+    a.model.scale.setScalar(1);
+    a.group.position.copy(a.position);
+    a.group.quaternion.setFromUnitVectors(_fwd, a.direction);
+    a.group.visible = true;
+    this.arrows.push(a);
+    return a;
   }
 
   /**
@@ -269,6 +318,13 @@ export class Projectiles {
         this._releaseRocket(r);
       }
     }
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const a = this.arrows[i];
+      if (this._updateArrow(a, dt, killY)) {
+        this.arrows.splice(i, 1);
+        this._releaseArrow(a);
+      }
+    }
     for (let i = this.grenades.length - 1; i >= 0; i--) {
       const g = this.grenades[i];
       const detonate = this._updateGrenade(g, dt, killY);
@@ -334,6 +390,53 @@ export class Projectiles {
     r.model.rotation.z = r.spin;
     _tmp.copy(r.position).addScaledVector(r.direction, -0.32);
     game.effects.trail(_tmp, { type: 'rocket' });
+    return false;
+  }
+
+  /** Returns true when the arrow is finished (hit someone, faded out of a wall, fell out of the map). */
+  _updateArrow(a, dt, killY) {
+    const game = this.game;
+    if (a.state === 'stuck') {
+      a.life -= dt;
+      if (a.life < ARROW_FADE) a.model.scale.setScalar(Math.max(0.001, a.life / ARROW_FADE));
+      return a.life <= 0;
+    }
+    a.age += dt;
+    a.velocity.y -= GRAVITY * a.gravity * dt;
+    const speed = a.velocity.length();
+    if (speed < 1e-3) return true;
+    _dir.copy(a.velocity).multiplyScalar(1 / speed);
+    const step = speed * dt;
+    const hit = game.combat.raycast(a.position, _dir, step + 0.02, a.owner);
+    if (hit) {
+      if (hit.entity) {
+        const head = hit.part === 'head';
+        const dmg = a.damage * (head ? a.headMult : hit.part === 'legs' ? 0.8 : 1);
+        game.effects.hitSpark(hit.point, hit.normal, hit.entity);
+        game.combat.applyDamage(hit.entity, {
+          amount: dmg, attacker: a.owner, weapon: 'bow', headshot: head, point: hit.point, direction: _dir.clone(),
+          knockback: _tmp.copy(_dir).multiplyScalar(2.5).clone(),
+        });
+        game.audio.play('arrow_hit', { position: hit.point, volume: 0.9, rate: 0.85 });
+        return true;
+      }
+      // the world: stick in it, tip a few centimetres deep
+      a.state = 'stuck';
+      a.life = a.stick;
+      a.direction.copy(_dir);
+      a.position.copy(hit.point).addScaledVector(_dir, 0.06);
+      a.velocity.set(0, 0, 0);
+      a.group.position.copy(a.position);
+      a.group.quaternion.setFromUnitVectors(_fwd, a.direction);
+      game.effects.impact(hit.point, hit.normal, hit.surface);
+      game.audio.play('arrow_hit', { position: hit.point, rate: randRange(0.95, 1.1) });
+      return false;
+    }
+    a.position.addScaledVector(_dir, step);
+    if (a.age > ARROW_MAX_AGE || a.position.y < killY) return true;
+    a.direction.copy(_dir);
+    a.group.position.copy(a.position);
+    a.group.quaternion.setFromUnitVectors(_fwd, a.direction);
     return false;
   }
 
@@ -442,6 +545,12 @@ export class Projectiles {
     r.group.visible = false;
   }
 
+  _releaseArrow(a) {
+    a.active = false;
+    a.owner = null;
+    a.group.visible = false;
+  }
+
   _releaseGrenade(g) {
     if (g.type !== 'frag') this.types.onRelease(g);
     g.active = false;
@@ -453,8 +562,10 @@ export class Projectiles {
   clear() {
     for (const r of this.rockets) this._releaseRocket(r);
     for (const g of this.grenades) this._releaseGrenade(g);
+    for (const a of this.arrows) this._releaseArrow(a);
     this.rockets.length = 0;
     this.grenades.length = 0;
+    this.arrows.length = 0;
     this.types.clear();
   }
 }

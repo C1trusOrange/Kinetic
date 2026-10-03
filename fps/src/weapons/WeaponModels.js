@@ -17,6 +17,8 @@ import { ROCKET, buildRocketLauncher, buildRocketProjectile, flameGeometry } fro
 import { ARC, buildArc } from './models/arc.js';
 import { GALE, buildGale } from './models/gale.js';
 import { GLOCK, buildGlock } from './models/glock.js';
+import { DRUM, buildDrum } from './models/drum.js';
+import { BOW, buildBow, buildArrowProjectile } from './models/bow.js';
 import { buildGrenade } from './models/grenade.js';
 import { GRENADE_MODEL_BUILDERS } from './models/grenades.js';
 import { getMaterials, preloadMaterialSets } from './models/WeaponMaterials.js';
@@ -33,6 +35,8 @@ const DEFS = {
   arc: { meta: ARC, build: buildArc },
   gale: { meta: GALE, build: buildGale },
   glock: { meta: GLOCK, build: buildGlock },
+  drum: { meta: DRUM, build: buildDrum },
+  bow: { meta: BOW, build: buildBow },
 };
 
 const templates = new Map();
@@ -92,6 +96,12 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
     hip: new THREE.Vector3().fromArray(m.hip),
     adsDistance: m.adsDistance,
     parts,
+    /** every named marker (muzzle, sight, ejectPort, the Kestrel's tipTop / tipBot / nock ...) */
+    markers,
+    /** view only: roll of the gun at the hip (radians, gone at full ADS) - the Kestrel is canted */
+    cant: m.cant || 0,
+    /** Kestrel: how far the nock (string, right hand, arrow) travels back at full draw */
+    draw: m.draw || 0,
     id,
     view,
     triangles: tpl.tris,
@@ -100,6 +110,23 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
 
 let grenadeTpl = null;
 let rocketTpl = null;
+let arrowTpl = null;
+
+/**
+ * Flying / stuck Kestrel arrow: ~0.73 m, origin at the TIP, shaft toward +Z (so a stuck arrow sits at its hit point).
+ * Every call returns a new object tree.
+ * @returns {THREE.Group}
+ */
+export function createArrowModel() {
+  if (!arrowTpl) {
+    const b = new ModelBuilder({ lod: 1 });
+    buildArrowProjectile(b);
+    arrowTpl = bakeWorldTemplate(b.build());
+  }
+  const { root } = instantiate(arrowTpl, { view: false });
+  root.name = 'arrow';
+  return root;
+}
 const grenadeTypeTpls = {};
 
 /**
@@ -194,4 +221,5 @@ export async function preloadWeaponModels() {
   createGrenadeModel();
   for (const t of Object.keys(GRENADE_MODEL_BUILDERS)) createGrenadeModel(t);
   createRocketModel();
+  createArrowModel();
 }

@@ -392,6 +392,18 @@ def('shotgun_fire', 1.6, { variants: 2, stereo: true, vol: 0.95, ref: 12, max: 2
   s.voice({ src: 'brown', t: 0.03, a: 0.01, d: 0.35, g: 0.5, filt: [{ type: 'lowpass', f0: 380, f1: 90, sw: 0.9 }], send: 0.5 });
 });
 
+// Thresher: a short, punchy automatic shotgun blast (less tail than the Breacher; several variants for the rapid fire)
+def('drum_fire', 0.9, { variants: 3, stereo: true, vol: 0.9, ref: 11, max: 220, prio: 8, clip: 2.1, rev: 'small', pitchVar: 0.05, maxInst: 5 }, (s, r) => {
+  const j = jit(r, 0.06);
+  s.voice({ src: 'white', a: 0.0004, d: 0.005, g: 1, filt: [{ type: 'highpass', f0: 1400 * j }], drive: 2.5 });
+  s.voice({ src: 'white', a: 0.001, d: 0.045, g: 1.1, filt: [{ type: 'lowpass', f0: 7500, f1: 400, sw: 0.18 }], drive: 3.5, send: 0.3 });
+  s.thump(0, 135 * j, 45, 0.14, 0.09, 1.4, { drive: 1.8 });
+  s.voice({ src: 'white', a: 0.002, d: 0.04, g: 0.7, filt: [{ type: 'bandpass', f0: 900 * j, q: 0.7 }], drive: 2 });
+  s.crackles(0.015, 0.1, 5, 2500, 6000, 0.1, 0.24);
+  s.voice({ src: 'pink', t: 0.015, a: 0.005, d: 0.18, g: 0.38, filt: [{ type: 'lowpass', f0: 2200, f1: 260, sw: 0.5 }], send: 0.8 });
+  s.click(0.07, 1300, 0.3, 0.01, 1.4);   // the bolt slamming home
+});
+
 def('sniper_fire', 2.6, { variants: 2, stereo: true, vol: 1, ref: 20, max: 420, prio: 8, clip: 2, rev: 'large', pitchVar: 0.03, maxInst: 3, wet: 0.8 }, (s, r) => {
   const j = jit(r, 0.04);
   s.voice({ src: 'white', a: 0.0003, d: 0.004, g: 1.2, filt: [{ type: 'highpass', f0: 2500 }], drive: 3 });
@@ -542,6 +554,32 @@ def('rail_charge', 0.6, { loop: true, vol: 0.5, ref: 8, max: 120, prio: 6, varia
 def('rail_ready', 0.3, { vol: 0.55, ref: 6, max: 60, prio: 6, variants: 1, rev: 'small' }, (s) => {
   s.note(0, 1760, 0.5, 0.12);
   s.note(0.02, 2637, 0.35, 0.16);
+});
+
+// ---- Kestrel (bow): the draw is a quiet creak loop (rate follows the draw), the release a twang + whoosh
+def('bow_draw', 0.8, { loop: true, vol: 0.42, ref: 4, max: 30, prio: 5, variants: 1, rev: 'small', wet: 0.2 }, (s) => {
+  s.voice({ src: 'brown', sus: true, a: 0.05, g: 0.5, filt: [{ type: 'bandpass', f0: 520, q: 2.2 }], am: { rate: 7.5, depth: 0.55 } });
+  s.voice({ src: 'pink', sus: true, a: 0.05, g: 0.12, filt: [{ type: 'bandpass', f0: 1900, q: 3 }], am: { rate: 11.25, depth: 0.7 } });
+});
+
+def('bow_ready', 0.25, { vol: 0.4, ref: 4, max: 30, prio: 5, variants: 1, rev: 'small', wet: 0.2 }, (s) => {
+  s.click(0, 2400, 0.35, 0.006, 1.6);
+  s.click(0.012, 1600, 0.2, 0.008, 1.2);
+});
+
+def('bow_fire', 0.7, { variants: 3, stereo: true, vol: 0.85, ref: 6, max: 70, prio: 7, rev: 'small', wet: 0.3, pitchVar: 0.05, maxInst: 4 }, (s, r) => {
+  const j = jit(r, 0.06);
+  s.voice({ src: 'triangle', f0: 190 * j, f1: 120 * j, sw: 0.25, a: 0.001, d: 0.22, g: 0.55, am: { rate: 26, depth: 0.35 } });   // string twang
+  s.voice({ src: 'sine', f0: 380 * j, f1: 250 * j, sw: 0.2, a: 0.001, d: 0.16, g: 0.2 });
+  s.click(0, 900 * j, 0.7, 0.012, 1.1);                                                                                       // the release
+  s.voice({ src: 'white', t: 0.004, a: 0.02, d: 0.16, g: 0.45, filt: [{ type: 'bandpass', f0: 1800 * j, f1: 700, sw: 0.18, q: 0.9 }] }); // whoosh
+});
+
+def('arrow_hit', 0.4, { variants: 3, vol: 0.85, ref: 6, max: 70, prio: 6, cd: 0.03, maxInst: 4, rev: 'small', wet: 0.3 }, (s, r) => {
+  const j = jit(r, 0.08);
+  s.thump(0, 220 * j, 90, 0.05, 0.05, 1.1, { drive: 1.4 });                                               // thunk
+  s.voice({ src: 'triangle', f0: 260 * j, a: 0.001, d: 0.12, g: 0.25, am: { rate: 34, depth: 0.6 } });     // shaft quiver
+  s.click(0, 1500 * j, 0.5, 0.008, 1.4);
 });
 
 def('rocket_loop', 0.6, { loop: true, vol: 0.55, ref: 6, max: 90, prio: 4, rev: 'small' }, (s) => {

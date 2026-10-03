@@ -797,8 +797,8 @@ export class HUD {
     const mag = battery ? (w.ammo | 0) + (Number.isFinite(reserve) ? reserve | 0 : 0) : w.ammo | 0;
     const magMax = battery ? (def.magSize + def.reserveStart) : (def && def.magSize) || 0;
     this._num('mag', e.mag, mag);
-    const resN = battery ? -2 : Number.isFinite(reserve) ? (reserve | 0) : -1;
-    if (this._c.res !== resN) { this._c.res = resN; e.res.textContent = resN === -2 ? 'CELLS' : resN < 0 ? '∞' : resN; }
+    const resN = battery ? 'b:' + (def.ammoName || 'CELLS') : Number.isFinite(reserve) ? (reserve | 0) : -1;
+    if (this._c.res !== resN) { this._c.res = resN; e.res.textContent = battery ? (def.ammoName || 'CELLS') : resN < 0 ? '∞' : resN; }
     this._flag('battery', e.ammo, 'battery', battery);
     const noReserve = battery ? mag <= 0 : Number.isFinite(reserve) && reserve <= 0;
     this._flag('low', e.ammo, 'low', magMax > 0 && mag <= Math.ceil(magMax * 0.25) && mag > 0);
@@ -875,7 +875,7 @@ export class HUD {
       this._c.heatTxt = heatTxt;
       e.ring.className = 'hud-prog' + (mode ? ' on ' + mode : '');
       e.ringtxt.textContent = mode === 'cook' ? (w._throwType === 'kinetic' ? 'CHARGING' : 'COOKING') : mode === 'reload' ? 'RELOADING'
-        : mode === 'charge' ? 'CHARGING' : heatTxt;
+        : mode === 'charge' ? (def && def.kind === 'arrow' ? 'DRAWING' : 'CHARGING') : heatTxt;
       this._c.chgRdy = false;
       this._c.ringhot = undefined;
     }
@@ -886,7 +886,8 @@ export class HUD {
         || (mode === 'heat' && (prog > 0.8 || !!w.overheated)));
       if (mode === 'charge') {
         const rdy = prog >= 0.999;
-        if (this._c.chgRdy !== rdy) { this._c.chgRdy = rdy; e.ringtxt.textContent = rdy ? 'READY' : 'CHARGING'; }
+        const bow = def && def.kind === 'arrow';
+        if (this._c.chgRdy !== rdy) { this._c.chgRdy = rdy; e.ringtxt.textContent = rdy ? (bow ? 'FULL DRAW' : 'READY') : (bow ? 'DRAWING' : 'CHARGING'); }
       }
     }
     // Slipstream momentum meter (five chevrons under the crosshair, hot above 60%)

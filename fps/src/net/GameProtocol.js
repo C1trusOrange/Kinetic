@@ -41,7 +41,7 @@ export const NET = Object.freeze({
 });
 
 /** Weapons whose hits the shooter's client detects and claims (favor the shooter). Everything else is host-run. */
-export const CLAIM_WEAPONS = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 'smg', 'arc', 'rail', 'melee', 'glock']);
+export const CLAIM_WEAPONS = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 'smg', 'arc', 'rail', 'melee', 'glock', 'drum']);
 
 /** The only non-positional sounds a weapon capture window may record (they are replayed positionally elsewhere). */
 export const TWIN_SOUNDS = new Set([...WEAPON_ORDER.map(id => WEAPONS[id].sound), 'dry_fire', 'reload_start',

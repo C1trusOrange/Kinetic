@@ -15,7 +15,8 @@
  * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay), `loadout: false` (weapon
  * pads only: the weapon is never part of a spawn loadout, the loadout pool or the bot spawn arsenal; LOADOUT_IDS).
  * `burst {count, rate, cooldown, ads}` (P-9 Hornet: aiming down sights turns a trigger pull into a burst).
- * `ramp {at, damage, grace, colors}` + `battery` + `heat {overheat, coolDelay, coolRate, lockout, ventTime}` (Tempest:
+ * `arrow {speed, minSpeed, gravity, stick}` + `ammoName` (Kestrel: kind 'arrow', a drawn projectile with drop; HUD label of a
+ * battery weapon's ammo). `ramp {at, damage, grace, colors}` + `battery` + `heat {overheat, coolDelay, coolRate, lockout, ventTime}` (Tempest:
  * damage ramps up on one target, no magazine - heat and a vent instead of reloads, see weapons/special/arc.js).
  * Special mechanics: `speedBonus {from, to, damage, spread, rate, tracerHot}` (Slipstream: horizontal speed scales damage,
  * spread and fire rate, see weapons/special/smg.js) and `charge {time, minFrac, minDamage, auto, holdLimit, fovSqueeze}` +
@@ -385,6 +386,80 @@ export const WEAPONS = {
     bot: { minRange: 0, maxRange: 40, preferredRange: 14, burst: 3, burstPause: 0.3, aimTime: 0.24 },
     flash: { size: 0.15, light: 2.4, color: 0xffcf7a, time: 0.04 },
     view: { kick: 0.8, eject: 'brass', shake: 0.025 },
+  },
+
+  // ---- Thresher: automatic drum shotgun - less per shot than the Breacher, much faster, steep falloff past ~4 m
+  drum: {
+    id: 'drum',
+    name: 'Thresher',
+    slot: 11,
+    kind: 'hitscan',
+    auto: true,
+    damage: 6,                 // 8 pellets: 48 up close (3 shots ~0.6 s), 32 at 8 m, almost nothing past 14 m
+    headshotMult: 1.25,
+    pellets: 8,
+    fireRate: 3.3,             // kept at <= 3.5: a faster spray shotgun with the grapple would be miserable to face
+    magSize: 8,
+    reserveMax: 48,
+    reserveStart: 24,
+    reloadTime: 2.6,
+    reloadEmptyExtra: 0.3,
+    reloadMode: 'mag',
+    spread: { hip: 0.062, ads: 0.048, moving: 0.072, air: 0.09, perShot: 0.008, max: 0.1, recovery: 0.25 },
+    recoil: { pitch: 0.032, yaw: 0.012, adsScale: 0.8 },
+    falloff: { start: 4, end: 14, min: 0.15 },
+    range: 40,
+    adsZoom: 0.9,
+    adsSensitivity: 0.9,
+    adsTime: 0.17,
+    equipTime: 0.45,
+    tracerColor: 0xff8a6a,
+    sound: 'drum_fire',
+    projectile: null,
+    bot: { minRange: 0, maxRange: 13, preferredRange: 5, burst: 3, burstPause: 0.5, aimTime: 0.3 },
+    flash: { size: 0.32, light: 3.8, color: 0xffa060, time: 0.05 },
+    view: { kick: 1.1, eject: 'shell', shake: 0.14 },
+  },
+
+  // ---- Kestrel: recurve bow (kind 'arrow'). Hold to draw, release to loose an arrow that drops with distance; a full
+  // draw is a one-shot headshot. The long-range pick that loadouts may hold (the Longbow is pad-only).
+  bow: {
+    id: 'bow',
+    name: 'Kestrel',
+    slot: 12,
+    kind: 'arrow',
+    auto: false,
+    damage: 85,                // full draw, body; x2 on the head
+    headshotMult: 2,
+    pellets: 1,
+    fireRate: 1.6,             // nock time: 0.63 s after a shot before the next draw can start
+    // draw (special/rail.js charge state machine): `time` s to a full draw; an early release still looses a weak arrow
+    // (no cancel, no auto-fire); arrow damage minDamage..damage, speed arrow.minSpeed..arrow.speed (special/bow.js)
+    charge: { time: 0.75, minFrac: 0.12, minDamage: 22, auto: false, holdLimit: Infinity, fovSqueeze: 0.05, readySound: 'bow_ready' },
+    arrow: { speed: 80, minSpeed: 32, gravity: 0.35, stick: 6 },
+    battery: true,             // one quiver: arrows nock straight from it, no reload
+    ammoName: 'ARROWS',
+    magSize: 12,
+    reserveMax: 24,
+    reserveStart: 12,
+    reloadTime: 0.6,
+    reloadEmptyExtra: 0,
+    reloadMode: 'mag',
+    spread: { hip: 0.02, ads: 0.0025, moving: 0.03, air: 0.05, perShot: 0, max: 0.05, recovery: 0.2 },
+    recoil: { pitch: 0.012, yaw: 0.004, adsScale: 0.6 },
+    falloff: null,
+    range: 200,
+    adsZoom: 0.78,
+    adsSensitivity: 0.8,
+    adsTime: 0.2,
+    equipTime: 0.4,
+    tracerColor: 0xffe2a0,
+    sound: 'bow_fire',
+    chargeSound: 'bow_draw',
+    projectile: null,
+    bot: { minRange: 6, maxRange: 70, preferredRange: 30, burst: 1, burstPause: 0.7, aimTime: 0.4, charge: 0.8 },
+    flash: { size: 0.05, light: 0, color: 0xffe2a0, time: 0.02 },
+    view: { kick: 0.5, eject: null, shake: 0.03 },
   },
 };
 
