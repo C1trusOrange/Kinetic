@@ -3,9 +3,9 @@
 //   Weapon pool (match rules)  which weapons are allowed, how many each player may carry, spawn ammo and grenades.
 //                              Edited by the host on Match Setup (saved as settings.loadoutPool, sent to startMatch as
 //                              `pool`); READ-ONLY when opened from the pause menu (a running match keeps its rules).
-//   Your loadout               the weapons you pick from the pool (up to its slot count, in your order) and the one you
-//                              spawn holding (settings.playerLoadout). From the pause menu, changes apply at the next
-//                              respawn.
+//   Your loadout               the weapons you pick from the pool (up to its slot count, in your order: the number keys
+//                              select by that order, pad pickups come after) and the one you spawn holding
+//                              (settings.playerLoadout). From the pause menu, changes apply at the next respawn.
 // Menu.js owns the screen switching and forwards clicks / Esc here; the data rules live in weapons/Loadout.js.
 
 import { WEAPONS, WEAPON_ORDER, LOADOUT_IDS, GRENADE_TYPES, weaponName } from '../weapons/WeaponDefs.js';
@@ -18,17 +18,17 @@ import { ICON, weaponIcon } from './Icons.js';
 /** Weapon accents (the same colours as the Bot arsenal in Menu.js). */
 const W_COLOR = {
   pistol: '#9db3c6', rifle: '#3de0ff', shotgun: '#ff9a3c', sniper: '#5dff9a', rocket: '#ff4a5a',
-  smg: '#ffc23a', arc: '#b47bff', rail: '#e6f6ff', gale: '#bfeaff',
+  smg: '#ffc23a', arc: '#b47bff', rail: '#e6f6ff', gale: '#bfeaff', glock: '#f2c12e',
 };
 /** Weapon class shown under the name. */
 const W_CLASS = {
-  pistol: 'Pistol', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Launcher',
-  smg: 'SMG', arc: 'Arc gun', rail: 'Railgun', gale: 'Repulsor',
+  pistol: 'Hand cannon', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Launcher',
+  smg: 'SMG', arc: 'Arc gun', rail: 'Railgun', gale: 'Repulsor', glock: 'Burst pistol',
 };
 /** Compact names for the 'Spawn holding' buttons. */
 const W_SHORT = {
   pistol: 'Viper', rifle: 'AR-7', shotgun: 'Breacher', sniper: 'Longbow', rocket: 'Hammer',
-  smg: 'Slipstream', arc: 'Tempest', rail: 'Javelin', gale: 'Gale',
+  smg: 'Slipstream', arc: 'Tempest', rail: 'Javelin', gale: 'Gale', glock: 'Hornet',
 };
 const AMMO_LABEL = { standard: 'Standard', full: 'Full' };
 const AMMO_INFO = { standard: 'Starting reserve', full: 'Max reserve' };
@@ -79,7 +79,7 @@ export class LoadoutScreen {
           <button class="lo-tile" ${attr}="${id}" style="--wc:${color(id)}">
             <span class="lo-ico">${weaponIcon(id)}</span>
             <span class="lo-n"><b>${esc(weaponName(id))}</b><small>${esc(cls(id))}</small></span>
-            <kbd>${WEAPONS[id].slot}</kbd><i class="lo-badge"></i>
+            <i class="lo-badge"></i>
           </button>`;
     const slots = Array.from({ length: MAX_SLOTS }, (_, i) => `<button data-v="${i + 1}">${i + 1}</button>`).join('');
     const opt2 = (map, info) => Object.keys(map).map(k => `<button data-v="${k}"><b>${map[k]}</b><small>${info[k]}</small></button>`).join('');

@@ -25,8 +25,8 @@ const DEFAULT_RESPAWN = { health: 20, armor: 30, ammo: 15, grenades: 20, weapon:
  */
 const WEAPON_RESPAWN = { rocket: 50, rail: 50, sniper: 40 };
 const TYPE_COLOR = { health: 0x2dff7a, armor: 0x38b6ff, ammo: 0xffc233, grenades: 0xff5a3c };
-const WEAPON_COLOR = { pistol: 0xc4d4e4, rifle: 0x6dff8a, shotgun: 0xffb040, sniper: 0x40d0ff, rocket: 0xff5a30, smg: 0xffc233, rail: 0xffe066, arc: 0xb47bff, gale: 0xbfeaff };
-const WEAPON_LENGTH = { pistol: 0.62, rifle: 1.15, shotgun: 1.2, sniper: 1.4, rocket: 1.3, smg: 0.9, rail: 1.5, arc: 1.1, gale: 0.75 };
+const WEAPON_COLOR = { pistol: 0xc4d4e4, rifle: 0x6dff8a, shotgun: 0xffb040, sniper: 0x40d0ff, rocket: 0xff5a30, smg: 0xffc233, rail: 0xffe066, arc: 0xb47bff, gale: 0xbfeaff, glock: 0xf2c12e };
+const WEAPON_LENGTH = { pistol: 0.62, rifle: 1.15, shotgun: 1.2, sniper: 1.4, rocket: 1.3, smg: 0.9, rail: 1.5, arc: 1.1, gale: 0.75, glock: 0.55 };
 
 const COLLECT_H = 1.3;
 const COLLECT_V_UP = 1.6;

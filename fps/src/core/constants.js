@@ -31,10 +31,11 @@ export const BOT_NAMES = [
 ];
 
 /**
- * Weapon ids in ascending slot order (single source of truth for WEAPON_ORDER / HUD / pickups). The key number of a weapon is
- * its `slot` field (WeaponDefs.WEAPONS[id].slot), NOT its index: slots may have gaps until every weapon exists.
+ * Weapon ids in ascending slot order (single source of truth for WEAPON_ORDER / HUD / pickups). New weapons are APPENDED:
+ * the online protocol sends a weapon as its index in this list (GameProtocol.WEAPON_INDEX), so the order of the existing
+ * ids never changes. The number keys select by inventory position (WeaponSystem), not by `slot`.
  */
-export const WEAPON_IDS = ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale'];
+export const WEAPON_IDS = ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock'];
 
 /** Bot difficulty ids. */
 export const DIFFICULTIES = ['easy', 'normal', 'hard', 'insane'];

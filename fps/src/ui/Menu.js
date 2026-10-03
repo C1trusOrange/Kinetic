@@ -30,15 +30,18 @@ const DIFF_INFO = {
 };
 
 // Bot arsenal (which weapons bots spawn with): labels + accent colours used by the summary card and the editor.
-const ARS_LABEL = { pistol: 'Pistol', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Rocket launcher' };
-const ARS_SHORT = { pistol: 'Pistol', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Rocket' };
+const ARS_LABEL = { pistol: 'Hand cannon', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Rocket launcher' };
+const ARS_SHORT = { pistol: 'Viper', rifle: 'Rifle', shotgun: 'Shotgun', sniper: 'Sniper', rocket: 'Rocket' };
 const ARS_COLOR = { pistol: '#9db3c6', rifle: '#3de0ff', shotgun: '#ff9a3c', sniper: '#5dff9a', rocket: '#ff4a5a' };
 Object.assign(ARS_LABEL, { arc: 'Tempest arc gun', gale: 'Gale repulsor' });
 Object.assign(ARS_SHORT, { arc: 'Tempest', gale: 'Gale' });
 Object.assign(ARS_COLOR, { arc: '#b47bff', gale: '#bfeaff' });
 const ARS_LEVEL_LABEL = { off: 'Off', rare: 'Rare', normal: 'Normal', common: 'Common' };
 // Weapons added after the original five: anything not listed here still gets a row (weapon name + a palette colour).
-const ARS_EXTRA = { smg: { label: 'Submachine gun', short: 'SMG', color: '#ffc23a' }, rail: { label: 'Railgun', short: 'Rail', color: '#e6f6ff' } };
+const ARS_EXTRA = {
+  smg: { label: 'Submachine gun', short: 'SMG', color: '#ffc23a' }, rail: { label: 'Railgun', short: 'Rail', color: '#e6f6ff' },
+  glock: { label: 'Burst pistol', short: 'Hornet', color: '#f2c12e' },
+};
 const ARS_FALLBACK_COLORS = ['#c58bff', '#7affc4', '#ff7aa8', '#d4ff3a'];
 const arsLabel = id => ARS_LABEL[id] || (ARS_EXTRA[id] && ARS_EXTRA[id].label) || weaponName(id);
 const arsShort = id => ARS_SHORT[id] || (ARS_EXTRA[id] && ARS_EXTRA[id].short) || weaponName(id);
@@ -52,7 +55,9 @@ const LOADING_TIPS = [
   'Rocket jump: fire the Hammer at your feet. You only take 35% of the blast.',
   'Hold G to cook a grenade. The fuse burns while you hold it.',
   'Press X to cycle grenade types: Vortex pulls enemies in, Static shocks them, Kinetic launches, Smoke blocks sight.',
-  'Headshots deal double damage. The Longbow one-shots to the head.',
+  'Headshots deal double damage. The Longbow one-shots to the head, but it only comes from weapon pads.',
+  'Aim down sights with the P-9 Hornet to fire three-round bursts.',
+  'The number keys pick weapons in your loadout order; pad pickups get the next number.',
   'Spawn protection ends the moment you fire your weapon.',
   'Jump pads and double jumps refresh your wall-run and grapple.',
   'Bots cannot grapple or wall-run — use the high ground.',
@@ -92,7 +97,8 @@ const BIND_GROUPS = [
     ['jump', 'Jump / double jump'], ['sprint', 'Sprint'], ['crouch', 'Crouch / slide'], ['grapple', 'Grappling hook']] },
   { name: 'Combat', rows: [['fire', 'Fire'], ['ads', 'Aim down sights'], ['reload', 'Reload'], ['grenade', 'Throw grenade (hold to cook)'],
     ['grenadeNext', 'Cycle grenade type'], ['melee', 'Melee'], ['lastWeapon', 'Last weapon']] },
-  { name: 'Weapon slots', rows: Array.from({ length: 9 }, (_, i) => ['weapon' + (i + 1), 'Weapon slot ' + (i + 1)]) },
+  // the number keys select by inventory position: your loadout in pick order, then weapon-pad pickups
+  { name: 'Weapon slots', rows: Array.from({ length: 9 }, (_, i) => ['weapon' + (i + 1), i < 3 ? `Loadout weapon ${i + 1}` : `Weapon ${i + 1}`]) },
   { name: 'Interface', rows: [['scoreboard', 'Scoreboard (hold)']] },
 ];
 /** Action -> label (the Controls screen's notes). */
@@ -104,11 +110,11 @@ const TIPS = [
   { id: 'walljump', title: 'Wall-jump', keys: ['SPACE'], text: 'Jump while wall-running to kick off the wall, keeping your speed and gaining height.' },
   { id: 'doublejump', title: 'Double jump', keys: ['SPACE', 'SPACE'], text: 'Jump again in mid-air to redirect. Landing, wall-runs and grapples refresh it.' },
   { id: 'grapple', title: 'Grapple', keys: ['E'], text: 'Hook any surface within 45 m and reel in or swing. Jump to release with an upward boost.' },
-  { id: 'rocket', title: 'Rocket jump', keys: ['5', 'LMB'], text: 'Fire the Hammer at your feet. Blast knockback is full, but self-damage is only 35%.' },
-  { id: 'gale', title: 'Gale', keys: ['9', 'LMB'], text: 'Blast the floor or a wall to launch yourself. Shove enemies off ledges or into walls, or reflect their rockets.' },
+  { id: 'rocket', title: 'Rocket jump', keys: ['HAMMER', 'LMB'], text: 'Fire the Hammer at your feet. Blast knockback is full, but self-damage is only 35%.' },
+  { id: 'gale', title: 'Gale', keys: ['GALE', 'LMB'], text: 'Blast the floor or a wall to launch yourself. Shove enemies off ledges or into walls, or reflect their rockets.' },
   { id: 'mantle', title: 'Mantle', keys: ['W'], text: 'Run into a ledge between 0.6 and 2.3 m and you will vault up automatically.' },
-  { id: 'smg', title: 'Slipstream', keys: ['6', 'SLIDE'], text: 'Speed feeds the Slipstream: slide, wall-run or grapple while firing for up to +40% damage and tighter spread.' },
-  { id: 'rail', title: 'Javelin', keys: ['8', 'HOLD LMB'], text: 'Hold fire to charge, release for a beam that pierces up to three enemies and thin walls. Full charge one-shots; release early to cancel.' },
+  { id: 'smg', title: 'Slipstream', keys: ['SLIDE', 'LMB'], text: 'Speed feeds the Slipstream: slide, wall-run or grapple while firing for up to +40% damage and tighter spread.' },
+  { id: 'rail', title: 'Javelin', keys: ['HOLD LMB'], text: 'Hold fire to charge, release for a beam that pierces up to three enemies and thin walls. Full charge one-shots; release early to cancel.' },
   { id: 'grenades', title: 'Grenade types', keys: ['X', 'G'], text: 'X cycles Frag, Vortex, Static, Kinetic and Smoke. Vortex drags enemies in, Static shocks, Kinetic launches, Smoke blocks sight.' },
   { id: 'cook', title: 'Cook grenades', keys: ['G'], text: 'Hold to pull the pin — the fuse burns while you hold. Release to throw. Do not hold too long!' },
 ];

@@ -15,6 +15,7 @@ import { mulberry32, smoothstep } from '../../core/utils.js';
 export const UV_SCALE = {
   steel: 0.16, steelDark: 0.16, steelBlack: 0.16, poly: 0.14, polyGrey: 0.14, polyTan: 0.14, polyOlive: 0.14,
   paintGreen: 0.16, paintCyan: 0.16, paintOrange: 0.16, paintOlive: 0.16, paintTan: 0.16, paintRed: 0.16, paintWhite: 0.16, paintViolet: 0.16,
+  paintYellow: 0.16,
   frag: 0.03, grip: 0.05, wood: 0.32, sleeve: 0.06, glove: 0.05, armor: 0.14, rail: 0.02, hazard: 0.18, cell: 0.1,
   ceramic: 0.16,
 };
@@ -490,7 +491,7 @@ function build() {
   M.polyGrey = withSet(poly, { color: 0x6f757d, roughness: 1, metalness: 0.04 });
   M.polyTan = withSet(poly, { color: 0xc4ae7c, roughness: 1, metalness: 0.04 });
   M.polyOlive = withSet(poly, { color: 0x77835a, roughness: 1, metalness: 0.04 });
-  const paints = { paintGreen: 0x7fd12a, paintCyan: 0x2fc4e6, paintOrange: 0xff8a1e, paintOlive: 0x5f6b45, paintTan: 0x9b8a62, paintRed: 0xc23a2a, paintWhite: 0xd8dde2, paintViolet: 0x7a52d6 };
+  const paints = { paintGreen: 0x7fd12a, paintCyan: 0x2fc4e6, paintOrange: 0xff8a1e, paintOlive: 0x5f6b45, paintTan: 0x9b8a62, paintRed: 0xc23a2a, paintWhite: 0xd8dde2, paintViolet: 0x7a52d6, paintYellow: 0xf2c12e };
   for (const [k, c] of Object.entries(paints)) M[k] = withSet(paint, { color: c, roughness: 1, metalness: 1 });
   M.frag = withSet(frag, { color: 0x8c9a66, roughness: 1, metalness: 1 });
   M.ceramic = withSet(ceramic, { color: 0xe6eaee, roughness: 1, metalness: 1 });

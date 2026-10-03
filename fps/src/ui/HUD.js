@@ -6,7 +6,7 @@
 
 import { clamp, damp, smoothstep, DEG } from '../core/utils.js';
 import { TEAM_BLUE, TEAM_RED, TEAM_NAMES, TEAM_COLORS, WEAPON_IDS, SPAWN_PROTECTION, RESPAWN_DELAY, isTeamMode } from '../core/constants.js';
-import { weaponName, GRENADE, WEAPONS, GRENADE_TYPES, GRENADE_ORDER } from '../weapons/WeaponDefs.js';
+import { weaponName, GRENADE, GRENADE_TYPES, GRENADE_ORDER } from '../weapons/WeaponDefs.js';
 import { weaponIcon, ICON } from './Icons.js';
 import { esc, hexOf, fmtTime, ordinal, keyLabel } from './dom.js';
 import { scoreboardHTML, scoreboardSignature } from './Scoreboard.js';
@@ -124,8 +124,7 @@ const TEMPLATE = () => `
     <span class="am-gren" data-r="gren"><span class="g-others" data-r="gothers">${GRENADE_ORDER.map(t => `<em data-t="${t}" style="--gc:${gHex(t)}"><s></s><b>0</b></em>`).join('')}</span><span class="g-ico" data-r="gico">${ICON.grenade}</span><span class="g-pips">${'<i></i>'.repeat(GRENADE_PIPS)}</span><kbd data-r="kgren">G</kbd><kbd class="g-x" data-r="kgnext">X</kbd></span></div>
   <div class="am-main"><b class="am-mag" data-r="mag">0</b><span class="am-sep">/</span><span class="am-res" data-r="res">0</span></div>
   <div class="am-rel"><i data-r="relbar"></i></div>
-  <div class="am-slots" data-r="slots">${WEAPON_IDS.map((id, i) =>
-    `<div class="slot" data-id="${id}"><kbd>${WEAPONS[id] ? WEAPONS[id].slot : i + 1}</kbd>${weaponIcon(id)}</div>`).join('')}</div>
+  <div class="am-slots" data-r="slots">${WEAPON_IDS.map(id => `<div class="slot" data-id="${id}"><kbd></kbd>${weaponIcon(id)}</div>`).join('')}</div>
 </div>
 
 <div class="hud-move" data-r="move">
@@ -813,13 +812,20 @@ export class HUD {
     let same = this._slotId === id && cache.length === owned.length;
     for (let i = 0; same && i < owned.length; i++) if (cache[i] !== owned[i]) same = false;
     if (!same) {
+      // the strip shows what you carry in inventory order (the number keys select by position), labelled with its key
       this._slotId = id;
       cache.length = 0;
       for (let i = 0; i < owned.length; i++) cache.push(owned[i]);
+      const b = this.game.input && this.game.input.bindings;
       for (const s of e.slotList) {
         const sid = s.dataset.id;
-        s.classList.toggle('owned', owned.indexOf(sid) >= 0);
+        const i = owned.indexOf(sid);
+        s.classList.toggle('owned', i >= 0);
         s.classList.toggle('sel', sid === id);
+        if (i < 0) continue;
+        s.style.order = String(i);
+        const keys = b && i < 9 ? b['weapon' + (i + 1)] : null;
+        s.firstElementChild.textContent = keys && keys.length ? keyLabel(keys[0]) : '';
       }
     }
     // grenades: type-aware chip (glyph + colour per type, pips = count of the selected type, tiny counters for the others)

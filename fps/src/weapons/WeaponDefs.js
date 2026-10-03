@@ -14,6 +14,7 @@
  * `cycleDelay` / `cycleTime` (pump & bolt), `reloadStart` / `shellTime` / `reloadEnd` (shell reloads),
  * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay), `loadout: false` (weapon
  * pads only: the weapon is never part of a spawn loadout, the loadout pool or the bot spawn arsenal; LOADOUT_IDS).
+ * `burst {count, rate, cooldown, ads}` (P-9 Hornet: aiming down sights turns a trigger pull into a burst).
  * Special mechanics: `speedBonus {from, to, damage, spread, rate, tracerHot}` (Slipstream: horizontal speed scales damage,
  * spread and fire rate, see weapons/special/smg.js) and `charge {time, minFrac, minDamage, auto, holdLimit, fovSqueeze}` +
  * `pierce {entities, entityFalloff, wall}` (Javelin: hold to charge, release for a piercing beam, see weapons/special/rail.js).
@@ -25,36 +26,37 @@ import { WEAPON_IDS } from '../core/constants.js';
 export const WEAPON_ORDER = WEAPON_IDS.slice();
 
 export const WEAPONS = {
+  // ---- Viper .50: hand cannon (id stays 'pistol': saved loadouts, the online protocol and Escalation's tier 0 use it)
   pistol: {
     id: 'pistol',
-    name: 'P-9 Viper',
+    name: 'Viper .50',
     slot: 1,
     kind: 'hitscan',
     auto: false,
-    damage: 30,
+    damage: 48,                // 3 body shots; a headshot (96) + any body hit kills
     headshotMult: 2,
     pellets: 1,
-    fireRate: 5.2,
-    magSize: 12,
-    reserveMax: Infinity,
-    reserveStart: Infinity,
-    reloadTime: 1.3,
-    reloadEmptyExtra: 0.2,
+    fireRate: 2.6,
+    magSize: 7,
+    reserveMax: 42,            // finite: an endless hand cannon on every spawn would outclass the other sidearms
+    reserveStart: 28,
+    reloadTime: 1.55,
+    reloadEmptyExtra: 0.25,
     reloadMode: 'mag',
-    spread: { hip: 0.0085, ads: 0.0012, moving: 0.016, air: 0.03, perShot: 0.0075, max: 0.05, recovery: 0.075 },
-    recoil: { pitch: 0.017, yaw: 0.004, adsScale: 0.7 },
-    falloff: { start: 22, end: 65, min: 0.6 },
+    spread: { hip: 0.011, ads: 0.0014, moving: 0.024, air: 0.042, perShot: 0.022, max: 0.075, recovery: 0.06 },
+    recoil: { pitch: 0.048, yaw: 0.011, adsScale: 0.75 },
+    falloff: { start: 18, end: 50, min: 0.5 },
     range: 250,
-    adsZoom: 0.84,
-    adsSensitivity: 0.85,
-    adsTime: 0.12,
-    equipTime: 0.26,
+    adsZoom: 0.82,
+    adsSensitivity: 0.84,
+    adsTime: 0.14,
+    equipTime: 0.3,
     tracerColor: 0xffe9a8,
     sound: 'pistol_fire',
     projectile: null,
-    bot: { minRange: 0, maxRange: 48, preferredRange: 20, burst: 2, burstPause: 0.32, aimTime: 0.28 },
-    flash: { size: 0.17, light: 2.6, color: 0xffc27a, time: 0.05 },
-    view: { kick: 1.0, eject: 'brass', shake: 0.03 },
+    bot: { minRange: 0, maxRange: 50, preferredRange: 18, burst: 1, burstPause: 0.42, aimTime: 0.34 },
+    flash: { size: 0.24, light: 3.4, color: 0xffc27a, time: 0.06 },
+    view: { kick: 1.6, eject: 'brass', shake: 0.12 },
   },
 
   rifle: {
@@ -336,6 +338,41 @@ export const WEAPONS = {
     bot: { minRange: 0, maxRange: 10, preferredRange: 5, burst: 1, burstPause: 0.7, aimTime: 0.3 },
     flash: { size: 0.5, light: 4.2, color: 0xbfeaff, time: 0.06 },
     view: { kick: 1.7, eject: null, shake: 0.32 },
+  },
+
+  // ---- P-9 Hornet: light Glock-style sidearm, endless reserve; aiming down sights fires 3-round bursts (CS2 Glock)
+  glock: {
+    id: 'glock',
+    name: 'P-9 Hornet',
+    slot: 10,
+    kind: 'hitscan',
+    auto: false,
+    damage: 15,
+    headshotMult: 2,
+    pellets: 1,
+    fireRate: 7.5,             // semi-auto: the fastest click it takes
+    // ADS (adsAmount >= ads): a trigger pull fires `count` rounds at `rate` per second, then waits `cooldown` seconds
+    burst: { count: 3, rate: 20, cooldown: 0.36, ads: 0.6 },
+    magSize: 18,
+    reserveMax: Infinity,
+    reserveStart: Infinity,
+    reloadTime: 1.15,
+    reloadEmptyExtra: 0.2,
+    reloadMode: 'mag',
+    spread: { hip: 0.011, ads: 0.004, moving: 0.02, air: 0.032, perShot: 0.006, max: 0.05, recovery: 0.09 },
+    recoil: { pitch: 0.011, yaw: 0.005, adsScale: 0.75 },
+    falloff: { start: 14, end: 45, min: 0.5 },
+    range: 200,
+    adsZoom: 0.86,
+    adsSensitivity: 0.88,
+    adsTime: 0.11,
+    equipTime: 0.22,
+    tracerColor: 0xffe08a,
+    sound: 'glock_fire',
+    projectile: null,
+    bot: { minRange: 0, maxRange: 40, preferredRange: 14, burst: 3, burstPause: 0.3, aimTime: 0.24 },
+    flash: { size: 0.15, light: 2.4, color: 0xffcf7a, time: 0.04 },
+    view: { kick: 0.8, eject: 'brass', shake: 0.025 },
   },
 };
 

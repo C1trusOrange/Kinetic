@@ -43,10 +43,13 @@ const QUEUED_SWITCH_TTL = 0.35;
  * it and act the moment they can; after that they are dropped (e.g. an R in the last moments of an equip reloads).
  */
 const ACTION_LATCH = 0.15;
-/** Weapon selection keys (number keys by slot, Q) and the weapon behind each number key. */
+/**
+ * Weapon selection keys: the number keys select by INVENTORY POSITION (weaponN = owned[N - 1]: your loadout in pick
+ * order, then weapon-pad pickups in the order you got them), Q = last weapon.
+ */
 const SWITCH_KEYS = ['weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5', 'weapon6', 'weapon7', 'weapon8', 'weapon9', 'lastWeapon'];
-const KEY_WEAPON = {};
-for (const id of WEAPON_ORDER) KEY_WEAPON['weapon' + WEAPONS[id].slot] = id;
+const KEY_INDEX = {};
+for (let i = 0; i < 9; i++) KEY_INDEX['weapon' + (i + 1)] = i;
 /** Weapon actions a trigger pull of the same frame window is ordered against (see _fireFirst); the wheel too. */
 const FIRE_RIVALS = ['grenade', 'melee', 'reload', ...SWITCH_KEYS];
 
@@ -59,6 +62,7 @@ const MELEE_HIT = [-0.21, -0.075, -0.27, -0.4, 1.15, 0.45];
 /** Gun pose at full reload envelope (the gun turns and dips while the hands work). */
 const RELOAD_POSE = {
   pistol: [-0.03, -0.03, 0.02, 0.16, 0.1, 0.32],
+  glock: [-0.03, -0.03, 0.02, 0.16, 0.1, 0.32],
   rifle: [-0.035, -0.04, 0.03, 0.1, 0.1, 0.3],
   shotgun: [-0.03, 0.045, 0.0, 0.3, 0.1, 0.72],
   sniper: [-0.04, -0.045, 0.04, 0.12, 0.12, 0.34],
@@ -82,6 +86,7 @@ const ARM_AWAY = [0.06, -0.32, -1.0, 0.0, -0.1, -0.2];
  */
 const RELOAD_CFG = {
   pistol: { travel: 0.1, dir: [0, -1, 0.06], fetch: [0.0, -0.08, 0.04] },
+  glock: { travel: 0.11, dir: [0, -1, 0.06], fetch: [0.0, -0.08, 0.04] },
   rifle: { travel: 0.15, dir: [0, -1, 0.1], fetch: [-0.02, -0.1, 0.06] },
   sniper: { travel: 0.12, dir: [0, -1, 0], fetch: [-0.02, -0.09, 0.05] },
   smg: { travel: 0.12, dir: [0, -1, 0.12], fetch: [-0.02, -0.09, 0.05] },
@@ -265,6 +270,9 @@ export class WeaponSystem {
     this._gRate = 1;             // > 1 while a grenade follow-through / recovery plays back under a switch-out
     this._want = { id: null, t: 0 };
     this.nextFireAt = 0;
+    /** P-9 Hornet burst in progress: rounds still to fire and when the next one goes (game time). */
+    this._burstLeft = 0;
+    this._burstNextAt = 0;
     this._fireBufferUntil = 0;
     this._dryClickAt = 0;
     this._emptySwitchAt = 0;
@@ -642,6 +650,7 @@ export class WeaponSystem {
       inv.ammo = inv.owned ? def.magSize : 0;
       inv.reserve = inv.owned ? spawnReserve(def, lo.ammo) : 0;
     }
+    this.owned = lo.weapons.filter(id => this.inv[id] && this.inv[id].owned);   // inventory order = the loadout's pick order
     this._rebuildOwned();
     spawnLoadout(this.nades, lo.grenades);
     this.grenadeType = 'frag';
@@ -692,6 +701,7 @@ export class WeaponSystem {
     this.pendingId = null;
     this._resetInputLatches();
     this.nextFireAt = 0;
+    this._burstLeft = 0;
     this.nextMeleeAt = 0;
     this._fireBufferUntil = 0;
     this._emptySwitchAt = 0;
@@ -718,8 +728,14 @@ export class WeaponSystem {
     if (p) { p.lookScale = 1; p.fovMultiplier = 1; }
   }
 
+  /**
+   * Keep `owned` in inventory order (the number keys select by position): weapons no longer owned drop out, newly owned
+   * ones are appended (a pad pickup becomes the next number).
+   */
   _rebuildOwned() {
-    this.owned = WEAPON_ORDER.filter(id => this.inv[id].owned);
+    const list = this.owned.filter(id => this.inv[id] && this.inv[id].owned);
+    for (const id of WEAPON_ORDER) if (this.inv[id].owned && !list.includes(id)) list.push(id);
+    this.owned = list;
   }
 
   /** Show only the given weapon's viewmodel and move the muzzle flash onto it. */
@@ -787,6 +803,7 @@ export class WeaponSystem {
     const target = this.inv[id];
     if (!def || !target) return false;
     for (const k of WEAPON_ORDER) this.inv[k].owned = k === 'pistol' || k === id;
+    this.owned = this.owned.filter(k => k === 'pistol');   // the sidearm keeps key 1, the tier weapon comes next
     target.ammo = def.magSize;
     target.reserve = Number.isFinite(def.reserveMax) ? def.reserveMax : Infinity;
     this._rebuildOwned();
@@ -800,8 +817,8 @@ export class WeaponSystem {
 
   /**
    * Kill reward: about a third of a magazine (KILL_AMMO_MAG) into the reserve of each weapon the victim carried that
-   * the player also owns. Only the victim's own weapons count, so rockets only come from rocket carriers; the pistol's
-   * reserve is endless and is skipped. Emits 'ammo:kill' {entity, victim, grants: [{weapon, amount}]} when anything was added.
+   * the player also owns. Only the victim's own weapons count, so rockets only come from rocket carriers; endless
+   * reserves are skipped. Emits 'ammo:kill' {entity, victim, grants: [{weapon, amount}]} when anything was added.
    * @param {object} victim
    */
   _killAmmo(victim) {
@@ -1077,7 +1094,7 @@ export class WeaponSystem {
       if (!input.actionPressed(key)) continue;
       const pt = input.pressTime(key);
       if (pt <= t) continue;
-      const wid = key === 'lastWeapon' ? this._lastWeaponTarget() : KEY_WEAPON[key];
+      const wid = key === 'lastWeapon' ? this._lastWeaponTarget() : this.owned[KEY_INDEX[key]];
       if (!wid || !this.inv[wid] || !this.inv[wid].owned) continue;
       id = wid;
       t = pt;
@@ -1227,6 +1244,7 @@ export class WeaponSystem {
     this.reserve = inv.reserve;
     this._cancelReload();
     this.cycleT = -1;
+    this._burstLeft = 0;
     this.bloom = 0;
     this.adsAmount = Math.min(this.adsAmount, 0.3);
     this._slideLock = inv.ammo === 0;
@@ -1277,6 +1295,7 @@ export class WeaponSystem {
     const game = this.game;
     const input = game.input;
     const p = game.player;
+    if (this._burstLeft > 0) { this._updateBurst(now, inv, def, p); return; }   // a burst owns the trigger until it ends
     const press = input.actionPressed('fire');
     const held = input.action('fire');
     if (press) {
@@ -1305,8 +1324,34 @@ export class WeaponSystem {
       return;
     }
     this._fire(def, inv, now);
+    // P-9 Hornet aiming down sights: this pull is the first round of a burst
+    if (def.burst && this.adsAmount >= def.burst.ads) {
+      this._burstLeft = inv.ammo > 0 ? def.burst.count - 1 : 0;
+      this._burstNextAt = now + 1 / def.burst.rate;
+      this.nextFireAt = this._burstLeft > 0 ? this._burstNextAt : now + def.burst.cooldown;
+      this._fireBufferUntil = 0;
+      return;
+    }
     // two clicks inside one frame window (a hitch) are two trigger pulls: the newer one waits in the buffer
     this._fireBufferUntil = press && input.pressCount('fire') > 1 ? input.pressTime('fire') + FIRE_BUFFER : 0;
+  }
+
+  /**
+   * The rest of a burst (def.burst): one round every 1 / burst.rate s, then burst.cooldown before the next pull. Anything
+   * that takes the weapon away (switch, reload, grenade, melee, sprint, shock, an empty magazine) ends it early.
+   */
+  _updateBurst(now, inv, def, p) {
+    if (!this._canAct() || this.reloading || p.isShocked() || p.isSprinting || inv.ammo <= 0) {
+      this._burstLeft = 0;
+      this.nextFireAt = Math.max(this.nextFireAt, now + def.burst.cooldown * 0.5);
+      return;
+    }
+    if (now < this._burstNextAt) return;
+    this._burstLeft--;
+    this._fire(def, inv, now);
+    this._burstNextAt = now + 1 / def.burst.rate;
+    this.nextFireAt = this._burstLeft > 0 ? this._burstNextAt : now + def.burst.cooldown;
+    this._fireBufferUntil = 0;
   }
 
   _fire(def, inv, now, opts = null) {

@@ -16,6 +16,7 @@ import { RAIL, buildRail } from './models/rail.js';
 import { ROCKET, buildRocketLauncher, buildRocketProjectile, flameGeometry } from './models/rocket.js';
 import { ARC, buildArc } from './models/arc.js';
 import { GALE, buildGale } from './models/gale.js';
+import { GLOCK, buildGlock } from './models/glock.js';
 import { buildGrenade } from './models/grenade.js';
 import { GRENADE_MODEL_BUILDERS } from './models/grenades.js';
 import { getMaterials, preloadMaterialSets } from './models/WeaponMaterials.js';
@@ -31,6 +32,7 @@ const DEFS = {
   rocket: { meta: ROCKET, build: buildRocketLauncher },
   arc: { meta: ARC, build: buildArc },
   gale: { meta: GALE, build: buildGale },
+  glock: { meta: GLOCK, build: buildGlock },
 };
 
 const templates = new Map();
@@ -68,7 +70,7 @@ function getTemplate(id, view, batched = false) {
 
 /**
  * Creates a weapon model.
- * @param {'pistol'|'rifle'|'shotgun'|'sniper'|'rocket'|'smg'|'arc'|'rail'|'gale'} id
+ * @param {'pistol'|'rifle'|'shotgun'|'sniper'|'rocket'|'smg'|'arc'|'rail'|'gale'|'glock'} id
  * @param {{view?: boolean, batched?: boolean}} [opts] view = first-person model with arms (higher detail);
  *   batched (world models only) = draw-call friendly model for bots: <= 3 meshes on shared vertex-coloured
  *   materials, no lens / reticle / label decals. Keep the default for pickups, which bake the full model themselves.

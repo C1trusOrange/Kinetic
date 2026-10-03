@@ -10,9 +10,11 @@ const ico = (vb, body, cls = '') =>
 // ------------------------------------------------------------------------------------ weapons
 // Side silhouettes, muzzle pointing right, viewBox 0 0 80 28.
 const WEAPON_BODY = {
+  // Viper .50 hand cannon: long slide over a fixed barrel, squared trigger guard, hammer
   pistol:
-    '<path d="M14 5h50l5 3.5V12H14z"/><path d="M24 12h12l-6.5 14H17z"/><path d="M37 12h11l-2 4.5H36z"/>'
-    + '<path d="M56 3.4h3v1.6h-3z"/><path d="M17 3.4h3V5h-3z"/>',
+    '<path d="M12 4.2h44v8H12z"/><path d="M56 5h18l2 2.2V11H56z"/><path d="M8 5.6h4.4V9H8z"/><path d="M12 12.2h50v3H12z"/>'
+    + '<path d="M17 15h12.6l-4.6 12H13z"/><path d="M31 15h13.6v7.4H31v-2.6h10.6V15z"/><path d="M33.2 15.2h2.2l1 4.2h-2.4z"/>'
+    + '<path d="M71 3h1.6v2H71z"/><path d="M15 3h3.4v1.4H15z"/>',
   rifle:
     '<path d="M2 9h13v10L5 20 2 16z"/><path d="M15 8h34v10H15z"/><path d="M20 5h20v3H20z"/><path d="M60 5.5h2.4V10H60z"/>'
     + '<path d="M49 9h20v7H49z"/><path d="M69 10.4h9v3H69z"/><path d="M30 18h8l-2.4 9h-7z"/><path d="M17 18h7l-2 8h-7z"/>',
@@ -44,6 +46,13 @@ const WEAPON_BODY = {
     '<path d="M2 8h6v12H2z"/><path d="M8 7h14v14H8z"/><path d="M22 5h18v18H22z"/><path d="M40 7.4L72 1v26L40 20.6z"/><path d="M72 0h4v28h-4z"/>'
     + '<path d="M25 23h8l-1.8 5h-7z"/><path d="M44 21h8v4h-8z"/><path d="M14 4h8v3h-8z"/>',
 };
+
+// weapons added later (P-9 Hornet ...)
+Object.assign(WEAPON_BODY, {
+  glock:
+    '<path d="M18 6h44v6.6H18z"/><path d="M62 7.2h3.6v4H62z"/><path d="M18 12.6h34v2.8H18z"/><path d="M22 15.4h11.4l-3.6 11.6H18.4z"/>'
+    + '<path d="M18.6 25.2h11v2.4h-11.6z"/><path d="M34.6 15.4h10v5.6h-10v-2.2h7.6v-3.4z"/><path d="M58 4.6h1.8V6H58z"/><path d="M20 4.6h3V6h-3z"/>',
+});
 
 const EXTRA_BODY = {
   grenade:

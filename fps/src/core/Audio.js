@@ -344,15 +344,28 @@ const jit = (r, amt) => 1 + (r() * 2 - 1) * amt;
 
 // ---------------------------------------------------------------- weapons
 
-def('pistol_fire', 0.8, { stereo: true, vol: 0.85, ref: 8, max: 180, prio: 8, clip: 1.8, rev: 'small', pitchVar: 0.04, maxInst: 6 }, (s, r) => {
-  const j = jit(r, 0.06);
-  s.voice({ src: 'white', a: 0.0004, d: 0.003, g: 1, filt: [{ type: 'highpass', f0: 1800 * j }], drive: 2 });
-  s.voice({ src: 'white', a: 0.0008, d: 0.018, g: 0.9, filt: [{ type: 'bandpass', f0: 3200 * j, f1: 900, sw: 0.05, q: 0.9 }], drive: 2.5, send: 0.3 });
-  s.voice({ src: 'pink', t: 0.001, a: 0.001, d: 0.05, g: 1, filt: [{ type: 'lowpass', f0: 7000 * j, f1: 500, sw: 0.14 }], drive: 3, send: 0.25 });
-  s.thump(0, 190 * j, 58, 0.11, 0.07, 1.3, { drive: 1.5 });
-  s.voice({ src: 'triangle', f0: 380 * j, f1: 110, sw: 0.08, a: 0.001, d: 0.03, g: 0.5 });
-  s.voice({ src: 'pink', t: 0.02, a: 0.004, d: 0.16, g: 0.3, filt: [{ type: 'lowpass', f0: 3500, f1: 350, sw: 0.5 }], send: 0.9 });
-  s.click(0.045, 2600, 0.15, 0.004, 2);
+// Viper .50 hand cannon: a deep, heavy boom with a long tail (louder and lower than the old service pistol)
+def('pistol_fire', 1.2, { variants: 3, stereo: true, vol: 0.95, ref: 11, max: 230, prio: 8, clip: 2, rev: 'med', pitchVar: 0.04, maxInst: 5 }, (s, r) => {
+  const j = jit(r, 0.05);
+  s.voice({ src: 'white', a: 0.0004, d: 0.004, g: 1.1, filt: [{ type: 'highpass', f0: 1500 * j }], drive: 2.5 });
+  s.voice({ src: 'white', a: 0.0008, d: 0.028, g: 1, filt: [{ type: 'bandpass', f0: 2600 * j, f1: 600, sw: 0.07, q: 0.8 }], drive: 3, send: 0.35 });
+  s.voice({ src: 'pink', t: 0.001, a: 0.001, d: 0.08, g: 1.1, filt: [{ type: 'lowpass', f0: 6000 * j, f1: 350, sw: 0.2 }], drive: 3.5, send: 0.3 });
+  s.thump(0, 120 * j, 40, 0.18, 0.12, 1.5, { drive: 2 });
+  s.voice({ src: 'triangle', f0: 260 * j, f1: 70, sw: 0.12, a: 0.001, d: 0.05, g: 0.55 });
+  s.voice({ src: 'pink', t: 0.02, a: 0.005, d: 0.3, g: 0.42, filt: [{ type: 'lowpass', f0: 2600, f1: 250, sw: 0.8 }], send: 1 });
+  s.voice({ src: 'brown', t: 0.02, a: 0.01, d: 0.28, g: 0.4, filt: [{ type: 'lowpass', f0: 420, f1: 110, sw: 0.7 }], send: 0.5 });
+  s.click(0.06, 2200, 0.18, 0.005, 2);
+});
+
+// P-9 Hornet: light, snappy 9 mm crack (several variants: the burst plays three in a row)
+def('glock_fire', 0.55, { variants: 4, stereo: true, vol: 0.72, ref: 7, max: 160, prio: 7, clip: 1.7, rev: 'small', pitchVar: 0.05, maxInst: 8 }, (s, r) => {
+  const j = jit(r, 0.07);
+  s.voice({ src: 'white', a: 0.0003, d: 0.0028, g: 1, filt: [{ type: 'highpass', f0: 2300 * j }], drive: 2 });
+  s.voice({ src: 'white', a: 0.0006, d: 0.012, g: 0.8, filt: [{ type: 'bandpass', f0: 3800 * j, f1: 1200, sw: 0.04, q: 1 }], drive: 2.2, send: 0.25 });
+  s.voice({ src: 'pink', t: 0.001, a: 0.001, d: 0.035, g: 0.9, filt: [{ type: 'lowpass', f0: 7500 * j, f1: 650, sw: 0.1 }], drive: 2.6, send: 0.2 });
+  s.thump(0, 220 * j, 70, 0.07, 0.05, 1.15, { drive: 1.3 });
+  s.voice({ src: 'pink', t: 0.012, a: 0.003, d: 0.1, g: 0.22, filt: [{ type: 'lowpass', f0: 3200, f1: 400, sw: 0.3 }], send: 0.7 });
+  s.click(0.032, 3000, 0.16, 0.004, 2);
 });
 
 def('rifle_fire', 0.55, { stereo: true, vol: 0.75, ref: 8, max: 190, prio: 7, clip: 1.9, rev: 'small', variants: 4, pitchVar: 0.05, maxInst: 8 }, (s, r) => {

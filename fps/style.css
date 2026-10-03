@@ -362,10 +362,10 @@ kbd {
 .am-rel { height: 0.26em; margin-top: 0.45em; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
 .am-rel i { display: block; height: 100%; background: var(--k-cyan); transform: scaleX(0); transform-origin: 0 50%; }
 .am-slots { display: flex; gap: 0.26em; margin-top: 0.6em; }
-.slot { position: relative; flex: 1 1 0; min-width: 0; height: 2.2em; display: flex; align-items: center; justify-content: center; color: #d6e6f3; background: rgba(255, 255, 255, 0.06); opacity: 0.3; clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%); transition: opacity 0.15s, background 0.15s; }
+.slot { position: relative; flex: 0 1 4.4em; min-width: 0; height: 2.2em; display: none; align-items: center; justify-content: center; color: #d6e6f3; background: rgba(255, 255, 255, 0.06); opacity: 0.3; clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%); transition: opacity 0.15s, background 0.15s; }
 .slot kbd { position: absolute; left: 0.62em; top: 0.06em; padding: 0; min-width: 0; font-size: 0.6em; background: none; border: 0; color: rgba(255, 255, 255, 0.6); }
 .slot svg { width: 82%; height: 1.15em; margin-top: 0.22em; }
-.slot.owned { opacity: 0.85; }
+.slot.owned { display: flex; opacity: 0.85; }
 .slot.sel { opacity: 1; color: #fff; background: rgba(61, 224, 255, 0.24); box-shadow: inset 0 -0.2em 0 var(--k-cyan); }
 
 /* movement (bottom-center) */

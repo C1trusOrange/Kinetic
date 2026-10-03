@@ -137,10 +137,10 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 ## 5. Core APIs (implemented)
 
 * **Events** (`game.events`): `on(name, fn) → off`, `once`, `off`, `emit(name, payload)`.
-* **Input** (`game.input`): actions `forward back left right jump crouch sprint fire ads reload grenade grapple melee weapon1..weapon9 lastWeapon scoreboard` (the key of a weapon is its `slot`);
+* **Input** (`game.input`): actions `forward back left right jump crouch sprint fire ads reload grenade grapple melee weapon1..weapon9 lastWeapon scoreboard` (weaponN selects the Nth weapon you carry: `weapons.owned` is in inventory order — your loadout in pick order, then pad pickups as you get them);
   `action(name)` held, `actionPressed(name)`, `actionReleased(name)`, `consumeLook() → {x, y}` raw mouse counts
   (**only Player calls this**; radians = counts × `BASE_LOOK_SPEED` (0.0022) × `settings.sensitivity` × `player.lookScale`; +x turns right → yaw decreases; +y looks down unless `invertY`), `wheel` (+1 next / -1 prev this frame),
-  `locked`, `enabled`. Default bindings: WASD, Space, C crouch/slide, Shift sprint, LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by slot), Q last weapon, Tab scores.
+  `locked`, `enabled`. Default bindings: WASD, Space, C crouch/slide, Shift sprint, LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by inventory position), Q last weapon, Tab scores.
   **Rebinding**: `settings.keyBindings` holds overrides `{action: [code, code?]}` (≤ `MAX_KEYS_PER_ACTION` = 2, only the actions that differ
   from `DEFAULT_BINDINGS`); `input.applyBindings(overrides)` (Game: at start and on change) = `resolveBindings` (defaults + overrides, a code
   an override takes leaves its default action) and suppresses the browser default of every bound key while playing. `canBind(code)`:
@@ -192,7 +192,8 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `net:status` / `net:lobby` / `net:phase` / `net:closed` / `net:sys` / `net:countdown` | see §6.12 | NetSession, NetHost, NetClient |
 | `quality` / `resize` | preset / `{width, height}` | Game |
 
-Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale grenade melee fall explosion splat ringout`.
+Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock grenade melee fall explosion splat ringout`.
+`constants.WEAPON_IDS` only ever grows at its end: the online protocol sends weapons as their index in it.
 
 **Tempest / Gale (content drop).** `WEAPONS.arc` (`kind:'beam'`, slot 7, 24 ticks/s while the trigger is held, chain-lightning to 2 more targets) and `WEAPONS.gale` (`kind:'blast'`, slot 9, cone shove + reflect + self push). Shared routines: `weapons/special/arc.js` `fireArc(game, shooter, {origin, dir, muzzle, def, dmgScale})` and `weapons/special/gale.js` `galeBlast(...)` (= `combat.blast(shooter, origin, dir, def.blast, ads)`), `reflectProjectiles`, wall-splat tracking (`Combat.update(dt)` after `bots.update`). `Combat.applyDamage` ignores knockback on spawn-protected entities unless attacker === target. FX: `effects.channel(key, from, to, opts)` (continuous beam, re-call each tick/frame), `effects.lightning(from, to, opts)` (one-shot bolt), `effects.arcHit`, `effects.galeBlast`, `effects.galeRing` (all in `fx/Beams.js`).
 
@@ -367,7 +368,9 @@ export function weaponName(id);   // display name for any weapon id incl. 'grena
 ```
 
 Each weapon def: `{ id, name, slot, kind:'hitscan'|'projectile', auto, damage, headshotMult, pellets, fireRate /* shots/s */, magSize, reserveMax, reserveStart, reloadTime, reloadMode:'mag'|'shell', spread:{hip, ads, moving, air, perShot, max, recovery} /* radians half-angle; recovery per second */, recoil:{pitch, yaw, adsScale}, falloff:{start, end, min}|null, range, adsZoom /* fov multiplier */, adsSensitivity, adsTime, equipTime, tracerColor, sound /* fire sound name */, loadout /* false = weapon pads only */, projectile:{speed, splashRadius, splashDamage, knockback, selfScale}|null, bot:{minRange, maxRange, preferredRange, burst, burstPause, aimTime} }`.
-Suggested: pistol (semi, 28 dmg, 12 mag, infinite reserve), rifle "AR-7 Pulse" (auto 11/s, 17 dmg, 32 mag, holo sight), shotgun "Breacher 12" (pump 1.25/s, 12 × 9 pellets, shell reload), sniper "Longbow" (bolt, 95 dmg, ×2.5 head, scoped `adsZoom` ≈ 0.28), rocket "Hammer" (projectile 42 m/s, direct 105 + splash 95 r 4.8, knockback 15, self ×0.35).
+Shipped sidearms: `pistol` = **Viper .50** hand cannon (48 dmg, ×2 head, 2.6/s, 7 mag, finite reserve 28 / 42) and `glock` = **P-9 Hornet**
+(15 dmg, 7.5/s semi, 18 mag, endless reserve; `burst {count 3, rate 20, cooldown 0.36, ads 0.6}`: aiming down sights turns a trigger pull into a
+3-round burst — WeaponSystem `_updateBurst`; bots fire it semi-automatic). Original suggestion: pistol (semi, 28 dmg, 12 mag, infinite reserve), rifle "AR-7 Pulse" (auto 11/s, 17 dmg, 32 mag, holo sight), shotgun "Breacher 12" (pump 1.25/s, 12 × 9 pellets, shell reload), sniper "Longbow" (bolt, 95 dmg, ×2.5 head, scoped `adsZoom` ≈ 0.28), rocket "Hammer" (projectile 42 m/s, direct 105 + splash 95 r 4.8, knockback 15, self ×0.35).
 
 **Special weapons (Slipstream `smg` slot 6, Javelin `rail` slot 8).** Their mechanics live in `src/weapons/special/`:
 `smg.js` (momentum: horizontal speed scales damage / spread / fire rate through `def.speedBonus`; view-model LED gauge) and `rail.js` (hold-to-charge state machine
@@ -383,7 +386,7 @@ export class WeaponSystem {
   async init()               // build view models via createWeaponModel(id, {view:true}) for every weapon
   onMatchStart()
   onPlayerSpawn()            // default loadout: pistol, rifle, shotgun (full reserveStart) + GRENADE.start grenades; select rifle
-  update(dt)                 // only when game.state === 'playing' && player.alive: fire/ADS/reload/switch (1-5, wheel, Q)/grenade cook+throw/melee
+  update(dt)                 // only when game.state === 'playing' && player.alive: fire/ADS/reload/switch (1-9 = owned[0..8], wheel, Q)/grenade cook+throw/melee
   updateViewModel(dt)        // position/animate the viewmodel in viewCamera space (hip/ADS from model.hip, model.sight, model.adsDistance)
   giveWeapon(id) → bool      // new weapon (auto-switch) or refill reserve; false if nothing changed
   addAmmo(id|null, fraction) → bool   // null = all owned weapons; fraction of reserveMax
@@ -392,7 +395,7 @@ export class WeaponSystem {
   // HUD state:
   currentId, current /* def */, ammo /* in mag */, reserve, reloading, reloadProgress /* 0..1 */, adsAmount /* 0..1 */,
   scoped /* sniper fully zoomed: HUD shows scope overlay, viewmodel hidden */, spreadAngle /* current radians */,
-  grenades, maxGrenades, cooking, cookProgress /* 0..1 of fuse */, owned /* ids in slot order */, lastFireTime
+  grenades, maxGrenades, cooking, cookProgress /* 0..1 of fuse */, owned /* ids in INVENTORY order: the spawn loadout in pick order, then pickups */, lastFireTime
 }
 ```
 
@@ -434,7 +437,7 @@ export function createRocketModel() → THREE.Group    // ~0.6 m rocket, nose to
 ```
 
 * `view: true` models include **first-person arms**: sleeves + armored gloves, right hand on the grip, left hand on the handguard/pump (both hands on the pistol grip), forearms running back toward the lower screen corners and far enough (z ≈ +0.3 in root space) that no cut end is visible at hip or ADS. `view: false` (bots, pickups) has no arms and ≤ 1200 tris; view models ≤ 4000 tris including arms.
-* Distinct near-future sci-fi silhouettes, low-poly with chamfers (bevelled boxes, low-segment cylinders, `RoundedBoxGeometry` sparingly), shared procedural materials built with `procgen` (gunmetal with edge wear & fine scratches, grainy polymer, wood for the shotgun, per-weapon accent paint, emissive details: red-dot/holo reticle, glowing energy cell, scope lens tint, rocket warning lights). Pistol "P-9 Viper", rifle "AR-7 Pulse", shotgun "Breacher 12" (pump), sniper "Longbow" (large scope, bolt), rocket launcher "Hammer" (shoulder tube).
+* Distinct near-future sci-fi silhouettes, low-poly with chamfers (bevelled boxes, low-segment cylinders, `RoundedBoxGeometry` sparingly), shared procedural materials built with `procgen` (gunmetal with edge wear & fine scratches, grainy polymer, wood for the shotgun, per-weapon accent paint, emissive details: red-dot/holo reticle, glowing energy cell, scope lens tint, rocket warning lights). Pistol "Viper .50" (hand cannon, slim three-dot sights), "P-9 Hornet" (`glock`), rifle "AR-7 Pulse", shotgun "Breacher 12" (pump), sniper "Longbow" (large scope, bolt), rocket launcher "Hammer" (shoulder tube).
 * Cache geometries/materials; each call returns a new object tree (bots each hold one).
 
 ### 6.7 BotModel — `src/ai/BotModel.js`
@@ -543,7 +546,7 @@ export class Menu {
 ```
 
 * Start matches by calling `game.startMatch({mapId, mode, botCount, difficulty, scoreLimit, timeLimit})` **directly inside the click handler** (pointer lock needs the user gesture). Settings write `game.settings.set(k, v)` (sensitivity, invertY, fov, viewBob, showFps, quality, masterVolume, playerName). Play `ui_hover`/`ui_click` sounds (call `game.audio.unlock()` on first click).
-* HUD: dynamic crosshair (gap from `weapons.spreadAngle`: px = tan(spread)/tan(vfov/2) × innerHeight/2; hidden when scoped), hit markers (white; red on kill; headshot variant) from `damage`/`death` events where `attacker === game.player`, health & armor bars (low-health vignette/pulse), ammo `mag / reserve` (∞ for pistol), weapon name + slot strip (up to 9 slots generated from `WEAPON_IDS`, key label = `slot`, owned/selected; Slipstream momentum meter, Javelin charge ring), grenade count, grapple charge ring, reload progress, speedometer, match timer, score / leader (FFA) or team scores (TDM), kill feed (top-right, names in entity colors, weapon names via `weaponName`), directional damage indicators, sniper scope overlay when `weapons.scoped`, death overlay ("Eliminated by X", respawn countdown from `player.respawnAt - game.time`), announcements (Double Kill, Multi Kill, Killing Spree, Headshot, First Blood, "Match point"), scoreboard (Tab), pickup toasts, subtle speed-lines vignette at high speed, spawn-protection indicator, FPS counter when `settings.showFps`, pointer-lock hint when `input.lockUnavailable`.
+* HUD: dynamic crosshair (gap from `weapons.spreadAngle`: px = tan(spread)/tan(vfov/2) × innerHeight/2; hidden when scoped), hit markers (white; red on kill; headshot variant) from `damage`/`death` events where `attacker === game.player`, health & armor bars (low-health vignette/pulse), ammo `mag / reserve` (∞ for endless reserves), weapon name + weapon strip (the weapons you carry in inventory order, each labelled with its weaponN key, selected highlighted; Slipstream momentum meter, Javelin charge ring), grenade count, grapple charge ring, reload progress, speedometer, match timer, score / leader (FFA) or team scores (TDM), kill feed (top-right, names in entity colors, weapon names via `weaponName`), directional damage indicators, sniper scope overlay when `weapons.scoped`, death overlay ("Eliminated by X", respawn countdown from `player.respawnAt - game.time`), announcements (Double Kill, Multi Kill, Killing Spree, Headshot, First Blood, "Match point"), scoreboard (Tab), pickup toasts, subtle speed-lines vignette at high speed, spawn-protection indicator, FPS counter when `settings.showFps`, pointer-lock hint when `input.lockUnavailable`.
 * Style: sleek sci-fi — dark translucent panels, cyan accent `#3de0ff`, warm secondary `#ff9a3c`, angled corners (clip-path), uppercase condensed headings (bundled `Barlow` / `Barlow Condensed` from `fonts/`, system fonts as fallback). Menus over the live 3D backdrop. Responsive down to 1280×720. All interactive elements `pointer-events: auto`.
 
 ### 6.12 Multiplayer — `src/net/`, `src/ui/NetMenu.js`, `desktop/relay.js`, `server/`

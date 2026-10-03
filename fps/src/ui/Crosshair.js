@@ -25,6 +25,7 @@ export const XH_ADS_MODES = ['hide', 'fade', 'show'];
  */
 export const DEFAULT_XH_ADS = Object.freeze({
   pistol: 'hide', rifle: 'hide', shotgun: 'fade', sniper: 'hide', rocket: 'hide', smg: 'hide', arc: 'hide', rail: 'hide', gale: 'hide',
+  glock: 'hide',
 });
 /** ADS behaviour of a weapon id that has no entry above (weapons added later: keep the old faint fade). */
 const ADS_FALLBACK = 'fade';
