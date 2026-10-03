@@ -433,6 +433,25 @@ def('arc_end', 0.25, { variants: 2, vol: 0.5, ref: 6, max: 70, prio: 5, rev: 'sm
   s.click(0.012, 1800, 0.35, 0.01, 1.2);
 });
 
+// Tempest overheat: a hard electrical pop, a falling whine and a long steam hiss
+def('arc_overheat', 1.4, { variants: 2, stereo: true, vol: 0.9, ref: 8, max: 120, prio: 8, cd: 0.2, maxInst: 3, rev: 'small', wet: 0.4 }, (s, r) => {
+  const j = jit(r, 0.05);
+  s.voice({ src: 'white', a: 0.0004, d: 0.01, g: 1, filt: [{ type: 'highpass', f0: 2000 }], drive: 2.5 });
+  s.thump(0, 140 * j, 50, 0.1, 0.07, 1.2, { drive: 1.5 });
+  s.voice({ src: 'saw', f0: 2400 * j, f1: 120, sw: 0.5, a: 0.002, d: 0.5, g: 0.28, filt: [{ type: 'lowpass', f0: 4000, f1: 600, sw: 0.5 }], send: 0.3 });
+  s.crackles(0, 0.3, 12, 2500, 7000, 0.15, 0.45, { wide: 0.6 });
+  s.voice({ src: 'white', t: 0.05, a: 0.06, d: 1.1, g: 0.42, filt: [{ type: 'bandpass', f0: 5200, q: 0.7 }], send: 0.3 });
+  s.voice({ src: 'white', t: 0.08, a: 0.1, d: 0.9, g: 0.2, filt: [{ type: 'highpass', f0: 7000 }] });
+});
+
+// Tempest vent (R): a quick hiss of steam and a relay click
+def('arc_vent', 0.9, { variants: 2, vol: 0.7, ref: 6, max: 80, prio: 6, cd: 0.2, maxInst: 2, rev: 'small', wet: 0.3 }, (s, r) => {
+  const j = jit(r, 0.06);
+  s.click(0, 1800 * j, 0.5, 0.008, 1.3);
+  s.voice({ src: 'white', t: 0.02, a: 0.03, d: 0.65, g: 0.5, filt: [{ type: 'bandpass', f0: 4800 * j, f1: 3200, sw: 0.6, q: 0.8 }], send: 0.2 });
+  s.voice({ src: 'saw', f0: 900 * j, f1: 200, sw: 0.3, a: 0.004, d: 0.25, g: 0.12, filt: [{ type: 'lowpass', f0: 2000 }] });
+});
+
 // chain-arc / impact crackle (short, throttled, at most 4 voices)
 def('arc_zap', 0.22, { variants: 3, vol: 0.55, ref: 5, max: 60, prio: 3, cd: 0.05, maxInst: 4, rev: 'small', wet: 0.3 }, (s, r) => {
   const j = jit(r, 0.1);

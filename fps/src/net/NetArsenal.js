@@ -15,7 +15,7 @@ import { Q } from './NetCodec.js';
 import { WEAPONS, GRENADE_TYPES } from '../weapons/WeaponDefs.js';
 import { createGrenadeModel } from '../weapons/WeaponModels.js';
 import { galeBlast, galeSelfPush } from '../weapons/special/gale.js';
-import { updateBeamVisual } from '../weapons/special/arc.js';
+import { updateBeamVisual, maxRampStage } from '../weapons/special/arc.js';
 import { Avatar, MF } from './Avatar.js';
 
 const KIND = { rocket: 0, frag: 1, vortex: 2, static: 3, kinetic: 4, smoke: 5 };
@@ -53,7 +53,8 @@ Avatar.decorators.push({
     }
     const def = WEAPONS.arc;
     avatar.muzzle(e, _bm);
-    updateBeamVisual(game, e, _bm, e.beamEnd, def);
+    // the ramp stage rides in the charge field while the beam is on (NetHost / NetClient)
+    updateBeamVisual(game, e, _bm, e.beamEnd, def, Math.round((e.charge || 0) * maxRampStage(def)));
     if (!d.arcLoop && game.audio.playLoop) d.arcLoop = game.audio.playLoop(def.loop, { volume: 0.6, position: _bm.clone() }) || null;
     if (d.arcLoop && d.arcLoop.setPosition) d.arcLoop.setPosition(_bm);
     d.arcLight = (d.arcLight || 0) + dt;

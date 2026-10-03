@@ -17,6 +17,7 @@ import {
 import { NetAvatar } from './NetAvatar.js';
 import { DelayEstimator, RollingP95 } from './NetClock.js';
 import { WEAPONS, WEAPON_ORDER } from '../weapons/WeaponDefs.js';
+import { maxRampStage } from '../weapons/special/arc.js';
 
 const GRAPPLE_CODE = { idle: 0, flying: 1, attached: 2, retract: 3 };
 const _v = new THREE.Vector3();
@@ -605,7 +606,7 @@ export class NetClient {
     if (game.time - w.lastFireTime < 0.15) f |= CF.FIRING;
     if (w.reloading) f |= CF.RELOAD;
     if (w.beamActive === true) f |= CF.BEAM;
-    if (w.charging) f |= CF.CHARGE;
+    if (w.charging || (w.beamActive === true && w.beamStage > 0)) f |= CF.CHARGE;   // Javelin charge / Tempest ramp stage
     if (w.adsAmount > 0.5) f |= CF.AIM;
     if (w.switching) f |= CF.SWITCH;
     if (w.throwing) f |= CF.THROW;
@@ -616,7 +617,7 @@ export class NetClient {
     st.flags2 = gs;
     st.weapon = WEAPON_INDEX[w.currentId] | 0;
     st.ads = w.adsAmount;
-    st.charge = w.chargeAmount || 0;
+    st.charge = w.charging ? (w.chargeAmount || 0) : w.beamActive === true ? w.beamStage / maxRampStage(WEAPONS.arc) : 0;
     if (gs === 1) { st.gx = g.target.x; st.gy = g.target.y; st.gz = g.target.z; }
     else if (gs === 2) { st.gx = g.anchor.x; st.gy = g.anchor.y; st.gz = g.anchor.z; }
     else st.gx = st.gy = st.gz = 0;

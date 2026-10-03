@@ -958,6 +958,31 @@ export class Effects {
     }
   }
 
+  // ================================================================== vent
+
+  /**
+   * Tempest heat vent / overheat: white steam jetting from the coils (up and out of the barrel) plus a few blue sparks.
+   * @param {THREE.Vector3} position muzzle / coil position
+   * @param {THREE.Vector3} [direction] aim direction (unit)
+   * @param {{amount?:number}} [o] 1 = a vent, 1.4 = an overheat
+   */
+  vent(position, direction = null, { amount = 1 } = {}) {
+    if (!this._ready || amount <= 0) return;
+    const n = this._cnt(Math.round(7 * amount));
+    const dx = direction ? direction.x : 0, dy = direction ? direction.y : 0, dz = direction ? direction.z : -1;
+    for (let i = 0; i < n; i++) {
+      const sp = rr(0.6, 1.8) * amount;
+      this._puff(position.x + rr(-0.05, 0.05), position.y + rr(-0.03, 0.05), position.z + rr(-0.05, 0.05),
+        dx * sp * 0.6 + rr(-0.5, 0.5), rr(0.9, 2.2) * amount, dz * sp * 0.6 + rr(-0.5, 0.5), rr(0.5, 0.9),
+        0.08, rr(0.45, 0.7) * (0.7 + 0.3 * amount), COL.smokeLight, rr(0.28, 0.42), { drag: 2.4, sizePow: 0.55, fadeIn: 0.05, grav: -0.6 });
+    }
+    const m = this._cnt(Math.round(4 * amount));
+    for (let i = 0; i < m; i++) {
+      this._spark(position.x, position.y, position.z, dx * 2 + rr(-2, 2), rr(0.5, 3), dz * 2 + rr(-2, 2), rr(0.12, 0.25), 0.025, 2.2, 0.6,
+        { rgb0: COL.white, rgb1: COL.electric, grav: 6 });
+    }
+  }
+
   // ================================================================== dust
 
   /**

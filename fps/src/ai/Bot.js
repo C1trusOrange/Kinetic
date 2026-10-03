@@ -6,7 +6,7 @@ import { clamp, lerp, wrapAngle, randomInCone, randRange, yawFromDirection } fro
 import { WEAPONS, WEAPON_ORDER, GRENADE } from '../weapons/WeaponDefs.js';
 import { newInventory, spawnLoadout, addToInventory } from '../weapons/GrenadeTypes.js';
 import { createWeaponModel } from '../weapons/WeaponModels.js';
-import { fireArc, beamCadence } from '../weapons/special/arc.js';
+import { fireArc, beamCadence, BeamHeat, feedBattery, resetRamp } from '../weapons/special/arc.js';
 import { BotModel } from './BotModel.js';
 import { BotBrain } from './BotBrain.js';
 import { MOVE, getPreset, DEFAULT_ARSENAL, resolveArsenal, pickArsenalWeapon } from './BotConfig.js';
@@ -108,6 +108,8 @@ export class Bot extends Entity {
     this.beamEnd = new THREE.Vector3();
     this._arcEventAt = -10;
     this._arcFlashAt = -10;
+    /** Tempest heat (same rules as the player: special/arc.js). */
+    this.arcHeat = new BeamHeat();
   }
 
   /**
@@ -161,6 +163,8 @@ export class Bot extends Entity {
     this._bloom = 0;
     this._firingUntil = 0;
     this._abortCharge();
+    this.arcHeat.reset();
+    resetRamp(this);
     this._syncCapsule();
 
     spawnLoadout(this.nades);
@@ -585,6 +589,7 @@ export class Bot extends Entity {
     const def = WEAPONS[this.weaponId];
     const inv = this.inv[this.weaponId];
     if (!def || !inv || inv.mag >= def.magSize || inv.reserve <= 0) return false;
+    if (def.battery) { feedBattery(def, inv); return false; }   // no magazine: the next cells feed at once
     this._abortCharge();
     this.reloading = true;
     this._reloadT = 0;
@@ -602,6 +607,7 @@ export class Bot extends Entity {
   }
 
   _updateWeaponState(dt) {
+    this.arcHeat.update(WEAPONS.arc, this.game.time, dt);   // the Tempest cools whatever the bot holds
     const def = WEAPONS[this.weaponId];
     const inv = this.inv[this.weaponId];
     if (!def || !inv) return;
@@ -695,6 +701,7 @@ export class Bot extends Entity {
     const def = WEAPONS[this.weaponId];
     const inv = this.inv[this.weaponId];
     if (!def || !inv || this.reloading || t < this.nextFireAt || t < this.equipUntil || inv.mag <= 0) return false;
+    if (def.heat && this.arcHeat.blocked(t)) return false;   // Tempest overheated
     if (def.charge) return this._chargeAndFire(def, inv);
     this._fire(def, inv);
     return true;
@@ -800,7 +807,8 @@ export class Bot extends Entity {
     // exact tick rate at any frame rate: a late frame applies up to 3 owed ticks at once (damage x n, ammo - n)
     const cad = beamCadence(t, this.nextFireAt, this._beamLastT, 1 / def.fireRate);
     randomInCone(dir, spread, _pdir);
-    const res = fireArc(game, this, { origin: eye, dir: _pdir, muzzle, def, dmgScale: scale * cad.n });
+    // a pause of more than a few ticks is a new trigger pull: the damage ramp starts over
+    const res = fireArc(game, this, { origin: eye, dir: _pdir, muzzle, def, dmgScale: scale * cad.n, fresh: t - this._beamLastT > 0.15 });
     this.beamEnd.copy(eye).addScaledVector(_pdir, res.dist);
     if (res.hit && res.hit.entity) this.stats.pelletHits++;
     if (t - this._beamLastT > 0.2) game.audio.play('arc_burst', { position: muzzle });      // a new burst (cd 0.3 s in the sound)
@@ -814,8 +822,15 @@ export class Bot extends Entity {
       game.events.emit('weapon:fire', { shooter: this, weapon: def.id, origin: eye.clone(), direction: dir.clone() });
     }
     inv.mag = Math.max(0, inv.mag - cad.n);
+    if (inv.mag <= 0) feedBattery(def, inv);
     this.nextFireAt = cad.next;             // no random interval jitter for a continuous beam
     this._firingUntil = t + 0.14;
+    if (def.heat && this.arcHeat.add(def, cad.n, t)) {
+      // overheated: steam and a pop, then nothing for heat.lockout seconds
+      this._playNear('arc_overheat', 0.8, 40);
+      if (game.effects.vent) game.effects.vent(muzzle, dir, { amount: 1.2 });
+      this._beamLastT = t - 1;
+    }
     this.brain.onShot();
   }
 

@@ -9,7 +9,7 @@ import { GRAVITY } from '../core/constants.js';
 import { momentumOf, damageScale, rateScale, spreadScale, tracerFor, soundRate, updateGauge } from './special/smg.js';
 import { fireRail, updateCharge, cancelCharge, updateViewFx } from './special/rail.js';
 import { getRailBeams } from '../fx/RailBeam.js';
-import { fireArc, updateBeamVisual, beamCadence } from './special/arc.js';
+import { fireArc, updateBeamVisual, beamCadence, BeamHeat, feedBattery, resetRamp } from './special/arc.js';
 
 // ---------------------------------------------------------------------------------------------
 // constants
@@ -327,6 +327,10 @@ export class WeaponSystem {
     this._beamEventAt = -10;
     this._beamLightAt = -10;
     this._fireAmt = 0;           // 0..1 glow amount, kicked by every shot / tick and decaying
+    /** Tempest heat (special/arc.js): builds while the beam fires, cools when released; full = lockout. */
+    this.arcHeat = new BeamHeat();
+    /** Tempest damage-ramp stage of the beam right now (0..2; 0 when off). */
+    this.beamStage = 0;
     this._coilAng = 0;
     this._rotorAng = 0;
 
@@ -713,6 +717,8 @@ export class WeaponSystem {
     this._slideLock = false;
     this._stopBeam(false);
     this._fireAmt = 0;
+    this.arcHeat.reset();
+    if (this.game.player) resetRamp(this.game.player);
     for (const k of Object.keys(this._sp)) this._sp[k].reset();
     this._slideRecoil.reset();
     for (const k of Object.keys(this._ch)) this._ch[k] = k === 'magVis' ? 1 : 0;
@@ -933,6 +939,7 @@ export class WeaponSystem {
     const game = this.game;
     const p = game.player;
     this._updateHitStop();
+    this.arcHeat.update(WEAPONS.arc, game.time, dt);
     if (game.state !== 'playing' || !p.alive || (game.match && game.match.phase === 'countdown')) {
       this._idle(dt);
       return;
@@ -976,7 +983,9 @@ export class WeaponSystem {
     // ---- reload
     if (this.reloading) this._updateReload(dt, now);
     else this.reloadProgress = 0;
-    if (!this.reloading && inv.ammo === 0 && inv.reserve > 0 && now >= this.nextFireAt + 0.08 && this._canAct() && this.sprintBlend < 0.5) {
+    if (def.battery) {
+      if (inv.ammo === 0 && feedBattery(def, inv)) { this.ammo = inv.ammo; this.reserve = inv.reserve; }
+    } else if (!this.reloading && inv.ammo === 0 && inv.reserve > 0 && now >= this.nextFireAt + 0.08 && this._canAct() && this.sprintBlend < 0.5) {
       this._startReload(now);
     }
 
@@ -1311,6 +1320,12 @@ export class WeaponSystem {
     }
     if (now < this.nextFireAt) return;
     if (p.isSprinting || this.sprintBlend > 0.3) return;
+    if (def.heat && this.arcHeat.blocked(now)) {
+      // overheated / venting: a pull only fizzles
+      if (press && now >= this._dryClickAt) { this._dryClickAt = now + 0.35; game.audio.play('arc_end', { volume: 0.6, rate: 0.8 }); this._trigger = 1; }
+      this._fireBufferUntil = 0;
+      return;
+    }
     if (inv.ammo <= 0) {
       if (press && now >= this._dryClickAt) {
         this._dryClickAt = now + 0.28;
@@ -1457,7 +1472,9 @@ export class WeaponSystem {
     const ticks = cad.n;
     if (ticks > 1) { inv.ammo = Math.max(0, inv.ammo - (ticks - 1)); this.ammo = inv.ammo; }
     randomInCone(_fwd, spread, _dir);
-    const res = fireArc(game, p, { origin: _eye, dir: _dir, muzzle: _muzzleW, def, dmgScale: ticks });
+    // a beam that was off is a fresh trigger pull: the damage ramp starts over
+    const res = fireArc(game, p, { origin: _eye, dir: _dir, muzzle: _muzzleW, def, dmgScale: ticks, fresh: !this._beamOn });
+    this.beamStage = res.stage;
     this._beamDist = res.dist;
     this.beamEnd.copy(_eye).addScaledVector(_dir, res.dist);
     this._beamChained = res.chained;
@@ -1467,7 +1484,7 @@ export class WeaponSystem {
       game.audio.play(def.sound);
       this._beamLoop = game.audio.playLoop(def.loop, { volume: 0.8 });
     }
-    if (this._beamLoop) this._beamLoop.setRate(1 + 0.15 * res.chained);
+    if (this._beamLoop) this._beamLoop.setRate(1 + 0.15 * res.chained + 0.14 * res.stage);
     if (now - this._beamEventAt >= def.beam.eventInterval) {
       this._beamEventAt = now;
       game.events.emit('weapon:fire', { shooter: p, weapon: def.id, origin: _eye.clone(), direction: _fwd.clone() });
@@ -1481,7 +1498,38 @@ export class WeaponSystem {
     p.addRecoil(rc.pitch * adsK * randRange(0.85, 1.15), rc.yaw * adsK * randRange(-1, 1));
     if (def.view && def.view.shake) p.addShake(Math.min(0.14, def.view.shake) * lerp(1, 0.5, sm(this.adsAmount)));
     this._viewKick(def, adsK);
+    if (def.heat && this.arcHeat.add(def, ticks, now)) { this._overheat(def); return; }
+    if (inv.ammo === 0 && feedBattery(def, inv)) { this.ammo = inv.ammo; this.reserve = inv.reserve; }
     if (inv.ammo === 0) this._stopBeam(true);
+  }
+
+  /** Tempest at full heat: the beam dies, the coils vent steam, and nothing fires for heat.lockout seconds. */
+  _overheat(def) {
+    const game = this.game;
+    this._stopBeam(false);
+    game.audio.play('arc_overheat');
+    this._muzzleWorld(_muzzleW);
+    _fwd.set(0, 0, -1).applyQuaternion(game.camera.quaternion);
+    if (game.effects.vent) game.effects.vent(_muzzleW, _fwd, { amount: 1.4 });
+    this._sp.kz.kick(0.02);
+    this._sp.krx.kick(0.05);
+    this._fireBufferUntil = 0;
+    game.events.emit('weapon:overheat', { shooter: game.player, weapon: def.id });
+  }
+
+  /** R on a heat weapon: dump the heat over heat.ventTime (no firing meanwhile). @returns {boolean} started */
+  _vent(now) {
+    const game = this.game;
+    const def = this.current;
+    if (!def.heat || !this._canAct() || !this.arcHeat.vent(def, now)) return false;
+    this._stopBeam(false);
+    game.audio.play('arc_vent');
+    this._muzzleWorld(_muzzleW);
+    _fwd.set(0, 0, -1).applyQuaternion(game.camera.quaternion);
+    if (game.effects.vent) game.effects.vent(_muzzleW, _fwd, { amount: 0.8 });
+    this._sp.kz.kick(0.012);
+    this._fireBufferUntil = 0;
+    return true;
   }
 
   /** Gale: one blast (cone shove + reflect + self push, see special/gale.js). */
@@ -1507,10 +1555,26 @@ export class WeaponSystem {
     return this._beamOn;
   }
 
+  /** 0..1 heat of the held weapon (Tempest; 0 for weapons without heat). */
+  get heat() {
+    return this.current && this.current.heat ? this.arcHeat.heat : 0;
+  }
+
+  /** True during the held weapon's overheat lockout. */
+  get overheated() {
+    return !!(this.current && this.current.heat) && this.arcHeat.overheated(this.game.time);
+  }
+
+  /** True while the held weapon vents its heat (R on the Tempest). */
+  get venting() {
+    return !!(this.current && this.current.heat) && this.arcHeat.venting(this.game.time);
+  }
+
   /** Stop the Tempest loop (`fizz` plays the closing sound). */
   _stopBeam(fizz = true) {
     if (!this._beamOn) return;
     this._beamOn = false;
+    this.beamStage = 0;
     if (this._beamLoop) { this._beamLoop.stop(); this._beamLoop = null; }
     if (fizz) this.game.audio.play('arc_end');
   }
@@ -1526,7 +1590,7 @@ export class WeaponSystem {
       _fwd.set(0, 0, -1).applyQuaternion(game.camera.quaternion);
       _v1.copy(game.camera.position).addScaledVector(_fwd, this._beamDist);
       this.beamEnd.copy(_v1);
-      updateBeamVisual(game, game.player, _muzzleW, _v1, def);
+      updateBeamVisual(game, game.player, _muzzleW, _v1, def, this.beamStage);
     }
   }
 
@@ -1670,6 +1734,7 @@ export class WeaponSystem {
   _startReload(now) {
     const def = this.current;
     const inv = this.inv[this.currentId];
+    if (def.battery) return this._vent(now);   // no magazine: R vents the heat
     if (this.reloading || inv.ammo >= def.magSize || inv.reserve <= 0 || !this._canAct()) return false;
     this.reloading = true;
     this._fireBufferUntil = 0;   // a click from before the reload never fires when it ends
@@ -2373,16 +2438,22 @@ export class WeaponSystem {
     this._fireAmt = Math.max(0, this._fireAmt - dt * (id === 'arc' ? 5 : 3.5));
     const fa = this._fireAmt;
     if (id === 'arc') {
+      const now = this.game.time;
+      const hot = this.arcHeat.overheated(now);
       if (P.coil) {
-        this._coilAng += dt * (4 + 30 * fa);
+        this._coilAng += dt * (hot ? 1.5 : 4 + 30 * fa * (1 + 0.4 * this.beamStage));
         P.coil.obj.rotation.z = P.coil.rot.z + this._coilAng;
       }
+      // coil glow: brighter per ramp stage; a dull flicker while overheated
       const glow = vm.glow && vm.glow.coil;
-      if (glow) for (const g of glow) g.mat.emissiveIntensity = g.base * (0.5 + 0.7 * fa);
-      const n = Math.ceil(frac * 8 - 1e-6);
+      const k = hot ? 0.18 + 0.12 * Math.sin(this._clock * 31) : (0.5 + 0.7 * fa) * (1 + 0.45 * this.beamStage);
+      if (glow) for (const g of glow) g.mat.emissiveIntensity = g.base * k;
+      // the gauge reads heat (no magazine): it fills while firing and blinks when the gun locks up
+      const n = Math.ceil(this.arcHeat.heat * 8 - 1e-6);
+      const blink = hot && Math.sin(this._clock * 18) < 0;
       for (let i = 0; i < 8; i++) {
         const cell = P['gauge' + i];
-        if (cell) cell.obj.visible = cell.visible && i < n && !(this.reloading && this.reloadProgress < 0.62);
+        if (cell) cell.obj.visible = cell.visible && i < n && !blink;
       }
     } else {
       if (P.rotor) {

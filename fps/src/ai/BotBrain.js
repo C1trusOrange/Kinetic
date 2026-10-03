@@ -1733,6 +1733,13 @@ export class BotBrain {
     }
     if (bot.reloading && !(WEAPONS[bot.weaponId].reloadMode === 'shell' && bot.ammo > 0)) return;
     if (bot.ammo <= 0 || bot.equipping) return;
+    // Tempest: let go before it overheats (and wait while it is locked), like a player feathering the beam
+    const hd = WEAPONS[bot.weaponId].heat;
+    if (hd && bot.arcHeat && (bot.arcHeat.blocked(t) || bot.arcHeat.heat > 0.88)) {
+      this.burstLeft = 0;
+      this.burstPauseUntil = Math.max(this.burstPauseUntil, t + 0.6);
+      return;
+    }
     const e = rec.ent;
     if (t - rec.seenSince < this.reactionFor(rec)) return;
     if (e.isProtected() && e.spawnProtectedUntil - t > 0.25) return;

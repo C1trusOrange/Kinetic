@@ -403,7 +403,9 @@ export class LoadoutScreen {
     r.ammo.innerHTML = order.map(id => {
       const def = WEAPONS[id];
       const res = spawnReserve(def, pool.ammo);
-      return `<span class="lo-am" style="--wc:${color(id)}" title="${esc(weaponName(id))}"><i>${weaponIcon(id)}</i><b>${def.magSize}</b><small>/ ${Number.isFinite(res) ? res : '∞'}</small></span>`;
+      // battery weapons (Tempest: no magazine) carry one pool of cells
+      const body = def.battery ? `<b>${def.magSize + res}</b><small>cells</small>` : `<b>${def.magSize}</b><small>/ ${Number.isFinite(res) ? res : '∞'}</small>`;
+      return `<span class="lo-am" style="--wc:${color(id)}" title="${esc(weaponName(id))}"><i>${weaponIcon(id)}</i>${body}</span>`;
     }).join('');
     const G = GRENADE_TYPES;
     r.nades.textContent = pool.grenades === 'none' ? 'No grenades'

@@ -179,6 +179,7 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `ammo:kill` | `{entity, victim, grants: [{weapon, amount}]}` — the player's kill reward: ~0.3 mag of each weapon the victim carried that the player owns | WeaponSystem |
 | `weapon:fire` | `{shooter, weapon, origin, direction}` — once per trigger pull (not per pellet), player AND bots; the Tempest beam emits it at most every 0.5 s while held | WeaponSystem, Bot |
 | `weapon:switch` | `{shooter, weapon}` | WeaponSystem |
+| `weapon:overheat` | `{shooter, weapon}` — the player's Tempest hit full heat (lockout starts) | WeaponSystem |
 | `explosion` | `{position, radius, owner, weapon}` | Projectiles |
 | `shove` | `{target, attacker, weapon, speed}` — a Gale blast shoved an entity | special/gale.js |
 | `splat` | `{victim, attacker, damage, drop}` — a shoved entity hit a wall (damage weapon `'splat'`) | special/gale.js |
@@ -195,7 +196,18 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock grenade melee fall explosion splat ringout`.
 `constants.WEAPON_IDS` only ever grows at its end: the online protocol sends weapons as their index in it.
 
-**Tempest / Gale (content drop).** `WEAPONS.arc` (`kind:'beam'`, slot 7, 24 ticks/s while the trigger is held, chain-lightning to 2 more targets) and `WEAPONS.gale` (`kind:'blast'`, slot 9, cone shove + reflect + self push). Shared routines: `weapons/special/arc.js` `fireArc(game, shooter, {origin, dir, muzzle, def, dmgScale})` and `weapons/special/gale.js` `galeBlast(...)` (= `combat.blast(shooter, origin, dir, def.blast, ads)`), `reflectProjectiles`, wall-splat tracking (`Combat.update(dt)` after `bots.update`). `Combat.applyDamage` ignores knockback on spawn-protected entities unless attacker === target. FX: `effects.channel(key, from, to, opts)` (continuous beam, re-call each tick/frame), `effects.lightning(from, to, opts)` (one-shot bolt), `effects.arcHit`, `effects.galeBlast`, `effects.galeRing` (all in `fx/Beams.js`).
+**Tempest / Gale (content drop).** `WEAPONS.arc` (`kind:'beam'`, slot 7, 24 ticks/s while the trigger is held, chain-lightning to 2 more targets) and `WEAPONS.gale` (`kind:'blast'`, slot 9, cone shove + reflect + self push). Shared routines: `weapons/special/arc.js` `fireArc(game, shooter, {origin, dir, muzzle, def, dmgScale, fresh}) → {hit, dist, chained, stage}` and `weapons/special/gale.js` `galeBlast(...)` (= `combat.blast(shooter, origin, dir, def.blast, ads)`), `reflectProjectiles`, wall-splat tracking (`Combat.update(dt)` after `bots.update`). `Combat.applyDamage` ignores knockback on spawn-protected entities unless attacker === target. FX: `effects.channel(key, from, to, opts)` (continuous beam, re-call each tick/frame), `effects.lightning(from, to, opts)` (one-shot bolt), `effects.arcHit`, `effects.galeBlast`, `effects.galeRing` (all in `fx/Beams.js`).
+
+**Tempest rework (ramp + heat, no magazine).** `def.ramp {at:[0, 0.6, 1.2], damage:[2.5, 4.4, 7.5], grace 0.2, colors}`: the tick
+damage grows with the time the beam stays on ONE target (60 / 105 / 180 dps; state on the shooter, `shooter.arcRamp`); it starts over on
+a new target, after `grace` s off target and on a fresh trigger pull (`fresh`: the beam was off / > 0.15 s since a bot's last tick);
+chain arcs always deal stage-0 damage. `updateBeamVisual(..., stage)`: the stage widens the beam, shifts its colour (cyan → violet →
+magenta) and adds a fork; online the stage rides in the entity / CSTATE `charge` field while the beam is on (`EF.CHARGE`), and the host
+caps a Tempest claim at `maxTickDamage(def) × 3`. `def.heat {overheat 3 s, coolDelay 0.3, coolRate 0.5/s, lockout 2 s, ventTime 0.9}` +
+`BeamHeat` (player: `weapons.arcHeat`; bots: `bot.arcHeat`; cools every frame whatever is held): full heat locks the beam (sound
+`arc_overheat`, `effects.vent`, event `weapon:overheat`); R vents (`arc_vent`). `def.battery`: no reload — `feedBattery` moves the next
+`magSize` cells from the reserve at once; the HUD shows `ammo + reserve` as CELLS, the bar under it and a ring under the crosshair
+show the heat (HEAT / OVERHEATED / VENTING); the view-model gauge reads heat. Bots stop at 88 % heat and wait out a lockout.
 
 ---
 

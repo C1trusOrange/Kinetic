@@ -791,20 +791,27 @@ export class HUD {
       this._c.wdef = def;
       e.wname.textContent = ((def && def.name) || weaponName(id) || '').toUpperCase();
     }
-    const mag = w.ammo | 0;
-    const magMax = (def && def.magSize) || 0;
+    // battery weapons (Tempest: no magazine) show their cells as one number, and the bar under it is their heat
+    const battery = !!(def && def.battery);
     const reserve = w.reserve;
+    const mag = battery ? (w.ammo | 0) + (Number.isFinite(reserve) ? reserve | 0 : 0) : w.ammo | 0;
+    const magMax = battery ? (def.magSize + def.reserveStart) : (def && def.magSize) || 0;
     this._num('mag', e.mag, mag);
-    const resN = Number.isFinite(reserve) ? (reserve | 0) : -1;
-    if (this._c.res !== resN) { this._c.res = resN; e.res.textContent = resN < 0 ? '∞' : resN; }
-    const noReserve = Number.isFinite(reserve) && reserve <= 0;
+    const resN = battery ? -2 : Number.isFinite(reserve) ? (reserve | 0) : -1;
+    if (this._c.res !== resN) { this._c.res = resN; e.res.textContent = resN === -2 ? 'CELLS' : resN < 0 ? '∞' : resN; }
+    this._flag('battery', e.ammo, 'battery', battery);
+    const noReserve = battery ? mag <= 0 : Number.isFinite(reserve) && reserve <= 0;
     this._flag('low', e.ammo, 'low', magMax > 0 && mag <= Math.ceil(magMax * 0.25) && mag > 0);
     this._flag('empty', e.ammo, 'empty', mag <= 0);
     this._flag('nores', e.ammo, 'nores', noReserve);
-    const rel = w.reloading ? clamp(w.reloadProgress || 0, 0, 1) : 0;
+    const heatOn = !!(def && def.heat);
+    const heat = heatOn ? clamp(w.heat || 0, 0, 1) : 0;
+    const rel = heatOn ? heat : w.reloading ? clamp(w.reloadProgress || 0, 0, 1) : 0;
     const q = Math.round(rel * 200) / 200;
     if (this._c.rel !== q) { this._c.rel = q; e.relbar.style.transform = `scaleX(${q})`; }
     this._flag('reloading', e.ammo, 'reloading', !!w.reloading);
+    this._flag('heatbar', e.ammo, 'heat', heatOn);
+    this._flag('overheat', e.ammo, 'overheat', heatOn && !!w.overheated);
 
     // weapon slots
     const owned = w.owned || NO_WEAPONS;
@@ -861,16 +868,22 @@ export class HUD {
     if (w.cookRing) { mode = 'cook'; prog = clamp(w.cookProgress || 0, 0, 1); }
     else if (w.charging) { mode = 'charge'; prog = clamp(w.chargeAmount || 0, 0, 1); }
     else if (w.reloading) { mode = 'reload'; prog = clamp(w.reloadProgress || 0, 0, 1); }
-    if (mode !== this._ringMode) {
+    else if (heatOn && (heat > 0.04 || w.overheated || w.venting)) { mode = 'heat'; prog = heat; }
+    const heatTxt = mode === 'heat' ? (w.overheated ? 'OVERHEATED' : w.venting ? 'VENTING' : 'HEAT') : '';
+    if (mode !== this._ringMode || (mode === 'heat' && this._c.heatTxt !== heatTxt)) {
       this._ringMode = mode;
+      this._c.heatTxt = heatTxt;
       e.ring.className = 'hud-prog' + (mode ? ' on ' + mode : '');
-      e.ringtxt.textContent = mode === 'cook' ? (w._throwType === 'kinetic' ? 'CHARGING' : 'COOKING') : mode === 'reload' ? 'RELOADING' : mode === 'charge' ? 'CHARGING' : '';
+      e.ringtxt.textContent = mode === 'cook' ? (w._throwType === 'kinetic' ? 'CHARGING' : 'COOKING') : mode === 'reload' ? 'RELOADING'
+        : mode === 'charge' ? 'CHARGING' : heatTxt;
       this._c.chgRdy = false;
+      this._c.ringhot = undefined;
     }
     if (mode) {
       const q = Math.round(prog * 200) / 200;
       if (this._c.ringq !== q) { this._c.ringq = q; e.ringarc.style.transform = `scaleX(${q})`; }
-      this._flag('ringhot', e.ring, 'hot', (mode === 'cook' && prog > 0.72) || (mode === 'charge' && prog >= 0.999));
+      this._flag('ringhot', e.ring, 'hot', (mode === 'cook' && prog > 0.72) || (mode === 'charge' && prog >= 0.999)
+        || (mode === 'heat' && (prog > 0.8 || !!w.overheated)));
       if (mode === 'charge') {
         const rdy = prog >= 0.999;
         if (this._c.chgRdy !== rdy) { this._c.chgRdy = rdy; e.ringtxt.textContent = rdy ? 'READY' : 'CHARGING'; }
@@ -890,7 +903,8 @@ export class HUD {
     }
     let prompt = '';
     if (!mode && this.game.player.alive) {
-      if (mag <= 0 && (reserve > 0 || !Number.isFinite(reserve))) prompt = 'RELOAD';
+      if (battery && mag <= 0) prompt = 'NO CELLS';
+      else if (mag <= 0 && (reserve > 0 || !Number.isFinite(reserve))) prompt = 'RELOAD';
       else if (mag <= 0 && noReserve) prompt = 'NO AMMO';
     }
     if (this._c.prompt !== prompt) {

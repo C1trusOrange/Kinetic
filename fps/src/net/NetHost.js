@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { NET, PKT, PROTOCOL_VERSION, WEAPON_INDEX, CLAIM_WEAPONS, toWireTime, wirePos, wireDir, num, readVec } from './GameProtocol.js';
 import { installHost as installEvents, PICKUP_SECTION } from './NetEvents.js';
 import { WEAPONS, MELEE, GRENADE_TYPES } from '../weapons/WeaponDefs.js';
+import { maxTickDamage, maxRampStage } from '../weapons/special/arc.js';
 import { BinaryWriter, BinaryReader } from './protocol.js';
 import {
   SnapshotBody, writeSnapshot, makeEntityRecord, makeSnapshotHeader, decodeClientState, makeClientState,
@@ -847,6 +848,7 @@ export class NetHost {
         if (w.beamEnd) { rec.bx = w.beamEnd.x; rec.by = w.beamEnd.y; rec.bz = w.beamEnd.z; }
       }
       if (w.charging) { f |= EF.CHARGE; rec.charge = w.chargeAmount; }
+      else if ((f & EF.BEAM) && w.beamStage > 0) { f |= EF.CHARGE; rec.charge = w.beamStage / maxRampStage(WEAPONS.arc); }   // Tempest ramp stage
       if (w.adsAmount > 0.5) f |= EF.AIM;
       const gs = GRAPPLE_CODE[g.state] | 0;
       f2 |= gs;
@@ -888,6 +890,7 @@ export class NetHost {
         rec.bx = e.beamEnd.x; rec.by = e.beamEnd.y; rec.bz = e.beamEnd.z;
       }
       if (e.charging) { f |= EF.CHARGE; rec.charge = e.chargeFrac || 0; }
+      else if ((f & EF.BEAM) && e.arcRamp && e.arcRamp.stage > 0) { f |= EF.CHARGE; rec.charge = e.arcRamp.stage / maxRampStage(WEAPONS.arc); }
       rec.weapon = WEAPON_INDEX[e.weaponId] | 0;
     } else {
       rec.weapon = 0;
@@ -994,7 +997,7 @@ export class NetHost {
     const head = !!m.h;
     let cap;
     if (w === 'melee') cap = MELEE.damage;
-    else if (w === 'arc') cap = def.damage * 3;
+    else if (w === 'arc') cap = maxTickDamage(def) * 3;   // the top ramp stage, up to 3 owed ticks per frame
     else cap = def.damage * (head ? def.headshotMult || 1 : 1) * (def.speedBonus ? 1 + def.speedBonus.damage : 1);
     const n = num(m.n);
     if (!(n > 0) || n > cap * 1.02 + 0.01) { this._reject(peer, ci, 'amount'); return; }

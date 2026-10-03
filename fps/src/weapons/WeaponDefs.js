@@ -15,6 +15,8 @@
  * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay), `loadout: false` (weapon
  * pads only: the weapon is never part of a spawn loadout, the loadout pool or the bot spawn arsenal; LOADOUT_IDS).
  * `burst {count, rate, cooldown, ads}` (P-9 Hornet: aiming down sights turns a trigger pull into a burst).
+ * `ramp {at, damage, grace, colors}` + `battery` + `heat {overheat, coolDelay, coolRate, lockout, ventTime}` (Tempest:
+ * damage ramps up on one target, no magazine - heat and a vent instead of reloads, see weapons/special/arc.js).
  * Special mechanics: `speedBonus {from, to, damage, spread, rate, tracerHot}` (Slipstream: horizontal speed scales damage,
  * spread and fire rate, see weapons/special/smg.js) and `charge {time, minFrac, minDamage, auto, holdLimit, fovSqueeze}` +
  * `pierce {entities, entityFalloff, wall}` (Javelin: hold to charge, release for a piercing beam, see weapons/special/rail.js).
@@ -267,22 +269,31 @@ export const WEAPONS = {
     view: { kick: 2.0, eject: null, shake: 0.5 },
   },
 
-  // ---- Tempest: continuous chain-lightning beam (kind 'beam': one tick per 1/fireRate while the trigger is held)
+  // ---- Tempest: continuous chain-lightning beam (kind 'beam': one tick per 1/fireRate while the trigger is held).
+  // Inferno-Dragon ramp: the longer the beam stays on ONE target, the harder it hits; heat instead of a magazine.
   arc: {
     id: 'arc',
     name: 'Tempest',
     slot: 7,
     kind: 'beam',
     auto: true,
-    damage: 4.4,
+    damage: 7.5,               // per tick at the top ramp stage (180 dps); `ramp` holds every stage
     headshotMult: 1,
     pellets: 1,
     fireRate: 24,
-    magSize: 90,
-    reserveMax: 270,
-    reserveStart: 90,
-    reloadTime: 2.4,
-    reloadEmptyExtra: 0.3,
+    // damage per tick by seconds on the same target: stage i from ramp.at[i] (60 / 105 / 180 dps). The ramp starts over on
+    // a new target, after `grace` s off target, or when the trigger is released. Chain arcs always use stage 0.
+    ramp: { at: [0, 0.6, 1.2], damage: [2.5, 4.4, 7.5], grace: 0.2, colors: [0x7fe3ff, 0xa98bff, 0xff7ae0] },
+    // no magazine: the cells feed the beam directly (`battery`; magSize is only the internal feed chunk, the HUD shows
+    // ammo + reserve as one number). Heat: `overheat` s of continuous fire fills it; it cools at `coolRate` per second
+    // `coolDelay` s after the trigger is released; full heat = `lockout` s without firing; R vents in `ventTime` s.
+    battery: true,
+    heat: { overheat: 3.0, coolDelay: 0.3, coolRate: 0.5, lockout: 2.0, ventTime: 0.9 },
+    magSize: 60,
+    reserveMax: 300,
+    reserveStart: 180,
+    reloadTime: 0.9,
+    reloadEmptyExtra: 0,
     reloadMode: 'mag',
     spread: { hip: 0.006, ads: 0.003, moving: 0.012, air: 0.02, perShot: 0, max: 0.03, recovery: 0.1 },
     recoil: { pitch: 0.0006, yaw: 0.0016, adsScale: 0.8 },     // a beam must not climb off its target: tiny pitch, jitter in yaw
@@ -297,7 +308,8 @@ export const WEAPONS = {
     sound: 'arc_start',
     loop: 'arc_loop',
     projectile: null,
-    bot: { minRange: 0, maxRange: 20, preferredRange: 9, burst: 24, burstPause: 0.55, aimTime: 0.26 },
+    // bots hold the beam long enough to reach the top stage (55 ticks = 2.3 s) and let go before it overheats
+    bot: { minRange: 0, maxRange: 20, preferredRange: 9, burst: 55, burstPause: 0.7, aimTime: 0.26 },
     flash: { size: 0.16, light: 2.2, color: 0x8fe8ff, time: 0.04 },
     view: { kick: 0.25, eject: null, shake: 0.06 },
   },
