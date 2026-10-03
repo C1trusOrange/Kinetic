@@ -1470,6 +1470,10 @@ export class BotBrain {
     } else if (id === 'gale') {
       // Gale: close in to shove range, then hover around 5 m
       radial = d > pr + 1 ? 1 : d < 2 ? -0.3 : 0.25;
+    } else if (id === 'sword') {
+      // Ion Blade: rush in (the lunge closes the last metres), then circle the target in reach
+      radial = d > pr + 0.6 ? 1 : d < 0.9 ? -0.3 : 0.05;
+      strafeAmt = Math.max(strafeAmt, 0.8);
     } else if (d < wd.minRange + 1.5) {
       radial = -1;
     } else if (d > wd.maxRange * 0.85) {
@@ -1560,7 +1564,7 @@ export class BotBrain {
     // crouch / jump variety
     if (t >= this.crouchCheckAt) {
       this.crouchCheckAt = t + 0.5;
-      if (!it.crouch && d > 12 && radial < 0.4 && id !== 'shotgun' && id !== 'drum' && id !== 'arc' && id !== 'gale' && chance(cfg.crouchiness * 2.2)) {
+      if (!it.crouch && d > 12 && radial < 0.4 && id !== 'shotgun' && id !== 'drum' && id !== 'arc' && id !== 'gale' && id !== 'sword' && chance(cfg.crouchiness * 2.2)) {
         it.crouch = true;
         this.crouchUntil = t + randRange(0.7, 1.6);
       }
@@ -1760,7 +1764,7 @@ export class BotBrain {
     e.getChestPosition(_c);
     _dv.subVectors(_c, eye);
     const d = _dv.length();
-    if (d < 0.1 || d > Math.min(def.range, wd.maxRange * 1.1)) return;
+    if (d < 0.1 || d > (def.kind === 'melee' ? def.lunge.range : Math.min(def.range, wd.maxRange * 1.1))) return;
     if (d < wd.minRange * 0.75) return;
     _dv.multiplyScalar(1 / d);
     const aim = bot.getAimDirection(_fwd);
@@ -1772,6 +1776,7 @@ export class BotBrain {
     if (bot.charging) tol *= 2.5;           // a Javelin charge in progress is not dropped for a little aim wobble
     if (def.kind === 'beam') tol = Math.max(tol, 0.045) * 1.4;              // a continuous beam: keep it on through small wobbles
     if (def.kind === 'blast') tol = def.blast.halfAngle * 0.6;              // a wide cone: no need for pinpoint aim
+    if (def.kind === 'melee') tol = Math.max(tol, def.lunge.angle * 0.9);   // a blade swing / lunge: roughly facing is enough
     if (ang > tol) {
       this.settle = Math.max(0, this.settle - dt);
       return;

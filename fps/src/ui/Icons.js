@@ -61,6 +61,9 @@ Object.assign(WEAPON_BODY, {
     '<path d="M6 13h66v1.6H6z"/><path d="M72 11.4l6 2.4-6 2.4z"/><path d="M6 11.6l4 2.2-4 2.2z"/>'
     + '<path d="M36 2c-5 0-7 2-6.4 4.6l1 5h4l.6-4.4C35.6 5.8 37 4.6 40 4.4z"/><path d="M36 26c-5 0-7-2-6.4-4.6l1-5h4l.6 4.4c.4 1.4 1.8 2.6 4.8 2.8z"/>'
     + '<path d="M29.8 11.6h6v4.8h-6z"/><path d="M39.6 4.2l-14 9.8 14 9.8-.6.8-15-10.6 15-10.6z"/>',
+  // Ion Blade: hilt with guard prongs (left), long rounded blade (right)
+  sword:
+    '<path d="M2 12.2h4v3.6H2z"/><path d="M6 11.6h14v4.8H6z"/><path d="M20 8l4 4v4l-4 4z"/><path d="M24 12.4h50a2 2 0 0 1 0 3.2H24z"/>',
 });
 
 const EXTRA_BODY = {

@@ -239,6 +239,13 @@ kbd {
 .hud-ammo.heat .am-rel i { background: #b48cff; }
 .hud-ammo.heat.overheat .am-rel i { background: #ff3d4d; animation: k-blink 0.25s steps(2) infinite; }
 .hud-ammo.battery .am-sep { display: none; }
+/* Ion Blade: no ammo - the panel reads the lunge; the crosshair turns red when a press would lunge */
+.hud-ammo.blade .am-sep, .hud-ammo.blade .am-mag { display: none; }
+.hud-ammo.blade .am-res { font-size: 1.15em; letter-spacing: 0.14em; color: #9fb6cc; }
+.hud-ammo.blade.lunge-ready .am-res { color: var(--k-cyan); }
+.hud-ammo.blade .am-rel i { background: #9fb6cc; }
+.hud-ammo.blade.lunge-ready .am-rel i { background: var(--k-cyan); }
+.xh.lunge { --xh-tc: #ff3d4d; }
 .hud-ammo.battery .am-res { margin-left: 0.35em; font-size: 0.9em; letter-spacing: 0.16em; }
 /* Slipstream momentum meter: five chevrons under the crosshair */
 .hud-mom { left: 50%; top: calc(50% + var(--gap) + 1.15em); transform: translateX(-50%); display: none; gap: 0.16em; }

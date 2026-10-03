@@ -998,6 +998,7 @@ export class NetHost {
     let cap;
     if (w === 'melee') cap = MELEE.damage;
     else if (w === 'arc') cap = maxTickDamage(def) * 3;   // the top ramp stage, up to 3 owed ticks per frame
+    else if (w === 'sword') cap = Math.max(def.damage, def.lunge.damage);   // a swing or the lunge strike
     else cap = def.damage * (head ? def.headshotMult || 1 : 1) * (def.speedBonus ? 1 + def.speedBonus.damage : 1);
     const n = num(m.n);
     if (!(n > 0) || n > cap * 1.02 + 0.01) { this._reject(peer, ci, 'amount'); return; }
@@ -1030,7 +1031,7 @@ export class NetHost {
     }
     let kb = null;
     if (m.kb !== undefined) {
-      if (w !== 'melee' || !readVec(m.kb, _hk) || _hk.length() > 6) { this._reject(peer, ci, 'kb'); return; }
+      if ((w !== 'melee' && w !== 'sword') || !readVec(m.kb, _hk) || _hk.length() > 6) { this._reject(peer, ci, 'kb'); return; }
       kb = _hk.clone();
     }
     const dir = readVec(m.d, _hd) ? _hd.clone() : null;

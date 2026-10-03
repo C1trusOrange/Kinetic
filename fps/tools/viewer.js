@@ -119,7 +119,7 @@ function makeMockGame() {
 async function viewWeapons() {
   const WM = await import('/src/weapons/WeaponModels.js');
   studio();
-  const ids = P.get('id') ? P.get('id').split(',') : ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock', 'drum', 'bow'];
+  const ids = P.get('id') ? P.get('id').split(',') : ['pistol', 'rifle', 'shotgun', 'sniper', 'rocket', 'smg', 'arc', 'rail', 'gale', 'glock', 'drum', 'bow', 'sword'];
   const yaw = parseFloat(P.get('yaw') || '0');
   const group = new THREE.Group();
   scene.add(group);
@@ -183,6 +183,17 @@ async function viewViewmodel() {
     document.body.appendChild(xh);
   } else if (m.hip) {
     m.root.position.copy(m.hip);
+  }
+  // &pose=px,py,pz,rx,ry,rz: a camera-space pose offset on top (WeaponSystem's pose tables, Euler order YXZ) - for
+  // tuning swing / reload poses; &cant=r adds the hip roll a canted weapon (the Kestrel) gets in game
+  if (P.get('pose')) {
+    const q = P.get('pose').split(',').map(Number);
+    m.root.position.x += q[0] || 0; m.root.position.y += q[1] || 0; m.root.position.z += q[2] || 0;
+    m.root.rotation.order = 'YXZ';
+    m.root.rotation.set(q[3] || 0, q[4] || 0, (q[5] || 0) + (ads ? 0 : (m.cant || 0)));
+  } else if (!ads && m.cant) {
+    m.root.rotation.order = 'YXZ';
+    m.root.rotation.set(0, 0, m.cant);
   }
   INFO.hip = m.hip ? m.hip.toArray() : null;
   INFO.adsDistance = m.adsDistance ?? null;

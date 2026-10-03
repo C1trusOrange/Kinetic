@@ -750,6 +750,7 @@ export class HUD {
     this._flag('xhide', e.cross, 'off', scoped || !alive);
     if (scoped || !alive || !cfg) return;
     const id = w.currentId;
+    this._flag('xlunge', e.cross, 'lunge', !!w.lungeTarget);   // Ion Blade: a press now lunges at the enemy in the reticle
     const wstyle = cfg.weaponStyles ? (WEAPON_XH_STYLE[id] || 'ticks') : 'ticks';
     this._attr('xstyle', e.cross, 'data-style', wstyle);
     // spread cone edge projected with the live world FOV (ADS zoom, sprint / slide kicks), smoothed, in CSS px
@@ -791,6 +792,9 @@ export class HUD {
       this._c.wdef = def;
       e.wname.textContent = ((def && def.name) || weaponName(id) || '').toUpperCase();
     }
+    // the Ion Blade has no ammo: the panel shows the lunge (ready / recharging) and its bar the recharge
+    if (def && def.kind === 'melee') { this._updateBladeAmmo(w, def); return; }
+    this._flag('blade', e.ammo, 'blade', false);
     // battery weapons (Tempest: no magazine) show their cells as one number, and the bar under it is their heat
     const battery = !!(def && def.battery);
     const reserve = w.reserve;
@@ -813,6 +817,16 @@ export class HUD {
     this._flag('heatbar', e.ammo, 'heat', heatOn);
     this._flag('overheat', e.ammo, 'overheat', heatOn && !!w.overheated);
 
+    this._updateSlotsAndNades(w);
+
+    // reload / cook ring around the crosshair, plus the prompt below it
+    this._updateRing(w, def, mag, reserve, noReserve, heatOn, heat);
+  }
+
+  /** The weapon strip and the grenade chip (every weapon). */
+  _updateSlotsAndNades(w) {
+    const e = this.e;
+    const id = w.currentId;
     // weapon slots
     const owned = w.owned || NO_WEAPONS;
     const cache = this._slotOwned;
@@ -862,8 +876,12 @@ export class HUD {
       }
     }
     this._flag('cook', e.gren, 'cooking', !!w.cooking);
+  }
 
-    // reload / cook ring around the crosshair, plus the prompt below it
+  /** Reload / cook / charge / heat ring under the crosshair, the Slipstream meter and the RELOAD / NO AMMO prompt. */
+  _updateRing(w, def, mag, reserve, noReserve, heatOn, heat) {
+    const e = this.e;
+    const battery = !!(def && def.battery);
     let mode = '', prog = 0;
     if (w.cookRing) { mode = 'cook'; prog = clamp(w.cookProgress || 0, 0, 1); }
     else if (w.charging) { mode = 'charge'; prog = clamp(w.chargeAmount || 0, 0, 1); }
@@ -914,6 +932,31 @@ export class HUD {
       e.prompt.classList.toggle('on', !!prompt);
       e.prompt.classList.toggle('bad', prompt === 'NO AMMO');
     }
+  }
+
+  /** Ammo panel + crosshair ring of the Ion Blade: LUNGE READY or the recharge seconds; the strip / grenades as usual. */
+  _updateBladeAmmo(w, def) {
+    const e = this.e;
+    const ch = clamp(w.lungeCharge ?? 1, 0, 1);
+    const ready = ch >= 1;
+    this._flag('blade', e.ammo, 'blade', true);
+    this._flag('battery', e.ammo, 'battery', false);
+    this._flag('heatbar', e.ammo, 'heat', false);
+    this._flag('low', e.ammo, 'low', false);
+    this._flag('empty', e.ammo, 'empty', false);
+    this._flag('nores', e.ammo, 'nores', false);
+    this._flag('reloading', e.ammo, 'reloading', false);
+    this._flag('overheat', e.ammo, 'overheat', false);
+    this._flag('momon', e.mom, 'on', false);
+    if (this._c.mag !== '') { this._c.mag = ''; e.mag.textContent = ''; }
+    const txt = ready ? 'LUNGE READY' : 'LUNGE ' + Math.max(0.1, (1 - ch) * def.lunge.cooldown).toFixed(1);
+    if (this._c.res !== txt) { this._c.res = txt; e.res.textContent = txt; }
+    const q = Math.round(ch * 200) / 200;
+    if (this._c.rel !== q) { this._c.rel = q; e.relbar.style.transform = `scaleX(${q})`; }
+    this._flag('lungeready', e.ammo, 'lunge-ready', ready);
+    if (this._ringMode) { this._ringMode = ''; e.ring.className = 'hud-prog'; }
+    if (this._c.prompt !== '') { this._c.prompt = ''; e.prompt.textContent = ''; e.prompt.classList.remove('on', 'bad'); }
+    this._updateSlotsAndNades(w);
   }
 
   _updateVitals(p, rdt) {

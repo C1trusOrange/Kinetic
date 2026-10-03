@@ -4,6 +4,7 @@
 //   C 14..18 s the client fires P-9 Hornet bursts at the host (ADS)
 //   D 18..22 s the client fires the Thresher at the host
 //   E 22..28 s the host looses arrows at the client (replicated arrows on the client)
+//   F 28..33 s the client closes in with the Ion Blade: a lunge (100) from 4 m, then swings (claims incl. knockback)
 // Each page logs damage taken by weapon; NetArsenal stats count arrow actions / replicated projectiles.
 import { aimAt, hold, otherHuman, place, releaseAll, role } from '../lib.js';
 
@@ -12,9 +13,11 @@ const log = { taken: {}, maxTick: {}, deaths: 0 };
 let place_ = true, hooked = false, given = false, lastPhase = null;
 
 function phase(t) {
-  return t >= 3 && t < 9 ? 'A' : t >= 9 && t < 14 ? 'B' : t >= 14 && t < 18 ? 'C' : t >= 18 && t < 22 ? 'D' : t >= 22 && t < 28 ? 'E' : null;
+  return t >= 3 && t < 9 ? 'A' : t >= 9 && t < 14 ? 'B' : t >= 14 && t < 18 ? 'C' : t >= 18 && t < 22 ? 'D' : t >= 22 && t < 28 ? 'E'
+    : t >= 28 && t < 33 ? 'F' : null;
 }
-const WEAPON_OF = { A: 'bow', B: 'arc', C: 'glock', D: 'drum', E: 'bow' };
+const WEAPON_OF = { A: 'bow', B: 'arc', C: 'glock', D: 'drum', E: 'bow', F: 'sword' };
+const SPOT_F = [[-2.2, 4.6, 0], Math.PI / 2];   // the client, 3.8 m from the host: a lunge closes the rest
 
 export function setup(game) {
   if (hooked) return;
@@ -41,11 +44,15 @@ export function drive(t, dt, game, report) {
   if (!me.alive) return;
   const ph0 = phase(t);
   if (ph0 !== lastPhase) { lastPhase = ph0; place_ = true; }
-  if (place_ && t > 0.1) { place_ = false; place(game, SPOT[mine][0], SPOT[mine][1]); }
+  if (place_ && t > 0.1) {
+    place_ = false;
+    const spot = ph0 === 'F' && mine === 'client' ? SPOT_F : SPOT[mine];
+    place(game, spot[0], spot[1]);
+  }
   const w = game.weapons;
   if (!given) {
     given = true;
-    for (const id of ['bow', 'arc', 'glock', 'drum']) w.giveWeapon(id);
+    for (const id of ['bow', 'arc', 'glock', 'drum', 'sword']) w.giveWeapon(id);
   }
   const ph = phase(t);
   const foe = otherHuman(game);
@@ -66,6 +73,8 @@ export function drive(t, dt, game, report) {
     hold(game, 'fire', (t % 0.6) < 0.05);
   } else if (ph === 'D') {
     hold(game, 'fire', true);
+  } else if (ph === 'F') {
+    hold(game, 'fire', (t % 0.7) < 0.05);                 // lunge first (out of reach), then swings in reach
   }
 }
 

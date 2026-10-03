@@ -1,7 +1,8 @@
 """weapons2 suite (tools/mp/scenarios/weapons2.js): the client's Kestrel arrows run on the host and hit the host player
 (full draw headshots one-shot: 170); the client's Tempest claims land at every ramp stage up to the top tick (7.5,
-the host's claim cap must allow it); P-9 Hornet bursts and Thresher pellets land; the host's arrows hit the client;
-arrows are replicated / predicted on the client; no action was refused."""
+the host's claim cap must allow it); P-9 Hornet bursts and Thresher pellets land; the client's Ion Blade lunge (100) and
+swings land through claims with knockback; the host's arrows hit the client; arrows are replicated / predicted on the
+client; no action was refused."""
 
 
 def _c(page):
@@ -46,4 +47,8 @@ def check(pages, ctx):
         fails.append("the client never saw the host's arrows")
     if not (cl.get('taken') or {}).get('bow'):
         fails.append("the client took no damage from the host's arrows")
+    if not taken.get('sword'):
+        fails.append('no Ion Blade hit reached the host player')
+    elif (top.get('sword') or 0) < 99:
+        fails.append(f'the Ion Blade lunge (100) never landed on the host (max {top.get("sword")})')
     return fails

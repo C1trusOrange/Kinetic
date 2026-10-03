@@ -13,6 +13,7 @@ import { MOVE, getPreset, DEFAULT_ARSENAL, resolveArsenal, pickArsenalWeapon } f
 import { momentumOf, damageScale, rateScale, spreadScale, tracerFor, soundRate } from '../weapons/special/smg.js';
 import { fireRail, chargeGlow } from '../weapons/special/rail.js';
 import { fireArrow } from '../weapons/special/bow.js';
+import { swordStrike } from '../weapons/special/sword.js';
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -111,6 +112,10 @@ export class Bot extends Entity {
     this._arcFlashAt = -10;
     /** Tempest heat (same rules as the player: special/arc.js). */
     this.arcHeat = new BeamHeat();
+    /** Ion Blade: a pending swing hit (game time, 0 = none), the lunge dash {target, until}, the lunge cooldown. */
+    this._swingAt = 0;
+    this._dash = null;
+    this._lungeReadyAt = 0;
   }
 
   /**
@@ -166,6 +171,9 @@ export class Bot extends Entity {
     this._abortCharge();
     this.arcHeat.reset();
     resetRamp(this);
+    this._swingAt = 0;
+    this._dash = null;
+    this._lungeReadyAt = 0;
     this._syncCapsule();
 
     spawnLoadout(this.nades);
@@ -253,6 +261,7 @@ export class Bot extends Entity {
     if (!w) {
       try {
         w = createWeaponModel(id, { view: false, batched: true });
+        if (w.setBladeColor) w.setBladeColor(this.color);   // the Ion Blade in this bot's colour
       } catch (err) {
         if (!_warnedModels.has(id)) {
           _warnedModels.add(id);
@@ -398,6 +407,7 @@ export class Bot extends Entity {
 
   applyImpulse(v) {
     super.applyImpulse(v);
+    if (this._dash && v.lengthSq() > 25) this._dash = null;   // a hard shove (Gale) knocks a lunging bot out of it
     // a knock-up, or a hard shove of any direction (> 5 m/s, the player's rule in PlayerController.impulse): airborne
     // for a moment, so ground braking does not eat a Gale / blast shove within a metre and enemies can be pushed off ledges
     if (v.y > 1.5 || v.lengthSq() > 25) {
@@ -438,6 +448,15 @@ export class Bot extends Entity {
     const shockSlow = this.shockedUntil > t ? 0.35 : 1;   // Static grenade: 35 % speed while shocked
     let wx = it.moveX * it.speed * shockSlow;
     let wz = it.moveZ * it.speed * shockSlow;
+    if (this._dash) this._updateDash(t);
+    if (this._dash) {
+      // Ion Blade lunge: straight at the target, ignoring the brain's movement
+      v.x = this._dash.dir.x * this._dash.speed;
+      v.z = this._dash.dir.z * this._dash.speed;
+      v.y = Math.max(v.y, this._dash.dir.y * this._dash.speed);
+      wx = v.x;
+      wz = v.z;
+    }
     if (this.crouch > 0.4) {
       const s = MOVE.crouch / Math.max(MOVE.crouch, it.speed || 1);
       if (s < 1) { wx *= s; wz *= s; }
@@ -609,6 +628,13 @@ export class Bot extends Entity {
 
   _updateWeaponState(dt) {
     this.arcHeat.update(WEAPONS.arc, this.game.time, dt);   // the Tempest cools whatever the bot holds
+    if (this._swingAt > 0 && this.game.time >= this._swingAt) {
+      this._swingAt = 0;
+      if (this.weaponId === 'sword') {
+        const def = WEAPONS.sword;
+        swordStrike(this.game, this, this.getEyePosition(_eye), this.getAimDirection(_dir), def, { damage: def.damage * this.preset.damageScale });
+      }
+    }
     const def = WEAPONS[this.weaponId];
     const inv = this.inv[this.weaponId];
     if (!def || !inv) return;
@@ -654,6 +680,59 @@ export class Bot extends Entity {
     if (!this.reloading && (it.reload || inv.mag <= 0)) this.startReload();
     if (it.fire && this.shockedUntil <= this.game.time) this.tryFire();   // shocked bots cannot fire
     else if (this._chargeStart >= 0 && this.game.time - this._chargeSeen > 0.6) this._abortCharge();
+  }
+
+  /**
+   * Ion Blade: swing at an enemy in reach, or lunge at one further out (in sight, within lunge.range) when the lunge is
+   * ready. The swing lands melee.hitAt s later (_updateWeaponState); the lunge dashes (_move) and strikes on arrival.
+   * @returns {boolean} true when it swung or lunged
+   */
+  _swordAttack(def, t) {
+    const rec = this.brain && this.brain.targetRec;
+    const e = rec && rec.visible ? rec.ent : null;
+    if (!e || !e.alive) return false;
+    const eye = this.getEyePosition(_eye);
+    e.getChestPosition(_aim);
+    const dist = eye.distanceTo(_aim);
+    if (dist <= def.melee.reach + 0.2) {
+      this._swingAt = t + def.melee.hitAt;
+      this.nextFireAt = t + 1 / def.fireRate;
+      this._firingUntil = t + 0.4;
+      this._playNear('sword_swing', 0.8, 30);
+      this.game.events.emit('weapon:fire', { shooter: this, weapon: def.id, origin: eye.clone(), direction: this.getAimDirection(_dir).clone() });
+      this.brain.onShot();
+      return true;
+    }
+    if (t >= this._lungeReadyAt && dist <= def.lunge.range && !(e.isProtected && e.isProtected()) && this.game.combat.canSee(eye, _aim)) {
+      this._dash = { target: e, until: t + def.lunge.maxTime, dir: new THREE.Vector3(), speed: def.lunge.speed };
+      this._lungeReadyAt = t + def.lunge.cooldown;
+      this.nextFireAt = t + def.lunge.maxTime + 0.25;
+      this._firingUntil = t + 0.5;
+      this._noSnapUntil = t + 0.1;
+      this._playNear('sword_lunge', 0.9, 35);
+      this.game.events.emit('weapon:fire', { shooter: this, weapon: def.id, origin: eye.clone(), direction: this.getAimDirection(_dir).clone() });
+      this.brain.onShot();
+      return true;
+    }
+    return false;
+  }
+
+  /** Steer the lunge dash; strike and stop when the target is in reach (or time is up / it died). */
+  _updateDash(t) {
+    const d = this._dash;
+    const def = WEAPONS.sword;
+    if (!d.target.alive) { this._dash = null; return; }
+    const eye = this.getEyePosition(_eye);
+    d.target.getChestPosition(_aim);
+    d.dir.subVectors(_aim, eye);
+    const dist = d.dir.length();
+    d.dir.multiplyScalar(1 / Math.max(1e-4, dist));
+    if (dist <= def.melee.reach * 0.8 || t >= d.until) {
+      if (dist <= def.melee.reach + 1) swordStrike(this.game, this, eye, d.dir, def, { damage: def.lunge.damage * this.preset.damageScale, reach: def.melee.reach + 1, knock: 5 });
+      this.velocity.x = d.dir.x * def.lunge.carry;
+      this.velocity.z = d.dir.z * def.lunge.carry;
+      this._dash = null;
+    }
   }
 
   /** True while a Javelin charge is building (the brain keeps the bot still). */
@@ -703,6 +782,7 @@ export class Bot extends Entity {
     const inv = this.inv[this.weaponId];
     if (!def || !inv || this.reloading || t < this.nextFireAt || t < this.equipUntil || inv.mag <= 0) return false;
     if (def.heat && this.arcHeat.blocked(t)) return false;   // Tempest overheated
+    if (def.kind === 'melee') return this._swordAttack(def, t);
     if (def.charge) return this._chargeAndFire(def, inv);
     this._fire(def, inv);
     return true;

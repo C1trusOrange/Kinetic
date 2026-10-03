@@ -103,6 +103,7 @@ export class Avatar {
     if (!w) {
       try {
         w = createWeaponModel(id, { view: false, batched: true });
+        if (w.setBladeColor) w.setBladeColor(this.entity && this.entity.color ? this.entity.color : 0x9fe8ff);   // Ion Blade colour
       } catch (err) {
         if (!_warned.has(id)) {
           _warned.add(id);

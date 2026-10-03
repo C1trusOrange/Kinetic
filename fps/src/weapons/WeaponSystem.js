@@ -11,6 +11,7 @@ import { fireRail, updateCharge, cancelCharge, updateViewFx } from './special/ra
 import { getRailBeams } from '../fx/RailBeam.js';
 import { fireArc, updateBeamVisual, beamCadence, BeamHeat, feedBattery, resetRamp } from './special/arc.js';
 import { fireArrow } from './special/bow.js';
+import { findLungeTarget, swordStrike } from './special/sword.js';
 
 // ---------------------------------------------------------------------------------------------
 // constants
@@ -69,6 +70,7 @@ const RELOAD_POSE = {
   glock: [-0.03, -0.03, 0.02, 0.16, 0.1, 0.32],
   drum: [-0.035, -0.06, 0.04, 0.2, 0.1, 0.42],
   bow: [0, 0, 0, 0, 0, 0],
+  sword: [0, 0, 0, 0, 0, 0],
   rifle: [-0.035, -0.04, 0.03, 0.1, 0.1, 0.3],
   shotgun: [-0.03, 0.045, 0.0, 0.3, 0.1, 0.72],
   sniper: [-0.04, -0.045, 0.04, 0.12, 0.12, 0.34],
@@ -84,6 +86,12 @@ const ARM_READY = [-0.06, -0.17, -0.5, 0.38, -0.82, 0.25];
 const ARM_WIND = [-0.15, -0.1, -0.36, 0.72, -0.95, 0.4];
 const ARM_RELEASE = [0.0, -0.13, -0.72, 0.15, -0.4, 0.0];
 const ARM_AWAY = [0.06, -0.32, -1.0, 0.0, -0.1, -0.2];
+/** Ion Blade poses (camera space offsets): forehand (A) / backhand (B) slashes alternate; the lunge is a thrust. */
+const SWORD_WIND_A = [0.04, 0.12, 0.04, 0.15, -0.35, -0.55];   // raised upright at the right
+const SWORD_SLASH_A = [-0.22, 0.15, -0.06, -0.05, 0.1, 1.45];   // swept across, blade level pointing left
+const SWORD_WIND_B = [-0.22, 0.06, 0.0, 0.25, 0.55, 1.0];       // backhand: from the left ...
+const SWORD_SLASH_B = [0.0, 0.1, -0.06, -0.05, -0.25, -1.2];    // ... back across to the right
+const SWORD_THRUST = [-0.08, 0.04, -0.18, -0.75, 0.05, 0.0];    // lunge: point first at the centre
 
 /**
  * Reload choreography per weapon (root space, meters). Mag weapons: `travel`/`dir` = how far/which way the magazine
@@ -339,6 +347,15 @@ export class WeaponSystem {
     this.arcHeat = new BeamHeat();
     /** Tempest damage-ramp stage of the beam right now (0..2; 0 when off). */
     this.beamStage = 0;
+    // ---- Ion Blade: swing timeline, lunge (dash) state, cooldown, the lunge target under the crosshair (HUD)
+    this._swingT = -1;
+    this._swingHit = false;
+    this._swingDir = 1;
+    this._lunge = null;
+    this._lungeReadyAt = 0;
+    /** The enemy a sword press would lunge at right now (HUD: red crosshair), or null. */
+    this.lungeTarget = null;
+    this._swordHum = null;
     this._coilAng = 0;
     this._rotorAng = 0;
 
@@ -388,6 +405,8 @@ export class WeaponSystem {
     // ---- events
     game.events.on('player:land', e => this._onLand(e));
     game.events.on('death', e => this._onDeath(e));
+    // a Gale shove knocks a lunging player out of the dash (no strike)
+    game.events.on('shove', e => { if (e && e.target === game.player && this._lunge) this._endLunge(false); });
   }
 
   // ===========================================================================================
@@ -692,6 +711,8 @@ export class WeaponSystem {
     this._throwType = 'frag';
     this.lastId = lo.secondary;
     this.loadout = lo;
+    const sv = this.vm.sword;
+    if (sv && sv.model.setBladeColor) sv.model.setBladeColor(p.color);   // the blade wears the player's colour
     this._selectVisual(start);
     this.currentId = start;
     this.current = WEAPONS[start];
@@ -750,6 +771,10 @@ export class WeaponSystem {
     this._fireAmt = 0;
     this.arcHeat.reset();
     if (this.game.player) resetRamp(this.game.player);
+    this._swingT = -1;
+    this._lunge = null;
+    this._lungeReadyAt = 0;
+    this.lungeTarget = null;
     for (const k of Object.keys(this._sp)) this._sp[k].reset();
     this._slideRecoil.reset();
     for (const k of Object.keys(this._ch)) this._ch[k] = k === 'magVis' ? 1 : 0;
@@ -971,6 +996,7 @@ export class WeaponSystem {
     const p = game.player;
     this._updateHitStop();
     this.arcHeat.update(WEAPONS.arc, game.time, dt);
+    this._updateSwordHum(game.state === 'playing' && p.alive && this.currentId === 'sword' && this.switchState !== S_OUT);
     if (game.state !== 'playing' || !p.alive || (game.match && game.match.phase === 'countdown')) {
       this._idle(dt);
       return;
@@ -980,6 +1006,8 @@ export class WeaponSystem {
     const def = this.current;
     const inv = this.inv[this.currentId];
     this.momentum = def.speedBonus ? momentumOf(def, p.speed) : 0;
+    if (def.kind === 'melee') this._updateSword(dt, now, def);
+    else this.lungeTarget = null;
 
     // ---- sprint interaction: a trigger pull (held, or a click made and released inside this frame's window) or an
     //      ADS press cancels the sprint, and so does ADS held while aiming is possible (e.g. a button still held after
@@ -1041,7 +1069,7 @@ export class WeaponSystem {
     this._updateBeam(now);
 
     // ---- aim down sights
-    const adsWanted = input.actionActive('ads') && this._canAct() && !this.reloading && !p.isSprinting && !p.isShocked()
+    const adsWanted = input.actionActive('ads') && !def.noAds && this._canAct() && !this.reloading && !p.isSprinting && !p.isShocked()
       && this.sprintBlend < 0.3 && now >= this._adsLockUntil;
     this.adsAmount = approach(this.adsAmount, adsWanted ? 1 : 0, dt / Math.max(0.04, adsWanted ? def.adsTime : def.adsTime * 0.65));
     this.scoped = !!def.scoped && this.adsAmount >= 0.9 && this._canAct();
@@ -1075,7 +1103,7 @@ export class WeaponSystem {
   }
 
   _canAct() {
-    return this.gState === G_IDLE && this.meleeT < 0
+    return this.gState === G_IDLE && this.meleeT < 0 && this._swingT < 0 && !this._lunge
       && (this.switchState === S_NONE || (this.switchState === S_IN && this.equipAmount > 0.86));
   }
 
@@ -1285,6 +1313,8 @@ export class WeaponSystem {
     this._cancelReload();
     this.cycleT = -1;
     this._burstLeft = 0;
+    this._swingT = -1;
+    if (this._lunge) this._endLunge(false);
     this.bloom = 0;
     this.adsAmount = Math.min(this.adsAmount, 0.3);
     this._slideLock = inv.ammo === 0;
@@ -1336,6 +1366,7 @@ export class WeaponSystem {
     const input = game.input;
     const p = game.player;
     if (this._burstLeft > 0) { this._updateBurst(now, inv, def, p); return; }   // a burst owns the trigger until it ends
+    if (def.kind === 'melee') { this._swordTrigger(now, def); return; }
     const press = input.actionPressed('fire');
     const held = input.action('fire');
     if (press) {
@@ -1885,6 +1916,115 @@ export class WeaponSystem {
     if (def.charge) this.spreadAngle *= 1 - 0.6 * this.chargeAmount;
   }
 
+  // ---------------------------------------------------------------- Ion Blade (special/sword.js)
+
+  /** Trigger: a press swings, or - with an enemy under the crosshair and the lunge ready - lunges. Out of a sprint at once. */
+  _swordTrigger(now, def) {
+    const game = this.game;
+    const input = game.input;
+    const p = game.player;
+    if (!(input.actionPressed('fire') || input.action('fire'))) return;
+    if (now < this.nextFireAt || !this._canAct() || p.isShocked()) return;
+    if (p.isSprinting) p.cancelSprint();
+    if (this.lungeTarget) this._startLunge(def, this.lungeTarget, now);
+    else this._startSwing(def, now);
+  }
+
+  _startSwing(def, now) {
+    const game = this.game;
+    this._swingT = 0;
+    this._swingHit = false;
+    this._swingDir = -this._swingDir;
+    this.nextFireAt = now + 1 / def.fireRate;
+    this.lastFireTime = now;
+    this._cancelReload();
+    game.audio.play('sword_swing', { rate: randRange(0.94, 1.08) });
+    game.events.emit('weapon:fire', { shooter: game.player, weapon: def.id, origin: game.camera.position.clone(), direction: _fwd.set(0, 0, -1).applyQuaternion(game.camera.quaternion).clone() });
+  }
+
+  _startLunge(def, target, now) {
+    const game = this.game;
+    const p = game.player;
+    this._lunge = { target, t: 0 };
+    this._lungeReadyAt = now + def.lunge.cooldown;
+    this.nextFireAt = now + def.lunge.maxTime + 0.2;
+    this.lastFireTime = now;
+    this.lungeTarget = null;
+    game.audio.play('sword_lunge');
+    p.addShake(0.12);
+    this._fovKick.kick(0.05);
+    game.events.emit('weapon:fire', { shooter: p, weapon: def.id, origin: game.camera.position.clone(), direction: _fwd.set(0, 0, -1).applyQuaternion(game.camera.quaternion).clone() });
+  }
+
+  /**
+   * End a lunge. `strike`: the dash reached the target (or ran out of time): hit it for lunge.damage when it is in
+   * reach, keep a little momentum, and play the slash follow-through.
+   */
+  _endLunge(strike, dir = null, dist = Infinity) {
+    const game = this.game;
+    const p = game.player;
+    const def = WEAPONS.sword;
+    if (strike && dir) {
+      if (dist <= def.melee.reach + 1) {
+        swordStrike(game, p, game.camera.position, dir, def, { damage: def.lunge.damage, reach: def.melee.reach + 1, knock: 5 });
+      }
+      p.velocity.set(dir.x * def.lunge.carry, Math.min(p.velocity.y, 2), dir.z * def.lunge.carry);
+      this._swingT = def.melee.hitAt;
+      this._swingHit = true;
+    }
+    this._lunge = null;
+  }
+
+  /** Per frame while the blade is in hand: the swing's hit frame, the lunge dash, the lunge target for the HUD. */
+  _updateSword(dt, now, def) {
+    const game = this.game;
+    const p = game.player;
+    const cam = game.camera;
+    if (this._swingT >= 0) {
+      this._swingT += dt;
+      if (!this._swingHit && this._swingT >= def.melee.hitAt) {
+        this._swingHit = true;
+        _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+        const r = swordStrike(game, p, cam.position, _fwd, def);
+        if (r.entity) { this._sp.kz.kick(-0.02); p.addShake(0.15); }
+      }
+      if (this._swingT >= def.melee.time) this._swingT = -1;
+    }
+    const L = this._lunge;
+    if (L) {
+      L.t += dt;
+      const tgt = L.target;
+      if (!tgt.alive || tgt.netHold) { this._endLunge(false); }
+      else {
+        tgt.getChestPosition(_v1);
+        _v2.subVectors(_v1, cam.position);
+        const dist = _v2.length();
+        _v2.multiplyScalar(1 / Math.max(1e-4, dist));
+        if (dist <= def.melee.reach * 0.8 || L.t >= def.lunge.maxTime) this._endLunge(true, _v2, dist);
+        else p.launch(_v3.copy(_v2).multiplyScalar(def.lunge.speed));
+      }
+    }
+    if (!this._lunge && this._swingT < 0 && now >= this._lungeReadyAt && this._canAct()) {
+      _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+      this.lungeTarget = findLungeTarget(game, p, cam.position, _fwd, def);
+    } else {
+      this.lungeTarget = null;
+    }
+  }
+
+  /** 0..1 of the lunge recharge (1 = ready) for the HUD. */
+  get lungeCharge() {
+    const def = WEAPONS.sword;
+    const left = this._lungeReadyAt - this.game.time;
+    return left <= 0 ? 1 : clamp(1 - left / def.lunge.cooldown, 0, 1);
+  }
+
+  /** The blade's hum loop while it is out. */
+  _updateSwordHum(on) {
+    if (on && !this._swordHum) this._swordHum = this.game.audio.playLoop('sword_hum', { volume: 0.32 }) || null;
+    else if (!on && this._swordHum) { this._swordHum.stop(); this._swordHum = null; }
+  }
+
   // ---------------------------------------------------------------- grenades
 
   _updateGrenadeState(dt, now) {
@@ -2008,6 +2148,8 @@ export class WeaponSystem {
     if (e.attacker === game.player && e.victim !== game.player) this._killAmmo(e.victim);
     if (e.victim !== game.player) return;
     cancelCharge(this);
+    if (this._lunge) this._endLunge(false);
+    this._swingT = -1;
     if (this.cooking) {
       // drop the live grenade at the player's feet
       const p = game.player;
@@ -2057,6 +2199,11 @@ export class WeaponSystem {
     // V swings now or, while it cannot (the swing and its cooldown, switch-out, grenade, rail charge), is latched for
     // ACTION_LATCH s of real time and swings the moment it can; later it is dropped (it never swings much later)
     const press = input.actionPressed('melee');
+    if (this.current.kind === 'melee') {
+      // the Ion Blade in hand: V is a blade swing (never the rifle-butt bash)
+      if (press && this._canAct() && now >= this.nextFireAt && this.meleeT < 0) this._startSwing(this.current, now);
+      return;
+    }
     if (press) this._vLatchUntil = input.pressTime('melee') + ACTION_LATCH;
     if (this.meleeT < 0) {
       const want = press || (this._vLatchUntil > 0 && input.time <= this._vLatchUntil);
@@ -2300,6 +2447,13 @@ export class WeaponSystem {
       rx += this._poseA[3]; ry += this._poseA[4]; rz += this._poseA[5];
     }
 
+    // ---- Ion Blade swing / lunge
+    if (this.currentId === 'sword' && (this._swingT >= 0 || this._lunge)) {
+      this._swordPose(def, this._poseA);
+      px += this._poseA[0]; py += this._poseA[1]; pz += this._poseA[2];
+      rx += this._poseA[3]; ry += this._poseA[4]; rz += this._poseA[5];
+    }
+
     vm.root.position.set(px, py, pz);
     vm.root.rotation.set(rx, ry, rz);
     vm.root.visible = this.visible && !this.scoped;
@@ -2310,6 +2464,19 @@ export class WeaponSystem {
     this._updateCasings(dt);
     this._updateThrowArm(dt);
     this._updatePreview(dt);
+  }
+
+  /** Camera-space pose offset of the sword: wind-up -> slash -> recover (alternating sides), or the lunge thrust. */
+  _swordPose(def, out) {
+    if (this._lunge) return mixPose(out, ZERO6, SWORD_THRUST, sm01(this._lunge.t, 0, 0.08));
+    const m = def.melee;
+    const t = this._swingT;
+    const wind = this._swingDir > 0 ? SWORD_WIND_A : SWORD_WIND_B;
+    const slash = this._swingDir > 0 ? SWORD_SLASH_A : SWORD_SLASH_B;
+    const h = m.hitAt * 0.85, e = Math.min(m.time - 0.05, m.hitAt + 0.12);
+    if (t < h) return mixPose(out, ZERO6, wind, sm01(t, 0, h));
+    if (t < e) return mixPose(out, wind, slash, sm01(t, h, e));
+    return mixPose(out, slash, ZERO6, sm01(t, e, m.time));
   }
 
   /** 0..1 pose envelope over the reload (gun turns and dips while the hands work). */

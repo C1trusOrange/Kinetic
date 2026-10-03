@@ -15,7 +15,8 @@
  * `reloadEmptyExtra` (extra seconds when the magazine is empty), `scoped` (full scope overlay), `loadout: false` (weapon
  * pads only: the weapon is never part of a spawn loadout, the loadout pool or the bot spawn arsenal; LOADOUT_IDS).
  * `burst {count, rate, cooldown, ads}` (P-9 Hornet: aiming down sights turns a trigger pull into a burst).
- * `arrow {speed, minSpeed, gravity, stick}` + `ammoName` (Kestrel: kind 'arrow', a drawn projectile with drop; HUD label of a
+ * `melee {reach, halfAngle, hitAt, time}` + `lunge {range, angle, speed, maxTime, damage, cooldown, carry}` + `noAds` (Ion Blade:
+ * kind 'melee', see weapons/special/sword.js). `arrow {speed, minSpeed, gravity, stick}` + `ammoName` (Kestrel: kind 'arrow', a drawn projectile with drop; HUD label of a
  * battery weapon's ammo). `ramp {at, damage, grace, colors}` + `battery` + `heat {overheat, coolDelay, coolRate, lockout, ventTime}` (Tempest:
  * damage ramps up on one target, no magazine - heat and a vent instead of reloads, see weapons/special/arc.js).
  * Special mechanics: `speedBonus {from, to, damage, spread, rate, tracerHot}` (Slipstream: horizontal speed scales damage,
@@ -460,6 +461,43 @@ export const WEAPONS = {
     bot: { minRange: 6, maxRange: 70, preferredRange: 30, burst: 1, burstPause: 0.7, aimTime: 0.4, charge: 0.8 },
     flash: { size: 0.05, light: 0, color: 0xffe2a0, time: 0.02 },
     view: { kick: 0.5, eject: null, shake: 0.03 },
+  },
+
+  // ---- Ion Blade: energy sword (kind 'melee'), blade in the wielder's colour. A swing = `damage` in a short cone; with
+  // an enemy under the crosshair within lunge.range the swing becomes a LUNGE (dash + lunge.damage), then lunge.cooldown.
+  // No target = no lunge, so it never doubles as a movement tool. A Gale shove cancels a lunge mid-dash.
+  sword: {
+    id: 'sword',
+    name: 'Ion Blade',
+    slot: 13,
+    kind: 'melee',
+    auto: true,                // hold to keep swinging
+    damage: 60,                // a swing: two kill
+    headshotMult: 1,
+    pellets: 1,
+    fireRate: 1.8,             // one swing per 0.55 s
+    melee: { reach: 2.6, halfAngle: 0.38, hitAt: 0.14, time: 0.5 },
+    lunge: { range: 6.5, angle: 0.13, speed: 22, maxTime: 0.36, damage: 100, cooldown: 4, carry: 4 },
+    noAds: true,
+    magSize: 1,                // no ammo: the blade never runs dry
+    reserveMax: Infinity,
+    reserveStart: Infinity,
+    reloadTime: 0,
+    reloadMode: 'mag',
+    spread: { hip: 0, ads: 0, moving: 0, air: 0, perShot: 0, max: 0, recovery: 1 },
+    recoil: { pitch: 0.02, yaw: 0.01, adsScale: 1 },
+    falloff: null,
+    range: 3,
+    adsZoom: 1,
+    adsSensitivity: 1,
+    adsTime: 0.1,
+    equipTime: 0.35,
+    tracerColor: 0xffffff,
+    sound: 'sword_swing',
+    projectile: null,
+    bot: { minRange: 0, maxRange: 7, preferredRange: 1.3, burst: 1, burstPause: 0.35, aimTime: 0.1 },
+    flash: { size: 0.05, light: 0, color: 0xffffff, time: 0.02 },
+    view: { kick: 0.4, eject: null, shake: 0.08 },
   },
 };
 

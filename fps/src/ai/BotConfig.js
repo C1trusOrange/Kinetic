@@ -84,7 +84,7 @@ export const ARSENAL_IDS = LOADOUT_IDS.slice();
  * Default spawn-frequency level of the weapons added after the original five (used wherever DEFAULT_ARSENAL has no entry, so
  * saved settings / presets written before a weapon existed still get a sensible value).
  */
-export const WEAPON_DEFAULT_LEVEL = { smg: 'normal', rail: 'rare', arc: 'rare', gale: 'rare', glock: 'rare', drum: 'rare', bow: 'rare' };
+export const WEAPON_DEFAULT_LEVEL = { smg: 'normal', rail: 'rare', arc: 'rare', gale: 'rare', glock: 'rare', drum: 'rare', bow: 'rare', sword: 'rare' };
 
 /** Spawn-frequency levels, least to most frequent. */
 export const ARSENAL_LEVELS = ['off', 'rare', 'normal', 'common'];
@@ -250,8 +250,8 @@ export const WEAPON_PICKUP_VALUE = { pistol: 0, rifle: 0.75, shotgun: 0.7, snipe
 Object.assign(WEAPON_POWER, { smg: 0.72, rail: 0.95 });
 Object.assign(WEAPON_PICKUP_VALUE, { smg: 0.7, rail: 1.0 });
 // the Viper .50 hand cannon outclasses the old service pistol; the P-9 Hornet is a light sidearm
-Object.assign(WEAPON_POWER, { pistol: 0.42, glock: 0.34, drum: 0.82, bow: 0.74 });
-Object.assign(WEAPON_PICKUP_VALUE, { glock: 0.15, drum: 0.72, bow: 0.65 });
+Object.assign(WEAPON_POWER, { pistol: 0.42, glock: 0.34, drum: 0.82, bow: 0.74, sword: 0.7 });
+Object.assign(WEAPON_PICKUP_VALUE, { glock: 0.15, drum: 0.72, bow: 0.65, sword: 0.6 });
 
 const BOT_DEFAULTS = {
   pistol: { minRange: 0, maxRange: 45, preferredRange: 18, burst: 2, burstPause: 0.32, aimTime: 0.25 },

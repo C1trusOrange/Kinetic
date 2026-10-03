@@ -19,6 +19,7 @@ import { GALE, buildGale } from './models/gale.js';
 import { GLOCK, buildGlock } from './models/glock.js';
 import { DRUM, buildDrum } from './models/drum.js';
 import { BOW, buildBow, buildArrowProjectile } from './models/bow.js';
+import { SWORD, buildSword, attachBlade } from './models/sword.js';
 import { buildGrenade } from './models/grenade.js';
 import { GRENADE_MODEL_BUILDERS } from './models/grenades.js';
 import { getMaterials, preloadMaterialSets } from './models/WeaponMaterials.js';
@@ -37,6 +38,7 @@ const DEFS = {
   glock: { meta: GLOCK, build: buildGlock },
   drum: { meta: DRUM, build: buildDrum },
   bow: { meta: BOW, build: buildBow },
+  sword: { meta: SWORD, build: buildSword },
 };
 
 const templates = new Map();
@@ -88,7 +90,7 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
   root.name = `weapon_${id}${view ? '_view' : ''}`;
   const m = tpl.meta;
   if (id === 'rocket' && parts.mag) parts.rocket = parts.mag; // the loaded round is both `mag` and `rocket`
-  return {
+  const out = {
     root,
     muzzle: markers.muzzle,
     sight: markers.sight,
@@ -106,6 +108,9 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
     view,
     triangles: tpl.tris,
   };
+  // the Ion Blade's glowing blade has per-instance materials (the wielder's colour): out.blade + out.setBladeColor(c)
+  if (id === 'sword') attachBlade(out);
+  return out;
 }
 
 let grenadeTpl = null;

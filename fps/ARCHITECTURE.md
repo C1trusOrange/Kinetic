@@ -64,7 +64,7 @@ anything this document summarises.
     drive virtual input with `game.input.setVirtual(action, bool)` / `game.input.addLook(dx, dy)`; put your measurements in `report.custom`, printed by `--report`).
   * Asset viewer screenshots (only imports the module under review):
     * `tools/viewer.html?kind=weapons` (all world models) · `&id=rifle&yaw=0.6`
-    * `tools/viewer.html?kind=viewmodel&id=rifle` · `&ads=1` (green crosshair checks sight alignment)
+    * `tools/viewer.html?kind=viewmodel&id=rifle` · `&ads=1` (green crosshair checks sight alignment) · `&pose=px,py,pz,rx,ry,rz` (a WeaponSystem pose offset, e.g. sword slash keyframes)
     * `tools/viewer.html?kind=bots&pose=idle,walk,run,aim,air,crouch&t=0.35&weapon=rifle`
     * `tools/viewer.html?kind=materials` · `&names=brick,metal_panel`
     * `tools/viewer.html?kind=map&id=foundry&preview=1` · `&overview=1` · `&cam=x,y,z,yaw,pitch` · `&nav=1`
@@ -193,7 +193,7 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `net:status` / `net:lobby` / `net:phase` / `net:closed` / `net:sys` / `net:countdown` | see §6.12 | NetSession, NetHost, NetClient |
 | `quality` / `resize` | preset / `{width, height}` | Game |
 
-Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock drum bow grenade melee fall explosion splat ringout`.
+Weapon ids used in damage/death payloads: `pistol rifle shotgun sniper rocket smg arc rail gale glock drum bow sword grenade melee fall explosion splat ringout`.
 `constants.WEAPON_IDS` only ever grows at its end: the online protocol sends weapons as their index in it.
 
 **Tempest / Gale (content drop).** `WEAPONS.arc` (`kind:'beam'`, slot 7, 24 ticks/s while the trigger is held, chain-lightning to 2 more targets) and `WEAPONS.gale` (`kind:'blast'`, slot 9, cone shove + reflect + self push). Shared routines: `weapons/special/arc.js` `fireArc(game, shooter, {origin, dir, muzzle, def, dmgScale, fresh}) → {hit, dist, chained, stage}` and `weapons/special/gale.js` `galeBlast(...)` (= `combat.blast(shooter, origin, dir, def.blast, ads)`), `reflectProjectiles`, wall-splat tracking (`Combat.update(dt)` after `bots.update`). `Combat.applyDamage` ignores knockback on spawn-protected entities unless attacker === target. FX: `effects.channel(key, from, to, opts)` (continuous beam, re-call each tick/frame), `effects.lightning(from, to, opts)` (one-shot bolt), `effects.arcHit`, `effects.galeBlast`, `effects.galeRing` (all in `fx/Beams.js`).
@@ -396,6 +396,17 @@ which travels back `model.draw` m with the right hand and the nocked `arrow` par
 Bots draw for `bot.charge` s, lead the flight time and hold over for the drop. Online: a client's shot is the `act` 'arrow'
 `{o, d, p}` (the host flies it); section 2 carries arrows as kind 6 (stuck = state 1 with its direction in the normal slot); the
 shooter sees a predicted copy at once.
+
+**Ion Blade (`sword`, kind `'melee'`, a loadout weapon).** `special/sword.js`: a press swings (`melee.hitAt` s later a fan of rays
+± `melee.halfAngle` out to `melee.reach` hits the nearest body for 60, knockback 3.5); with an enemy under the crosshair BEYOND reach
+and within `lunge.range` (`findLungeTarget`: inside `lunge.angle`, in sight, not protected) the press is a LUNGE: the player is
+`launch`ed toward it at `lunge.speed` each frame (≤ `lunge.maxTime`), strikes for `lunge.damage` (100) on arrival and keeps
+`lunge.carry` m/s; then `lunge.cooldown` (4 s). No target = no lunge (it is never a movement tool); a `'shove'` (Gale) on the
+lunging player cancels it. V swings the blade while it is out; RMB does nothing (`noAds`). HUD: LUNGE READY / recharge seconds and a
+red crosshair (`.xh.lunge`) when a press would lunge. The blade (`models/sword.js` `attachBlade`: white core, additive sheath +
+halo) is added per model instance in the wielder's colour (`model.setBladeColor`; player = `player.color`, bots / avatars = theirs).
+Bots swing in reach and lunge from up to 6.5 m (dash in `Bot._move`, a shove stops it). Online: sword hits are claims (cap 100,
+knockback allowed like melee).
 
 **Special weapons (Slipstream `smg` slot 6, Javelin `rail` slot 8).** Their mechanics live in `src/weapons/special/`:
 `smg.js` (momentum: horizontal speed scales damage / spread / fire rate through `def.speedBonus`; view-model LED gauge) and `rail.js` (hold-to-charge state machine
@@ -647,7 +658,7 @@ whose link goes silent for 2.5 s is held out of play (no death) until it reports
 **Tests.** `python tools/run_mp.py ... --report --json <out>` (one headless window per page; `--node-relay` uses
 desktop/relay.js; `--hide P:T:D` minimizes a window, `--close P:T`, `--relay k=v`), `python tools/mp_check.py <out>
 --expect <suite>`, all suites: `bash tools/mp/run_all.sh [--node-relay]` (move, smoke, hostloop, session, duel,
-latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher hits, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
+latejoin, arsenal, weapons2 = Kestrel arrows both ways + Tempest ramp claims + Hornet / Thresher / Ion Blade hits, menu = hosting on an online server through the menus, `tools/mp/menu_online.js`, always on the
 Node relay). Unit tests: `python tools/run.py tools/mp/unit.html --wait "window.__UNIT__ && window.__UNIT__.done"
 --eval window.__UNIT__`. Relay: `python tools/test_relay_node.py`, `python tools/test_netserver.py`. Online server
 installer: `python tools/test_install.py` (install.sh against a stand-in root with stub system commands). Desktop

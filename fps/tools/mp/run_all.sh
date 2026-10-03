@@ -46,8 +46,8 @@ run arsenal \
   --page "index.html?$C/arsenal.js&net=host&room={room}&players=2&map=sandbox&bots=0&mode=ffa&duration=27" \
   --page "index.html?$C/arsenal.js&net=join&room={room}&name=C1&duration=27"
 run weapons2 \
-  --page "index.html?$C/weapons2.js&net=host&room={room}&players=2&map=sandbox&bots=0&mode=ffa&duration=30" \
-  --page "index.html?$C/weapons2.js&net=join&room={room}&name=C1&duration=30"
+  --page "index.html?$C/weapons2.js&net=host&room={room}&players=2&map=sandbox&bots=0&mode=ffa&duration=35" \
+  --page "index.html?$C/weapons2.js&net=join&room={room}&name=C1&duration=35"
 # hosting on an online server through the menus (tools/mp/menu_online.js): always on the Node relay, set up as
 # server/install.sh sets one up (host key, rooms unlisted, no LAN info)
 MENU_WAIT="window.__GAME__ && (window.__MENU_RUN__ || (window.__MENU_RUN__ = import('/tools/mp/menu_online.js').then(m => m.run())\

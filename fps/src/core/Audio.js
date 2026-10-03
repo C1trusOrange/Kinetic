@@ -582,6 +582,39 @@ def('arrow_hit', 0.4, { variants: 3, vol: 0.85, ref: 6, max: 70, prio: 6, cd: 0.
   s.click(0, 1500 * j, 0.5, 0.008, 1.4);
 });
 
+// ---- Ion Blade (sword): a swung energy blade (Doppler-ish buzz sweep), the burn of a hit, a clash on walls, the
+// lunge whoosh and the idle hum loop
+def('sword_swing', 0.45, { variants: 3, stereo: true, vol: 0.75, ref: 6, max: 60, prio: 7, rev: 'small', wet: 0.3, pitchVar: 0.06, maxInst: 4 }, (s, r) => {
+  const j = jit(r, 0.07);
+  s.voice({ src: 'saw', f0: 95 * j, f1: 150 * j, sw: 0.18, a: 0.03, d: 0.26, g: 0.42, filt: [{ type: 'lowpass', f0: 900, f1: 2600, sw: 0.18, q: 2 }], am: { rate: 48, depth: 0.5 } });
+  s.voice({ src: 'white', a: 0.05, d: 0.22, g: 0.32, filt: [{ type: 'bandpass', f0: 900 * j, f1: 3000 * j, sw: 0.2, q: 1.2 }] });
+});
+
+def('sword_hit', 0.5, { variants: 3, stereo: true, vol: 0.9, ref: 6, max: 70, prio: 8, cd: 0.04, maxInst: 4, rev: 'small', wet: 0.35 }, (s, r) => {
+  const j = jit(r, 0.06);
+  s.voice({ src: 'white', a: 0.001, d: 0.09, g: 0.9, filt: [{ type: 'bandpass', f0: 2800 * j, q: 0.8 }], drive: 2.5 });
+  s.voice({ src: 'saw', f0: 220 * j, f1: 80, sw: 0.25, a: 0.002, d: 0.3, g: 0.4, filt: [{ type: 'lowpass', f0: 1600 }], am: { rate: 60, depth: 0.6 } });
+  s.crackles(0, 0.2, 10, 2500, 7000, 0.12, 0.35);
+  s.thump(0, 160 * j, 60, 0.06, 0.06, 1.1);
+});
+
+def('sword_clash', 0.4, { variants: 3, vol: 0.7, ref: 5, max: 50, prio: 5, cd: 0.05, maxInst: 3, rev: 'small', wet: 0.3 }, (s, r) => {
+  const j = jit(r, 0.08);
+  s.crackles(0, 0.16, 12, 3000, 8000, 0.15, 0.4);
+  s.voice({ src: 'saw', f0: 400 * j, f1: 120, sw: 0.15, a: 0.001, d: 0.12, g: 0.25, filt: [{ type: 'highpass', f0: 500 }] });
+});
+
+def('sword_lunge', 0.7, { variants: 2, stereo: true, vol: 0.9, ref: 8, max: 80, prio: 8, cd: 0.2, maxInst: 3, rev: 'small', wet: 0.3 }, (s, r) => {
+  const j = jit(r, 0.05);
+  s.voice({ src: 'saw', f0: 70 * j, f1: 260 * j, sw: 0.32, a: 0.02, d: 0.4, g: 0.45, filt: [{ type: 'lowpass', f0: 700, f1: 3200, sw: 0.32, q: 1.6 }], am: { rate: 40, depth: 0.5 } });
+  s.voice({ src: 'white', a: 0.08, d: 0.3, g: 0.4, filt: [{ type: 'bandpass', f0: 500, f1: 2400, sw: 0.35, q: 0.9 }] });
+});
+
+def('sword_hum', 0.8, { loop: true, vol: 0.3, ref: 3, max: 25, prio: 3, variants: 1, rev: 'small', wet: 0.2 }, (s) => {
+  s.voice({ src: 'saw', f0: 90, sus: true, a: 0.05, g: 0.4, filt: [{ type: 'lowpass', f0: 600, q: 1.2 }], am: { rate: 2.5, depth: 0.25 } });
+  s.voice({ src: 'sine', f0: 180, sus: true, a: 0.05, g: 0.2, am: { rate: 3.75, depth: 0.3 } });
+});
+
 def('rocket_loop', 0.6, { loop: true, vol: 0.55, ref: 6, max: 90, prio: 4, rev: 'small' }, (s) => {
   s.voice({ src: 'brown', sus: true, a: 0.01, g: 1, filt: [{ type: 'lowpass', f0: 520, q: 0.7 }] });
   s.voice({ src: 'white', sus: true, a: 0.01, g: 0.5, filt: [{ type: 'bandpass', f0: 1500, q: 0.5 }], am: { rate: 33.3, depth: 0.6 } });
