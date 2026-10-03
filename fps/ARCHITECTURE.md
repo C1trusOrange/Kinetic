@@ -1,9 +1,9 @@
 # KINETIC — Architecture & Module Contract
 
 KINETIC is a browser first-person arena shooter: fast movement (sprint, slide, double jump,
-wall-running, wall-jumping, mantling, grappling hook, rocket jumping), five weapons with
-procedural low-poly models, frag grenades, three hand-built maps plus a training map, and AI
-robot bots (free-for-all or team deathmatch).
+wall-running, wall-jumping, mantling, grappling hook, rocket jumping), thirteen weapons with
+procedural low-poly models, frag and special grenades, six hand-built maps plus a training map, and AI
+robot bots (free-for-all, team deathmatch, Escalation, King of the Hill; online play too).
 
 **Quality bar:** low-poly but high-fidelity — clean silhouettes, bevelled edges, PBR materials
 with procedural albedo + normal + roughness maps, good lighting (sun shadows, hemisphere,
@@ -236,6 +236,9 @@ Required names (surface in brackets):
 `sign_*` [energy] — Skyline signage typeset on canvas in the UI fonts (`sign_hotel`, `sign_lounge`, `sign_noodle`,
 `sign_meridian`, `sign_crown`, `sign_market`, `sign_parking`, ads `sign_ad_halcyon|nova|vanta` + `_wide`); use them on
 a `panel` with `fit: true`.
+Rock for big natural faces: `cliffGen` (calm horizontal strata; options `pal`, `layers`, `frost`, `moss`) - Aerie's
+`glacier_rock` / `peak_rock` (cool granite, frost on the ledges) and Spillway's `gorge_rock` / `ridge_rock` (warm granite,
+moss on the ledges; 5 m and 16 m per repeat). `rock` (voronoi cells) reads as cobblestones on anything large.
 
 Detail softening: every non-emissive albedo is pulled 30 % toward its mean colour after generation (`SOFTEN_DEFAULT`,
 per-material `SOFTEN_OVERRIDE`) and normal maps are flattened to `NORMAL_SCALE` 0.72, so surfaces read calm instead of
@@ -279,6 +282,7 @@ export class World {
   `randomNode(filter?)`, `randomPointNear(pos, radius)`, `isConnected(a, b)`, `debugObject()` (THREE.Object3D showing nodes/links), `stats: {nodes, links, components, largestComponent, buildMs, removedInside, removedSample}`. `NavGraph.build(tris, bounds, {inside})` takes the point-in-solid test (`CollisionWorld.isInsideXYZ`): column depth counting cannot see nodes inside solids with missing faces (e.g. a pillar shaft without a bottom cap), those nodes are dropped (`stats.removedInside`).
   Suggested build: 1 m grid over bounds; per column cast rays downward through every floor (`collision.raycast`, front faces only, so rays pass up out of solids); a node where the hit normal.y ≥ 0.7 and a standing capsule (r 0.35) fits; 8-neighbour `walk` links when |Δy| ≤ 0.6 with ground under the midpoint and no wall between; `jump` links up ≤ 1.1 m between adjacent cells; `drop` links from ledges to floors 1–6 m below within 2.5 m horizontally. Bots cannot grapple or wall-run.
 * `src/world/maps/sandbox.js` — "Proving Grounds": a compact, clean training arena (dev_grid/concrete) that exercises every feature: long wall-run walls, a grapple tower, ramps, stairs, platforms, a jump pad, a few pickups, 8+ spawns.
+* `src/world/maps/spillway.js` — "Spillway" (hydro dam, golden hour): close quarters in the middle (turbine hall with a y 4.5 gallery ring, the inspection gallery tunnel inside the dam with a dogleg so it is no sightline, the control block, the workshop) ringed by three long lanes with cover breaks (the crest road, the spillway chute, the knee-deep river). One sniper pad, in the open at the east end of the crest. The gorge walls are rows of faceted rock frustums; they taper, so gaps open between them higher up and the invisible boundary walls run from the river bed to `bounds.max.y` behind them.
 
 ### 6.3 Map format (`src/world/maps/<id>.js`, `export default { ... }`)
 

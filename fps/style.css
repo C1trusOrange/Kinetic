@@ -558,7 +558,11 @@ kbd {
 /* setup */
 .setup-body { display: grid; grid-template-columns: minmax(0, 1fr) 25em; gap: 2em; flex: 1; min-height: 0; }
 .setup-maps { display: flex; flex-direction: column; min-height: 0; }
-.map-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(11em, 1fr); gap: 1em; }
+.map-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(11em, 1fr); gap: 1em;
+  /* more than three rows of maps scroll (hover lift needs the top padding) */
+  overflow-y: auto; overscroll-behavior: contain; padding: 0.3em 0.5em 0.3em 0; scrollbar-width: thin; scrollbar-color: rgba(61, 224, 255, 0.4) transparent; }
+.map-grid::-webkit-scrollbar { width: 6px; }
+.map-grid::-webkit-scrollbar-thumb { background: rgba(61, 224, 255, 0.35); }
 .k-map { --cut: 0.9em; position: relative; display: block; min-height: 12em; padding: 0; border: 0; text-align: left; color: #fff; cursor: pointer; overflow: hidden; background: #0a1420; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); transition: transform 0.18s, filter 0.18s; }
 .k-map::after { content: ''; position: absolute; inset: 0; border: 0.16em solid transparent; transition: border-color 0.15s; pointer-events: none; }
 .k-map:hover, .k-map:focus-visible { transform: translateY(-0.25em); outline: none; filter: brightness(1.12); }

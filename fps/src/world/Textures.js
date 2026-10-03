@@ -2266,7 +2266,7 @@ function cliffGen(S, o = {}) {
     }
   }
   const cav = cavity(H, Math.max(2, Math.round(3 * q)));
-  const pal = ramp([[0, '#262c34'], [0.5, '#48525c'], [1, '#76818b']]);
+  const pal = ramp(o.pal ?? [[0, '#262c34'], [0.5, '#48525c'], [1, '#76818b']]);
   const px = runPass(S, (x, y, i, c) => {
     const v = 0.88 + 0.16 * (g(mid, x, y) - 0.5) + 0.12 * (g(fine, x, y) - 0.5) + 0.06 * (grain[i] - 0.5);
     pal(0.3 + 0.45 * lid[i] + 0.15 * (g(blot, x, y) - 0.5), c, v);
@@ -2274,6 +2274,9 @@ function cliffGen(S, o = {}) {
     // frost lodged on the ledge lips, patchy
     const fr = lip[i] * sstep(0.4, 0.65, g(blot, x, y, 120, 60)) * (o.frost ?? 1);
     if (fr > 0) toward(c, 0.78, 0.83, 0.88, fr * 0.55);
+    // or moss / lichen on them (o.moss: Spillway's warm gorge granite)
+    const ms = lip[i] * sstep(0.35, 0.6, g(blot, x, y, 80, 40)) * (o.moss ?? 0);
+    if (ms > 0) toward(c, 0.25, 0.31, 0.15, Math.min(1, ms) * 0.6);
     c[3] = 0.84 + 0.08 * (g(fine, x, y) - 0.5) - 0.2 * fr;
   });
   return finish(H, px, { ns: 3 });
@@ -2282,6 +2285,13 @@ def('glacier_rock', 'stone', 3, 512, S => cliffGen(S));
 // the same rock at mountain scale (16 m per repeat, 256 px) for the distant peaks: a few broad strata
 def('peak_rock', 'stone', 16, 256, S => cliffGen(S, { layers: 4, ox: 140, oy: 20, frost: 1.4 }));
 // ==================================================================== AERIE materials (end)
+
+// ==================================================================== SPILLWAY materials
+// Aerie's cliff strata in warm gorge granite with moss on the ledge lips instead of frost: the gorge walls (5 m per
+// repeat) and the far ridges round the reservoir (mountain scale).
+const GORGE_PAL = [[0, '#2b2723'], [0.5, '#5b5248'], [1, '#8d8172']];
+def('gorge_rock', 'stone', 5, 512, S => cliffGen(S, { pal: GORGE_PAL, frost: 0, moss: 1, ox: 61, oy: 133 }));
+def('ridge_rock', 'stone', 16, 256, S => cliffGen(S, { pal: GORGE_PAL, layers: 4, ox: 151, oy: 37, frost: 0, moss: 1.4 }));
 
 // ==================================================================== SKYLINE light strips + signage
 // Warmer, calmer light strips than the stock neon (Skyline maps its neon_* names onto these, see skyline.js).

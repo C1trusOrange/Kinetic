@@ -236,6 +236,21 @@ export function mapArt(def) {
       extra += `<circle cx="${cx + 3}" cy="${gy - h - ch - 8}" r="${5 + rnd() * 4}" fill="${c1}" opacity=".16"/>`;
     }
     nearS += rect(0, gy - 58, W, 3, near, 0.9) + rect(0, gy - 52, W, 1.4, c1, 0.4);
+  } else if (style === 'spillway') {
+    // peaks behind, the dam across the gorge with its spillway notch, the turbine hall at its foot
+    for (let x = -30; x < W + 30; x += 34 + rnd() * 26) {
+      const h = 46 + rnd() * 44, w = 60 + rnd() * 50;
+      farS += `<path d="M${x.toFixed(1)} ${gy}l${(w / 2).toFixed(1)} ${(-h).toFixed(1)} ${(w / 2).toFixed(1)} ${h.toFixed(1)}z" fill="${far}" opacity=".85"/>`;
+    }
+    const top = gy - 44, nx = W * (0.64 + rnd() * 0.1);
+    nearS += `<path d="M-2 ${gy}V${top}H${(nx - 15).toFixed(1)}V${top + 12}H${(nx + 15).toFixed(1)}V${top}H${W + 2}V${gy}z" fill="${near}"/>`;
+    extra += rect(nx - 15, top + 12, 30, gy - top - 12, c1, 0.16);
+    for (let x = 14 + rnd() * 10; x < W - 10; x += 34 + rnd() * 12) {
+      if (Math.abs(x - nx) > 22) nearS += rect(x, top - 7, 7, 7, near);
+    }
+    const hx = W * (0.14 + rnd() * 0.08);
+    nearS += rect(hx, gy - 30, 84, 30, mixHex(near, c0, 0.25));
+    for (let i = 0; i < 7; i++) extra += rect(hx + 6 + i * 11, gy - 23, 5, 8, c1, 0.55);
   } else {
     for (let x = 0; x < W; x += 20 + rnd() * 20) {
       const h = 14 + rnd() * 26;
