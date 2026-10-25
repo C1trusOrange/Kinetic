@@ -17,6 +17,13 @@
  *   kineticDesktop.defaultServer              the online server built into this copy (desktop/server.json), or ''
  *   kineticDesktop.quit()                     -> Promise<void>; closes KINETIC (the main process stops a running server
  *                                                first, see before-quit in main.js)
+ *   kineticDesktop.steam                      Steam (desktop/steam.js; every call works without Steam too):
+ *     .status()                               -> Promise<{available, appId, steamId, name, language, overlay, reason}>
+ *     .achievements(ids)                      -> Promise<{id: true|false|null}>  (null: the app does not define it)
+ *     .stats(names)                           -> Promise<{name: int|null}>
+ *     .progress({unlock: [ids], stats: {name: int}})
+ *                                             -> Promise<{unlocked, missing}>; stored to Steam right away (coalesced)
+ *     .overlay(dialog)                        -> Promise<boolean>; opens a Steam overlay dialog ('achievements', ...)
  *
  * The window is sandboxed, so this file may require 'electron' only (contextBridge, ipcRenderer): it stays
  * self-contained, and the version and server arrive as command-line arguments added by main.js (additionalArguments).
@@ -30,6 +37,7 @@ function arg(name) {
   return found ? found.slice(prefix.length) : '';
 }
 
+const STEAM_FAIL = 'Steam did not answer.';
 const version = arg('kinetic-version');
 const defaultServer = arg('kinetic-server');
 
@@ -38,10 +46,10 @@ const defaultServer = arg('kinetic-server');
  * becomes a rejected promise with an Error carrying just the message (ipcRenderer.invoke would wrap it in "Error
  * invoking remote method ...").
  */
-async function call(channel, arg) {
+async function call(channel, arg, failText = 'The KINETIC server could not be started.') {
   const reply = await ipcRenderer.invoke(channel, arg);
   if (!reply || reply.ok !== true) {
-    throw new Error((reply && reply.message) || 'The KINETIC server could not be started.');
+    throw new Error((reply && reply.message) || failText);
   }
   const { ok, ...data } = reply;
   return data;
@@ -63,5 +71,25 @@ contextBridge.exposeInMainWorld('kineticDesktop', {
   },
   async quit() {
     await call('app:quit');
+  },
+  steam: {
+    status() {
+      return call('steam:status', undefined, STEAM_FAIL);
+    },
+    async achievements(ids) {
+      return (await call('steam:achievements', { ids: Array.isArray(ids) ? ids.map(String) : [] }, STEAM_FAIL)).states;
+    },
+    async stats(names) {
+      return (await call('steam:stats', { names: Array.isArray(names) ? names.map(String) : [] }, STEAM_FAIL)).values;
+    },
+    progress(p) {
+      const unlock = p && Array.isArray(p.unlock) ? p.unlock.map(String) : [];
+      const stats = {};
+      if (p && p.stats && typeof p.stats === 'object') for (const [k, v] of Object.entries(p.stats)) stats[String(k)] = Number(v);
+      return call('steam:progress', { unlock, stats }, STEAM_FAIL);
+    },
+    async overlay(dialog) {
+      return (await call('steam:overlay', { dialog: String(dialog) }, STEAM_FAIL)).opened;
+    },
   },
 });

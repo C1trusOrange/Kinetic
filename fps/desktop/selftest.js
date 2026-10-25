@@ -27,6 +27,14 @@ const PAGE_SCRIPT = `(async (blockedPort, onlinePort, onlineKey) => {
   out.origin = location.origin;
   out.secureContext = window.isSecureContext;
   if (!api) return out;
+  // Steam (desktop/steam.js): read-only, so a run never unlocks anything on the account
+  const st = api.steam;
+  out.steam = st ? { keys: Object.keys(st).sort(), status: await st.status() } : null;
+  if (out.steam && out.steam.status.available) {
+    out.steam.ach = await st.achievements(['ACH_WIN_ONE_GAME', 'KIN_SELFTEST_UNDEFINED', 'bad name!']);
+    out.steam.stats = await st.stats(['NumGames', 'KIN_SELFTEST_UNDEFINED']);
+    out.steam.progress = await st.progress({ unlock: ['KIN_SELFTEST_UNDEFINED'], stats: { KIN_SELFTEST_UNDEFINED: 1 } });
+  }
   out.status0 = await api.serverStatus();
   const started = await api.startServer({ port: 0 });
   out.started = started;
@@ -204,6 +212,23 @@ async function run(win) {
   if (!out.api) {
     console.log(`console: ${consoleLines.join(' | ')}`);
     return 1;
+  }
+  const st = out.steam;
+  check(!!st && ['achievements', 'overlay', 'progress', 'stats', 'status'].every(k => st.keys.includes(k)), 'preload steam api',
+    st ? st.keys.join(',') : 'kineticDesktop.steam is missing');
+  if (st && st.status.available) {
+    // App 480 (Spacewar) defines ACH_WIN_ONE_GAME and NumGames; KINETIC's own ids exist only once it has its App ID
+    check(/^\d{17}$/.test(st.status.steamId) && st.status.appId > 0, 'steam: connected', `app ${st.status.appId}, ${st.status.name}, ` +
+      `${st.status.language}, overlay ${st.status.overlay}`);
+    const spacewar = st.status.appId === 480;
+    check(!spacewar || (typeof st.ach.ACH_WIN_ONE_GAME === 'boolean' && Number.isInteger(st.stats.NumGames)), 'steam: reads achievements and stats',
+      JSON.stringify([st.ach, st.stats]));
+    check(st.ach.KIN_SELFTEST_UNDEFINED === null && !('bad name!' in st.ach) && st.stats.KIN_SELFTEST_UNDEFINED === null &&
+      JSON.stringify(st.progress) === '{"unlocked":[],"missing":["KIN_SELFTEST_UNDEFINED","KIN_SELFTEST_UNDEFINED"]}',
+    'steam: undefined names read as null, unsafe names are dropped', JSON.stringify(st.progress));
+  } else if (st) {
+    // not a failure: the game runs without Steam; KINETIC_SELFTEST_STEAM=1 makes it one
+    check(process.env.KINETIC_SELFTEST_STEAM !== '1', 'steam: not connected', st.status.reason);
   }
   check(out.status0.running === false, 'status before start', JSON.stringify(out.status0));
   check(out.started.running === true && out.started.port > 0 && out.started.urls.length === out.started.ips.length, 'start server',

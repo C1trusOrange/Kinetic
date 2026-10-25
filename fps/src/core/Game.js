@@ -9,6 +9,7 @@ import { AudioSystem } from './Audio.js';
 import { AutoTest } from './AutoTest.js';
 import { RESPAWN_DELAY, TEAM_BLUE, TEAM_COLORS, PLAYER_COLOR, QUALITY_PRESETS, isTeamMode } from './constants.js';
 import { Modes } from './Modes.js';
+import { Achievements } from './Achievements.js';
 import { freezePool } from '../weapons/Loadout.js';
 import { clamp, damp, nextFrame } from './utils.js';
 import { SceneLayersPass, KineticBloomPass, KineticOutputPass } from './RenderPipeline.js';
@@ -91,6 +92,8 @@ export class Game {
     this.bots = new BotManager(this);
     this.modes = new Modes(this);
     this.hud = new HUD(this);
+    /** Stats and achievements: Steam in the desktop app, else local (Achievements.js, docs/STEAM.md). */
+    this.achievements = new Achievements(this);
     this.menu = new Menu(this);
     /** Multiplayer session (offline until the player hosts or joins; see net/NetSession.js). */
     this.net = new NetSession(this);
@@ -1359,6 +1362,7 @@ export class Game {
     this.weapons.updateViewModel(dt);
     this.audio.update(dt);
     this.hud.update(dt);
+    this.achievements.update();
   }
 
   _updateMenu(dt) {

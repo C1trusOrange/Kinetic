@@ -701,6 +701,22 @@ shell, incl. an online relay from `kinetic://game`: `KINETIC_SELFTEST=1 npx elec
 * Not built yet: rejoin keeping the slot, most mp-ui polish (net status, team columns, kick button, settings code,
   host performance hints), predicted own grenades, Javelin charge glow on avatars.
 
+### 6.13 Steam — `native/steam/`, `desktop/steam.js`, `src/core/Achievements.js`
+
+Plan, proven pieces and the launch-day checklist: `docs/STEAM.md`. **Addon**: `native/steam` (Rust, napi-rs over
+steamworks-rs 0.13, which bundles the SDK headers and redistributables) -> `desktop/native/kinetic_steam.node` +
+`steam_api64.dll` (`npm run build:steam`; `npm run package` builds it when cargo exists and ships it in
+`app.asar.unpacked`). **Main process**: `desktop/steam.js` connects before app ready as `STEAM_APP_ID` (480 = Spacewar
+until launch; `KINETIC_STEAM_APPID`, `KINETIC_NO_STEAM=1`), runs callbacks every 33 ms, coalesces StoreStats (2 s),
+and when connected adds `in-process-gpu` + `disable-direct-composition` for the overlay (`--no-steam-overlay` skips
+them). Page API `kineticDesktop.steam` (`status / achievements / stats / progress / overlay`, preload.js); every
+call works without Steam. **Game**: `Achievements` (`game.achievements`) counts for the local player on every machine
+from `death` / `match:start` / `match:end` (+ Redline in `update`), definitions and stats in `AchievementDefs.js`
+(draft), emits `achievement` {id, def}; localStorage copy `kinetic.achievements` merged with Steam on connect (counts
+max, masks OR, unlocks union). Not counted: the training map (except Redline), `game.spectate`. Tests:
+`node tools/test_achievements.mjs`; the desktop self-test checks the Steam bridge read-only
+(`KINETIC_SELFTEST_STEAM=1` makes a missing Steam a failure).
+
 ---
 
 ## 7. Budgets & definition of done

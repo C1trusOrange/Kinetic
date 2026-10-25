@@ -18,6 +18,10 @@
  *
  * It lands in the build as desktop/server.json ({"server": "..."}), which main.js reads. Without --server a
  * desktop/server.json next to this file goes in as it is (git ignores that file); without either, none.
+ *
+ * Steam: the addon (native/steam, Rust) is rebuilt into desktop/native/ first when cargo is installed, and ships
+ * unpacked next to app.asar (a .node file and its DLL cannot load from inside the archive). Without cargo the build
+ * has no Steam and the game runs as before (docs/STEAM.md).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -97,6 +101,8 @@ function usedVendorFiles() {
 async function main() {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const server = serverOption();
+  execFileSync(process.execPath, [path.join(ROOT, 'native', 'steam', 'build.js'), '--optional'], { stdio: 'inherit' });
+  const steam = fs.existsSync(path.join(ROOT, 'desktop', 'native', 'kinetic_steam.node'));
   const vendor = usedVendorFiles();
   const vendorDirs = new Set();
   for (const f of vendor) for (let d = path.posix.dirname(f); d !== '.'; d = path.posix.dirname(d)) vendorDirs.add(d);
@@ -120,7 +126,7 @@ async function main() {
     platform: 'win32',
     arch: 'x64',
     overwrite: true,
-    asar: true,
+    asar: { unpackDir: 'desktop/native' },
     prune: true,
     appVersion: pkg.version,
     win32metadata: { ProductName: NAME, FileDescription: NAME, CompanyName: NAME },
@@ -145,6 +151,7 @@ async function main() {
   console.log(`Zip for friends: ${path.relative(ROOT, zip)} (${mb(fs.statSync(zip).size)})`);
   const builtIn = server !== null ? server : readDefaultServer(path.join(ROOT, 'desktop'));
   console.log(builtIn ? `Online server built in: ${builtIn} (friends only type the room code)` : 'No online server built in (see --server).');
+  console.log(steam ? `Steam included (App ID ${require('./steam').STEAM_APP_ID}).` : 'No Steam in this build (Rust is not installed).');
 }
 
 main().catch(err => {

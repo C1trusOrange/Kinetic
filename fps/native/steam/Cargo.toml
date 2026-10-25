@@ -1,0 +1,22 @@
+[package]
+name = "kinetic_steam"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Steamworks for the KINETIC desktop shell (Electron main process), over steamworks-rs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "2", default-features = false, features = ["napi6"] }
+napi-derive = "2"
+steamworks = "=0.13.1"
+steamworks-sys = "=0.13.0"
+
+[build-dependencies]
+napi-build = "2"
+
+[profile.release]
+lto = true
+strip = true

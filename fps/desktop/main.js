@@ -20,10 +20,14 @@
  * the code. The page reaches a relay over plain ws:// and http:// (to 127.0.0.1 and to LAN or internet addresses)
  * with no webPreferences relaxed: Chromium does not treat those as mixed content for this secure custom scheme
  * (checked by desktop/selftest.js), and the relay answers CORS for the origin kinetic://game and accepts it on /ws.
+ *
+ * Steam (desktop/steam.js, docs/STEAM.md) connects before the window exists, when this build has the addon and Steam
+ * is running; the page reaches it through kineticDesktop.steam. Without it everything above works as before.
  */
 const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, Menu, ipcMain, protocol, shell } = require('electron');
+const steam = require('./steam');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCHEME = 'kinetic';
@@ -182,6 +186,11 @@ function registerIpc() {
     return {};
   }));
   ipcMain.handle('relay:status', reply(async () => relayStatus()));
+  ipcMain.handle('steam:status', reply(async () => steam.status()));
+  ipcMain.handle('steam:achievements', reply(async a => ({ states: steam.achievements(a.ids) })));
+  ipcMain.handle('steam:stats', reply(async a => ({ values: steam.stats(a.names) })));
+  ipcMain.handle('steam:progress', reply(async a => steam.progress(a)));
+  ipcMain.handle('steam:overlay', reply(async a => ({ opened: steam.overlay(a.dialog) })));
   // the menu's Quit game button: answer first, then quit (before-quit stops a running relay)
   ipcMain.handle('app:quit', reply(async () => {
     setTimeout(() => app.quit(), 0);
@@ -245,9 +254,21 @@ function createWindow({ hidden = false, page = '/index.html' } = {}) {
   return win;
 }
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();   // KINETIC is already open: the running copy brings its window forward (second-instance below)
+const gotLock = app.requestSingleInstanceLock();
+// Steam before ready: the overlay hooks the graphics device Chromium creates at ready
+const relaunching = gotLock && steam.start({ packaged: app.isPackaged }).restarting;
+
+if (!gotLock || relaunching) {
+  // KINETIC is already open (the running copy brings its window forward, second-instance below), or it was started
+  // outside Steam and Steam is starting it again
+  app.quit();
 } else {
+  if (steam.available() && !app.commandLine.hasSwitch('no-steam-overlay')) {
+    // the Steam overlay draws into this process's swap chain: GPU in this process, no DirectComposition
+    app.commandLine.appendSwitch('in-process-gpu');
+    app.commandLine.appendSwitch('disable-direct-composition');
+  }
+
   app.on('second-instance', () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (!win) return;
@@ -271,6 +292,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => steam.stop());   // pending stats / achievements go to Steam first
 
   // the server must not outlive the app (it holds a port and every player's connection)
   app.on('before-quit', event => {

@@ -1,3 +1,5 @@
 node_modules/
 dist/
 desktop/server.json
+desktop/native/
+native/steam/target/
