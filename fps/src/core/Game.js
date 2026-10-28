@@ -15,6 +15,7 @@ import { clamp, damp, nextFrame } from './utils.js';
 import { SceneLayersPass, KineticBloomPass, KineticOutputPass } from './RenderPipeline.js';
 import { detectGpu, resolveQuality, presetPixelRatio, presetsNeedRecompile } from './GraphicsQuality.js';
 import { FrameLimiter } from './FrameLimiter.js';
+import { AdaptiveRes } from './AdaptiveRes.js';
 
 import { World } from '../world/World.js';
 import { MAPS, getMap } from '../world/maps/index.js';
@@ -76,6 +77,9 @@ export class Game {
     // test / debug modes
     this.spectate = params.has('spectate');
     this.fixedCam = params.get('cam') ? params.get('cam').split(',').map(Number) : null;
+
+    /** Render resolution that follows the measured frame rate (AdaptiveRes.js); off = the preset's own. */
+    this.adaptiveRes = new AdaptiveRes();   // before _initRenderer: the first pixel ratio already asks it
 
     this._initRenderer();
 
@@ -214,13 +218,30 @@ export class Game {
     this._applyBloomSettings();
   }
 
-  /** Drawing-buffer pixel ratio for the active preset, the window size and the Render scale setting. */
+  /**
+   * Drawing-buffer pixel ratio for the active preset, the window size, the Render scale setting and - while
+   * 'adaptiveRes' is on - what the frame rate says the GPU can actually carry (AdaptiveRes.js).
+   */
   _renderPixelRatio() {
+    const manual = this._numSetting('renderScale', 0.5, 1, 1);
+    const auto = this.settings.get('adaptiveRes') !== false ? this.adaptiveRes.scale : 1;
     return presetPixelRatio(this.quality, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight,
-      this._numSetting('renderScale', 0.5, 1, 1));
+      manual * auto);
   }
 
-  _onResize() {
+  /**
+   * A new window size, preset or Render scale: the measurements taken at the old one say nothing about the new one,
+   * so the adaptive scale starts measuring again (keeping where it had settled - the GPU has not changed - unless
+   * `toFull`, for a new preset that deserves a fresh try at its own resolution).
+   * @param {boolean} [toFull=false]
+   */
+  _onResize(toFull = false) {
+    this.adaptiveRes.reset(performance.now(), toFull);
+    this._applyRenderSize();
+  }
+
+  /** Size the renderer and the composer to the window at the current pixel ratio. */
+  _applyRenderSize() {
     const w = window.innerWidth, h = window.innerHeight;
     const r = this.renderer;
     const pr = this._renderPixelRatio();
@@ -266,6 +287,8 @@ export class Game {
       if (key === 'quality' && this.net.isHost && this.match && !this.match.over) this._deferredQuality = true;
       else if (key === 'quality') this._applyQualitySetting();
       else if (key === 'renderScale') this._onResize();
+      // turning it off must give the resolution back, turning it on starts from full and measures again
+      else if (key === 'adaptiveRes') this._onResize(true);
       else if (key === 'lowLatency') this.frameLimiter.setEnabled(value !== false);
       else if (key === 'keyBindings') this.input.applyBindings(value);
       else if (key === 'masterVolume') this.audio.setMasterVolume(value);
@@ -432,6 +455,7 @@ export class Game {
     this.menu.hide();
     this.hud.show(!this.spectate && !this.fixedCam);
     this.state = 'playing';
+    this.adaptiveRes.reset(performance.now());
     this.input.enabled = true;
     this.input.capture = true;
     this.audio.play('match_start');
@@ -655,6 +679,7 @@ export class Game {
     if (this.state !== 'paused') return;
     this.input.requestLock();
     this.state = 'playing';
+    this.adaptiveRes.reset(performance.now());
     this.input.enabled = true;
     this.input.capture = true;
     this.menu.hide();
@@ -872,6 +897,7 @@ export class Game {
     this.menu.hide();
     this.hud.show(!this.spectate && !this.fixedCam);
     this.state = 'playing';
+    this.adaptiveRes.reset(performance.now());
     this.input.enabled = true;
     this.input.capture = true;
     this.audio.play('match_start');
@@ -1108,7 +1134,7 @@ export class Game {
       });
     }
     if (typeof this.world.applyQuality === 'function') this.world.applyQuality(q);
-    this._onResize();        // pixel ratio of the new preset first, so the composer is sized once
+    this._onResize(true);    // pixel ratio of the new preset first, so the composer is sized once
     this._setupComposer();
     this.events.emit('quality', q);
     return recompile;
@@ -1227,6 +1253,10 @@ export class Game {
     // a single long frame (a hitch) must not switch the host to Worker-boosted frames for the next dozen frames
     if (this._lastRafMs) this._rafIntervalEma = this._rafIntervalEma * 0.9 + Math.min(t - this._lastRafMs, 100) * 0.1;
     this._lastRafMs = t;
+    // Adaptive resolution only judges frames of a running match: menus draw the backdrop at a different cost, and a
+    // loading screen's frames are not frames of the game at all.
+    if (this.state === 'playing' && this.settings.get('adaptiveRes') !== false
+        && this.adaptiveRes.update(this._rafIntervalEma, t)) this._applyRenderSize();
     // online: one clock for rAF and Worker frames; offline: the rAF timestamp exactly as before
     this._frame(this.net.online ? t : nowMs, true);
   }

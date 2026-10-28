@@ -1283,7 +1283,11 @@ export class HUD {
     if (this._fpsT > 0) return;
     this._fpsT = 0.25;
     const fps = this.game.fps;
-    this._txt('fps', this.e.fps, `${Math.round(fps)} FPS · ${(1000 / Math.max(1, fps)).toFixed(1)} MS`);
+    // while adaptive resolution is holding the frame rate up, say so: otherwise the picture softens for no visible
+    // reason and the counter looks like it is lying about how hard the GPU is working
+    const ar = this.game.adaptiveRes;
+    const res = ar && ar.scale < 1 ? ` · ${Math.round(ar.scale * 100)}% RES` : '';
+    this._txt('fps', this.e.fps, `${Math.round(fps)} FPS · ${(1000 / Math.max(1, fps)).toFixed(1)} MS${res}`);
     this._attr('fpsq', this.e.fps, 'data-q', fps >= 55 ? 'good' : fps >= 30 ? 'ok' : 'bad');
   }
 }

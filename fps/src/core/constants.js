@@ -77,6 +77,8 @@ export const SPAWN_PROTECTION = 3.0;
  * Render resolution: pixel ratio min(devicePixelRatio, maxPixelRatio), lowered so the drawing buffer holds at most
  * maxMegapixels million pixels (0 = no budget), then scaled by the 'renderScale' setting. The 2.1 MP budget keeps
  * 1920x1080 native on DPR-1 screens and caps HiDPI laptops (2560x1440 buffer at 150 % scaling -> 1932x1086 on 'high').
+ * The budget is a ceiling, not a target: core/AdaptiveRes.js lowers the resolution under it when the measured
+ * frame rate says this GPU cannot carry it (settings.adaptiveRes).
  * msaa = samples of the composer's HDR target (the canvas itself is never multisampled); bloom = UnrealBloom pass.
  * 'ultra' is the former 'high' (native resolution up to DPR 1.5, 4x MSAA) for strong GPUs.
  */

@@ -82,6 +82,7 @@ const SETTINGS_SPEC = [
   { group: 'Video', col: 1, items: [
     { key: 'quality', label: 'Graphics quality', type: 'seg', options: ['auto', 'low', 'medium', 'high', 'ultra'] },
     { key: 'renderScale', label: 'Render scale', hint: 'Resolution', type: 'range', min: 0.5, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+    { key: 'adaptiveRes', label: 'Adaptive resolution', hint: 'Fps over sharpness', type: 'toggle' },
     { key: 'lowLatency', label: 'Low latency mode', type: 'toggle' },
     { key: 'glow', label: 'Glow', hint: 'Bloom, Medium and up', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'brightness', label: 'Brightness', hint: 'Exposure', type: 'range', min: 0.7, max: 1.3, step: 0.05, fmt: v => Math.round(v * 100) + '%' },

@@ -107,10 +107,20 @@ Every subsystem receives `game` (see `src/core/Game.js`). Available fields:
 `viewScene, viewCamera` (viewmodel layer; its camera copies the world camera's world transform each frame, fixed vertical FOV 50; **parent the viewmodel to `game.viewCamera`**),
 `events, settings, input, audio, combat, effects, world, projectiles, player, weapons, bots, hud, menu`,
 `entities` (alive + dead entities of the match: player + bots), `match`, `time` (sim seconds), `state`,
-`quality` (preset from constants.QUALITY_PRESETS), `maps` (registry array), `uiRoot` (DOM root for UI), `params`, `fps`,
+`quality` (preset from constants.QUALITY_PRESETS), `adaptiveRes` (`src/core/AdaptiveRes.js`: the render-resolution
+multiplier that follows the measured frame rate), `maps` (registry array), `uiRoot` (DOM root for UI), `params`, `fps`,
 methods `getBaseFov()` (vertical degrees from the FOV setting), `addEntity(e)`, `removeEntity(e)`, `getEnemiesOf(e)`,
 `getEntityById(id)`, `startMatch(opts)`, `restartMatch()`, `pause()`, `resume()`, `quitToMenu()`, `getScoreboard()`,
 `lastMatchConfig`.
+
+**Render resolution.** The preset's pixel ratio (`GraphicsQuality.presetPixelRatio`: `devicePixelRatio` capped by
+`maxPixelRatio`, then by the `maxMegapixels` budget) is a **ceiling**, not a target. While `settings.adaptiveRes`
+is on, `game.adaptiveRes` watches the smoothed frame interval during a match and multiplies that ratio down to
+0.5 when the GPU cannot hold ~60 fps, ratcheting it back up when it can; `Game._applyRenderSize()` resizes the
+renderer and the composer, and `_onResize(toFull)` is the path that also tells it to measure again. It matters
+most for the browser build, where the player can go from a 960x540 embed to fullscreen - four times the pixels -
+with one click (`docs/ITCH.md`). The player's own Render scale multiplies it, and 0.5 is the floor for the two
+together.
 
 `game.state`: `'boot' | 'loading' | 'menu' | 'playing' | 'paused' | 'ended'`. Input is disabled
 (`input.enabled=false`) outside `'playing'`.
