@@ -1117,6 +1117,7 @@ kbd {
 .mp-p { margin: 0; font: 500 0.85em/1.5 var(--k-font); letter-spacing: 0.03em; color: #b9d0e0; }
 .mp-note { font: 500 0.74em/1.4 var(--k-font); letter-spacing: 0.05em; color: var(--k-dim); }
 .mp-card > .k-btn { margin-top: auto; }
+.mp-card > .k-btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 .mp-where button { padding-top: 0.55em; padding-bottom: 0.55em; }
 .mp-online { display: flex; flex-direction: column; gap: 0.6em; }
 .mp-card > .mp-err:empty { display: none; }
@@ -1133,6 +1134,8 @@ kbd {
 .mp-room .k-btn { width: auto; min-width: 0; padding: 0.45em 1em; font-size: 0.95em; }
 .mp-empty { font: 500 0.78em var(--k-font); letter-spacing: 0.05em; color: var(--k-dim); }
 .mp-msg { padding: 0.8em 1.1em; font: 600 0.9em var(--k-font); letter-spacing: 0.05em; color: #ffd38a; background: rgba(255, 190, 80, 0.1); border-left: 3px solid #ffb74a; }
+/* web build without a relay (tools/package_web.js): says where online play lives */
+.mp-web { padding: 0.7em 1.1em; font: 500 0.82em/1.5 var(--k-font); letter-spacing: 0.04em; color: #bfe0f2; background: rgba(90, 170, 230, 0.1); border-left: 3px solid var(--k-cyan); }
 .lb-body { display: grid; grid-template-columns: 22em minmax(0, 1fr); gap: 1.6em; flex: 1; min-height: 0; max-height: 31em; }
 .lb-left, .lb-right { --fill: rgba(7, 13, 24, 0.78); padding: 1.2em 1.4em; display: flex; flex-direction: column; min-height: 0; }
 .lb-code { font: 800 4.2em/1 var(--k-cond); letter-spacing: 0.22em; color: #fff; margin: 0.05em 0 0.3em; user-select: text; -webkit-user-select: text; }

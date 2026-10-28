@@ -89,6 +89,7 @@ export class NetMenu {
     <section class="k-screen s-mp" data-screen="mp">
       <header class="k-head"><button class="k-back" data-act="mp-back">${ICON.back}<span>Back</span></button><div><h2>Multiplayer</h2><small>Play with friends on your network or online</small></div></header>
       <div class="mp-body">
+        <div class="mp-web" data-r="mpweb" style="display:none">The browser version plays against bots. Online games with friends are in the Windows download on this page &mdash; or join one here with its address and room code.</div>
         <div class="mp-name"><div class="opt-h">Your name</div><input class="k-text" type="text" data-mp="name" maxlength="16" spellcheck="false" autocomplete="off"></div>
         <div class="mp-cards">
           <div class="mp-card k-cut">
@@ -102,7 +103,7 @@ export class NetMenu {
             </div>
             <div class="mp-note" data-r="mphostnote"></div>
             <div class="mp-err" data-r="mphosterr"></div>
-            <button class="k-btn primary" data-act="mp-host"><span class="lbl">Host a game</span><b>${ICON.arrow}</b></button>
+            <button class="k-btn primary" data-act="mp-host" data-r="mphostbtn"><span class="lbl">Host a game</span><b>${ICON.arrow}</b></button>
           </div>
           <div class="mp-card k-cut">
             <div class="k-sec">Join a game</div>
@@ -186,13 +187,17 @@ export class NetMenu {
 
   /**
    * The browser version joins on the page's own server; the desktop app needs the host's address. The host card
-   * shows where the room will live (desktop app: This PC | Online server).
+   * shows where the room will live (desktop app: This PC | Online server). A web build without a relay
+   * (tools/package_web.js, the itch.io copy) can only join a server whose address the player types, so it says so.
    */
   _syncHubMode() {
     const r = this.menu.r;
     const pageServer = this.net.pageServer;
     const desktop = !!this._desktopApi();
     const online = this._hostOnline();
+    const webOnly = !desktop && !pageServer && this.net.webBuild;
+    if (r.mpweb) r.mpweb.style.display = webOnly ? '' : 'none';
+    if (r.mphostbtn) r.mphostbtn.disabled = webOnly;   // a browser tab has no server to open the room on
     if (r.mpsrvrow) r.mpsrvrow.style.display = pageServer ? 'none' : '';
     if (r.mpwhere) {
       r.mpwhere.style.display = desktop ? '' : 'none';
@@ -202,12 +207,15 @@ export class NetMenu {
     if (r.mphostp) {
       r.mphostp.textContent = online
         ? 'Your PC runs the match and the online server connects everyone: nobody forwards a port. Friends join with the server address and the room code.'
-        : `Your PC runs the match. Friends on the same network join with your address and the room code${desktop ? ' (over the internet: forward the port on your router, or use an online server)' : ''}.`;
+        : webOnly
+          ? 'A browser tab cannot run the server a room needs. The Windows download hosts on your PC or on an online server.'
+          : `Your PC runs the match. Friends on the same network join with your address and the room code${desktop ? ' (over the internet: forward the port on your router, or use an online server)' : ''}.`;
     }
     if (r.mphostnote) {
       r.mphostnote.textContent = online ? "The host key comes from the server's setup (server/install.sh prints it)."
         : desktop ? 'Starts the KINETIC server on this PC (Windows may ask to allow it on your network).'
-        : pageServer ? '' : 'Hosting needs the desktop app or host-lan.bat.';
+        : pageServer ? ''
+        : webOnly ? 'Hosting needs the Windows download.' : 'Hosting needs the desktop app or host-lan.bat.';
     }
   }
 
@@ -399,7 +407,10 @@ export class NetMenu {
       if (code === 'rate-limited') return 'Too many attempts. Wait a minute and try again.';
     }
     if (code === 'EADDRINUSE' || /in use/i.test(String(err && err.message))) return 'That port is already in use on this PC. Close the other program or pick another port.';
-    if (code === 'no-server') return 'Hosting needs the desktop app (or host-lan.bat for the browser version).';
+    if (code === 'no-server') {
+      return this.net.webBuild && !this.net.pageServer ? 'Hosting needs the Windows download of KINETIC.'
+        : 'Hosting needs the desktop app (or host-lan.bat for the browser version).';
+    }
     if (code === 'cannot-connect') return "Couldn't start the server on this PC.";
     return `Couldn't create the room (${String(code || (err && err.message) || 'error')}).`;
   }

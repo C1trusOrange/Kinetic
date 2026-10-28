@@ -59,8 +59,31 @@ function randomHex(bytes = 8) {
   return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The http(s) origin that served this page ('' in the desktop app, whose page is kinetic://game). */
+/** `<meta name="kinetic-relay">` as the build wrote it, or null when the page has no such tag. Read once. */
+let _relayTag;
+function relayTag() {
+  if (_relayTag === undefined) {
+    const el = typeof document !== 'undefined' ? document.querySelector('meta[name="kinetic-relay"]') : null;
+    _relayTag = el ? String(el.getAttribute('content') || '').trim() : null;
+  }
+  return _relayTag;
+}
+
+/**
+ * True in a web build (tools/package_web.js), which states its relay in `<meta name="kinetic-relay">` instead of
+ * letting the page's own origin answer: itch.io serves the files from static hosting that runs no relay.
+ */
+export function webBuild() {
+  return relayTag() !== null;
+}
+
+/**
+ * The relay that serves this page: its own http(s) origin, or what a web build's `<meta name="kinetic-relay">`
+ * names ('' when that build ships without one). '' in the desktop app, whose page is kinetic://game.
+ */
 export function pageServer() {
+  const tag = relayTag();
+  if (tag !== null) return tag ? normalizeServer(tag) : '';
   if (typeof location === 'undefined') return '';
   return location.protocol === 'http:' || location.protocol === 'https:' ? location.origin : '';
 }
@@ -163,6 +186,9 @@ export class NetSession {
   /** The server this page came from, '' in the desktop app. */
   get pageServer() { return pageServer(); }
 
+  /** True in a web build (tools/package_web.js), which names its relay in a meta tag (none: single player only). */
+  get webBuild() { return webBuild(); }
+
   /** True in the desktop app (desktop/preload.js). */
   get desktop() {
     return typeof window !== 'undefined' && !!(window.kineticDesktop && window.kineticDesktop.isDesktop);
@@ -200,7 +226,7 @@ export class NetSession {
     if (this.build || this._buildAsked || !pageServer()) return;
     this._buildAsked = true;
     try {
-      const r = await fetch('/api/build', { cache: 'no-store' });
+      const r = await fetch(pageServer() + '/api/build', { cache: 'no-store' });
       const j = r.ok ? await r.json() : null;
       if (j && typeof j.build === 'string' && !this.build) this.build = j.build;
     } catch { /* unknown build: no check */ }

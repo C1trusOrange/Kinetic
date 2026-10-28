@@ -1259,7 +1259,7 @@ export class HUD {
     if (g.state === 'playing' && !g.autotest) {
       const sinceStart = g.realTime - this._matchStartRT;
       if (inp.lockUnavailable) {
-        if (sinceStart < 14) text = 'Pointer lock is unavailable here — mouse look works while the cursor is over the game. Open the game in its own tab for full control.';
+        if (sinceStart < 14) text = 'Pointer lock is unavailable here — mouse look works while the cursor is over the game. Go fullscreen, or open the game in its own tab, for full control.';
       } else if (!inp.locked) {
         this._notLockedT += rdt;
         if (this._notLockedT > 0.6) text = 'CLICK TO CAPTURE MOUSE';

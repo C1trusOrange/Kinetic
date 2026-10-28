@@ -8,7 +8,9 @@
   "scripts": {
     "start": "electron .",
     "build:steam": "node native/steam/build.js",
-    "package": "node desktop/package.js"
+    "package": "node desktop/package.js",
+    "package:web": "node tools/package_web.js",
+    "publish:itch": "node tools/publish_itch.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

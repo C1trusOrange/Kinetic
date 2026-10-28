@@ -51,6 +51,14 @@ anything this document summarises.
   friends (unzip, run `KINETIC.exe`). The main menu and the pause menu show a **Quit game** button there (two clicks; `kineticDesktop.quit()` →
   IPC `app:quit`, which stops a running relay before the app exits). It serves `index.html`, `style.css`, `src/`, `vendor/`, `music/` and `fonts/` over
   `kinetic://game/`; nothing else is packaged, and the package keeps only the vendor files the game imports.
+  `npm run package -- --no-steam` leaves the Steam addon out on a PC that has cargo (what a copy going anywhere
+  but Steam wants, since the addon still runs as App 480).
+* Web build (the itch.io copy): `npm run package:web` -> `dist/KINETIC-web.zip`, the game as a plain web page
+  with `index.html` at the root of the zip. It picks the same files as the desktop build (both use
+  `tools/appfiles.js`) and writes `<meta name="kinetic-relay">`, which tells `src/net/NetSession.js` which relay
+  the copy has: empty = single player, so the Multiplayer screen says online play is in the Windows download
+  (`npm run package:web -- --server ADDR` puts one in). Release guide and store copy: `docs/ITCH.md`;
+  `node tools/publish_itch.js` pushes both builds with butler.
 * Music: the game plays `music/*.ogg` (Opus 128 kbps). After replacing a `.wav` master, re-encode it with the bundled
   ffmpeg: `node_modules/ffmpeg-static/ffmpeg.exe -i music/kinetic_menu.wav -c:a libopus -b:a 128k music/kinetic_menu.ogg`.
 * Headless harness (Chrome + GPU, stdlib-only Python):
