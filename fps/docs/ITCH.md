@@ -7,7 +7,7 @@ Two uploads, two builds:
 
 | Upload | Built by | What it is | Online play |
 | --- | --- | --- | --- |
-| `KINETIC-web` (channel `html`) | `npm run package:web` | the game as a web page, played in the itch.io frame | no (see §6) |
+| `KINETIC-web` (channel `html`) | `npm run package:web` | the game as a web page, played in the itch.io frame | no (see §7) |
 | `KINETIC-win32-x64` (channel `windows`) | `npm run package -- --no-steam` | the Electron copy, no install, no Python | yes: LAN, port-forwarded or an online server |
 
 ---
@@ -28,7 +28,7 @@ leaves it out; the build prints `No Steam in this build (--no-steam).` so you ca
 `package:web` (tools/package_web.js) copies only what a browser loads: `index.html`, `style.css`, `src/`,
 `fonts/`, the `.ogg` music and the three.js files the game actually imports. It writes
 `<meta name="kinetic-relay" content="">` into the page, which is how the build tells the game it has no
-multiplayer relay (§6); the menu then says online play is in the Windows download.
+multiplayer relay (§7); the menu then says online play is in the Windows download.
 
 Check the web build before uploading it — it must be served over HTTP, `file://` will not do:
 
@@ -55,6 +55,8 @@ itch.io > **Dashboard** > *Create new project*.
 | Tags | `fps`, `arena-shooter`, `first-person`, `movement-shooter`, `singleplayer`, `multiplayer`, `fast-paced`, `low-poly`, `webgl`, `threejs` |
 | Platforms (for the download) | Windows |
 | Community | Comments on |
+
+Then set the theme (§5): a new page is white, and next to the game that reads as unfinished.
 
 **Embed options** (under the uploads, once the `html` file is marked playable):
 
@@ -138,19 +140,53 @@ typeface. Source: <https://github.com/C1trusOrange/Kinetic>
 
 ---
 
-## 5. Assets the page needs
+## 5. Page theme
 
-`docs/itch/` already holds everything but the GIF, built from the game itself (§7):
+A new page is white, which next to the game looks like a mistake. **Edit theme** at the top of the page
+opens the editor; these values are the game's own palette (`style.css` `:root`), so the page and the
+thing running inside it agree.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| BG | `#060b13` | the whole page behind everything |
+| BG2 | `#0b1623` | the column the content sits in |
+| BG2 Alpha (under *More options*) | `0.92` | lets the background image through a little |
+| Text | `#cfe3f1` | body text |
+| Link | `#3de0ff` | the game's cyan, on links |
+| Buttons | `#3de0ff` | the Download / Donate buttons. If the label on it reads badly, use `#1ea6e6` |
+| Headers | `#ff9a3c` | the game's second accent, the colour of the rule under the logo |
+| Font | **Barlow** | the game's own typeface, and on Google Fonts, which the editor can pull from |
+| Header font | **Barlow Condensed** | what the logo and every heading in the game use |
+
+Images, both in `docs/itch/`:
+
+* **Banner** — `page-banner.jpg` (1920 x 600). It replaces the page title above the description, so the
+  page opens on the logo instead of the words "KINETIC".
+* **Background** — `page-background.jpg` (1920 x 1080), the Stratos sunset blurred and darkened so it
+  cannot fight the text. Set it to *fixed*, no repeat. Optional: the flat `#060b13` on its own is already
+  clean, and a background is the first thing to drop if the page starts to feel busy.
+
+**Layout.** Leave *Screenshots* on **Auto**. For a page with a game embed that means the single column,
+which is what you want — the embed needs the width. The screenshots then go inside the description, and
+`arenas/*.jpg` is what the "Six arenas" paragraph wants under it.
+
+Custom CSS is not on by default: itch.io enables it per account, by request, if you tell them what you
+intend to change. The fields above need none of it.
+
+## 6. Assets the page needs
+
+`docs/itch/` already holds everything but the GIF, built from the game itself (§8):
 
 | Asset | File | Notes |
 | --- | --- | --- |
 | Cover image | `cover-title.jpg`, with `cover-foundry.jpg` / `cover-skyline.jpg` as alternates | the card in every list. The game's own title card — logo and tagline over the live arena, menu buttons hidden — rendered at 1260 x 1000, twice the 630 x 500 itch.io asks for, so it stays sharp on a high-DPI screen (the ratio is the one itch.io wants, so nothing is cropped) |
 | Screenshots, 1920 x 1080 | `01-stratos.jpg` … `07-menu.jpg` | upload the first five; they cover a different arena, mode and time of day each |
 | Arena overviews, 1920 x 1080 | `arenas/*.jpg` | the six arenas from the menu's own preview camera — good inside the description, under "Six arenas" |
+| Banner | `page-banner.jpg` | 1920 x 600, the title card wide; replaces the page title (§5) |
+| Page background | `page-background.jpg` | 1920 x 1080, blurred and darkened; set it *fixed*, no repeat (§5) |
 | Animated GIF | *not made yet* | optional, and the one thing that sells a movement shooter better than any still: 4-6 s of sliding, wall-running and a grapple swing, ~800 px wide, under 3 MB |
-| Banner, 1920 x 620 | *not made yet* | optional, only shown on the page's own header |
 
-## 6. Multiplayer in the browser build
+## 7. Multiplayer in the browser build
 
 The browser build ships single player on purpose: a room needs a relay, and itch.io serves static files
 only. Join-by-address still works, so a friend running the Windows build can host and browser players can
@@ -167,7 +203,7 @@ npm run package:web -- --server play.example.com
 That address goes into `<meta name="kinetic-relay">`, the notice in the Multiplayer screen disappears, and
 browser players host and join rooms like the desktop ones.
 
-## 7. Screenshots
+## 8. Screenshots
 
 `tools/run.py` drives a real headless Chrome, so every image in `docs/itch/` is the actual game at
 1920x1080. Gameplay, waiting for the match to be running before the shot (absolute `--shots` seconds are
@@ -220,10 +256,17 @@ JS
 `--after` lands the slow orbit somewhere good, and the scale is per map: 1.9 suits Stratos, 1.6 the
 busier ones. Shoot a few and look at them at 630 x 500, which is the size that actually matters.
 
+The page banner is the same command at `--size 1920x600` with the scale down at 1.5, and the page
+background is an arena overview put through the bundled ffmpeg until it cannot compete with the text:
+
+```
+node_modules/ffmpeg-static/ffmpeg.exe -i docs/itch/arenas/stratos.jpg \n  -vf "scale=1920:1080,boxblur=18:2,eq=brightness=-0.34:saturation=0.60:contrast=0.95" \n  -q:v 4 docs/itch/page-background.jpg
+```
+
 PNG straight out of Chrome is ~2 MB a frame, so the ones kept here are JPEG, re-encoded with the bundled
 ffmpeg: `node_modules/ffmpeg-static/ffmpeg.exe -i shot.png -q:v 3 docs/itch/01-stratos.jpg`.
 
-## 8. Before you publish
+## 9. Before you publish
 
 - [ ] Both builds made from the same commit, version bumped in `package.json`.
 - [ ] Web build played through: one match, pause, settings, end screen.
@@ -231,10 +274,11 @@ ffmpeg: `node_modules/ffmpeg-static/ffmpeg.exe -i shot.png -q:v 3 docs/itch/01-s
 - [ ] The Windows build printed `No Steam in this build (--no-steam).`
 - [ ] The Multiplayer screen in the web build shows the browser notice and the Host button is off.
 - [ ] Cover image, 3+ screenshots, tags, description.
+- [ ] Theme set (§5) — a page left at its default is white.
 - [ ] Page set to **Public** (it starts as a draft, and a draft's Play button only works for you).
 - [ ] Post the link somewhere that plays browser games: r/WebGames, r/itchio, the three.js showcase.
 
-## 9. Later: Steam
+## 10. Later: Steam
 
 The Steam work is on the `feature/steam` branch and `docs/STEAM.md`; none of it is in the way here. The
 Electron build simply has no Steam in it when Rust is not installed, and the web build never had any.
