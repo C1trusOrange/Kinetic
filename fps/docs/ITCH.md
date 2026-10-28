@@ -144,7 +144,7 @@ typeface. Source: <https://github.com/C1trusOrange/Kinetic>
 
 | Asset | File | Notes |
 | --- | --- | --- |
-| Cover image, 630 x 500 | `cover-title.jpg` (the title screen) or `cover-stratos.jpg` (the Stratos spire at sunset) | the card in every list, so pick the one that reads at thumbnail size; `cover-title.jpg` carries the wordmark |
+| Cover image | `cover-title.jpg`, with `cover-foundry.jpg` / `cover-skyline.jpg` as alternates | the card in every list. The game's own title card — logo and tagline over the live arena, menu buttons hidden — rendered at 1260 x 1000, twice the 630 x 500 itch.io asks for, so it stays sharp on a high-DPI screen (the ratio is the one itch.io wants, so nothing is cropped) |
 | Screenshots, 1920 x 1080 | `01-stratos.jpg` … `07-menu.jpg` | upload the first five; they cover a different arena, mode and time of day each |
 | Arena overviews, 1920 x 1080 | `arenas/*.jpg` | the six arenas from the menu's own preview camera — good inside the description, under "Six arenas" |
 | Animated GIF | *not made yet* | optional, and the one thing that sells a movement shooter better than any still: 4-6 s of sliding, wall-running and a grapple swing, ~800 px wide, under 3 MB |
@@ -187,11 +187,38 @@ and the `--wait` expression hides the viewer's debug readout):
 python tools/run.py "tools/viewer.html?kind=map&id=stratos&preview=1&markers=0" --size 1920x1080   --wait "window.__VIEWER_READY__ && (document.getElementById('info').style.display = 'none', true)"   --after 1 --shot arena.png --quiet
 ```
 
-The main menu (the cover image is a crop of it):
+The main menu:
 
 ```
 python tools/run.py "index.html" --size 1920x1080 --timeout 150   --wait "window.__GAME__ && window.__GAME__.state === 'menu'" --after 4 --shot menu.png --quiet
 ```
+
+The cover image is the same menu with its buttons, key hints and "now showing" corner hidden and the logo
+block scaled up, rendered at the cover's own 1260 x 1000. The backdrop map comes from saved settings
+rather than the URL, so the expression sets it and reloads once; the CSS goes in as a stylesheet so a
+re-render cannot undo it:
+
+```
+python tools/run.py "index.html" --size 1260x1000 --timeout 180 --after 11 --shot cover.png --quiet   --wait "$(cat <<'JS'
+(() => {
+  const g = window.__GAME__;
+  if (!g || g.state !== 'menu') return false;
+  if (g.settings.get('map') !== 'stratos') { g.settings.set('map', 'stratos'); location.reload(); return false; }
+  if (!document.getElementById('covercss')) {
+    const st = document.createElement('style');
+    st.id = 'covercss';
+    st.textContent = '.main-nav,.main-foot,.main-right{display:none!important}'
+      + '.main-left{transform:scale(1.9);transform-origin:0 50%}';
+    document.head.appendChild(st);
+  }
+  return true;
+})()
+JS
+)"
+```
+
+`--after` lands the slow orbit somewhere good, and the scale is per map: 1.9 suits Stratos, 1.6 the
+busier ones. Shoot a few and look at them at 630 x 500, which is the size that actually matters.
 
 PNG straight out of Chrome is ~2 MB a frame, so the ones kept here are JPEG, re-encoded with the bundled
 ffmpeg: `node_modules/ffmpeg-static/ffmpeg.exe -i shot.png -q:v 3 docs/itch/01-stratos.jpg`.
