@@ -166,9 +166,11 @@ Images, both in `docs/itch/`:
 
 * **Banner** — `page-banner.jpg` (1920 x 600). It replaces the page title above the description, so the
   page opens on the logo instead of the words "KINETIC".
-* **Background** — `page-background.jpg` (1920 x 1080), the Stratos sunset blurred and darkened so it
-  cannot fight the text. Set it to *fixed*, no repeat. Optional: the flat `#060b13` on its own is already
-  clean, and a background is the first thing to drop if the page starts to feel busy.
+* **Background** — `page-background.jpg` (1920 x 1080), the Stratos sunset darkened with a vignette, with
+  `page-background-foundry.jpg` (the night yard) as an alternate. Set it to *fixed*, no repeat. Do not blur
+  it into mush: the content column covers the middle at 92 % opacity, so all anyone sees is the left and
+  right thirds, and those read better sharp and dark than smeared. Optional: the flat `#060b13` on its own
+  is already clean, and a background is the first thing to drop if the page starts to feel busy.
 
 **Layout.** Leave *Screenshots* on **Auto**. For a page with a game embed that means the single column,
 which is what you want — the embed needs the width. The screenshots then go inside the description, and
@@ -264,7 +266,7 @@ The page banner is the same command at `--size 1920x600` with the scale down at 
 background is an arena overview put through the bundled ffmpeg until it cannot compete with the text:
 
 ```
-node_modules/ffmpeg-static/ffmpeg.exe -i docs/itch/arenas/stratos.jpg \n  -vf "scale=1920:1080,boxblur=18:2,eq=brightness=-0.34:saturation=0.60:contrast=0.95" \n  -q:v 4 docs/itch/page-background.jpg
+node_modules/ffmpeg-static/ffmpeg.exe -i docs/itch/arenas/stratos.jpg \n  -vf "scale=1920:1080,eq=brightness=-0.22:saturation=0.85:contrast=1.05,vignette=PI/4" \n  -q:v 4 docs/itch/page-background.jpg
 ```
 
 PNG straight out of Chrome is ~2 MB a frame, so the ones kept here are JPEG, re-encoded with the bundled
