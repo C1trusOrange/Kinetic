@@ -60,7 +60,11 @@ Then set the theme (§5): a new page is white, and next to the game that reads a
 
 **Embed options** (under the uploads, once the `html` file is marked playable):
 
-* Viewport: **1280 x 720**, *Manually set size*.
+* Viewport: **960 x 540**, *Manually set size*. Not 1280 x 720: the embed's width fixes the width of the
+  whole page column, so a 1280 embed makes every browser narrower than about 1300 CSS px scroll sideways
+  with the right-hand edge cut off — which is most laptops once a sidebar or a little zoom is in play.
+  960 fits a 1024 screen, the game scales itself to whatever frame it is given, and the fullscreen button
+  is there for anyone who wants it full size.
 * **Fullscreen button: on.** Important — in itch.io's frame the browser may refuse pointer lock, and
   fullscreen is how a player gets a proper mouse-captured game. The game detects this and falls back to
   "mouse look while the cursor is over the game", but fullscreen is the good path.
@@ -153,8 +157,8 @@ thing running inside it agree.
 | BG2 Alpha (under *More options*) | `0.92` | lets the background image through a little |
 | Text | `#cfe3f1` | body text |
 | Link | `#3de0ff` | the game's cyan, on links |
-| Buttons | `#3de0ff` | the Download / Donate buttons. If the label on it reads badly, use `#1ea6e6` |
-| Headers | `#ff9a3c` | the game's second accent, the colour of the rule under the logo |
+| Buttons | `#c2661f` | the Download / Run game buttons. itch.io writes the label in **white** whatever colour you pick (`--itchio_button_fg_color` is `#ffffff`), so the button has to be dark enough to carry white text: this darker orange gives about 4:1, where the bright `#ff9a3c` gives 2.1 and the cyan `#3de0ff` only 1.6 |
+| Headers | `#ff9a3c` | the game's second accent, the colour of the rule under the logo. Headers in the same cyan as links works too, but then a link inside a paragraph reads as a heading |
 | Font | **Barlow** | the game's own typeface, and on Google Fonts, which the editor can pull from |
 | Header font | **Barlow Condensed** | what the logo and every heading in the game use |
 
