@@ -1,0 +1,31 @@
+[run_mp] p0 http://127.0.0.1:61550/index.html?vrole=host&code=TDCR
+[run_mp] p1 http://127.0.0.1:61550/index.html?vrole=c1&code=TDCR
+[run_mp] p2 http://127.0.0.1:61550/index.html?vrole=c2&code=TDCR
+[warning] p0: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[warning] p1: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[warning] p2: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[run_mp] screenshot p0 -> tools\out\wb\vote2\s_p0_35s.png
+[run_mp] screenshot p1 -> tools\out\wb\vote2\s_p1_35s.png
+[run_mp] screenshot p2 -> tools\out\wb\vote2\s_p2_35s.png
+[result p0] {
+ "ok": true,
+ "role": "host",
+ "map": "spillway",
+ "timer": 0
+}
+[result p1] {
+ "ok": true,
+ "role": "c1",
+ "map": "spillway",
+ "timer": 0
+}
+[result p2] {
+ "ok": true,
+ "role": "c2",
+ "map": "spillway",
+ "timer": 0
+}
+[run_mp] done: pages=3 wait=ok,ok,ok console_errors=0,0,0 warnings=1,1,1

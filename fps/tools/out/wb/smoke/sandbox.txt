@@ -1,0 +1,239 @@
+[run] http://127.0.0.1:52255/index.html?autotest=1&map=sandbox&bots=7&duration=25&pool=all
+[warning] [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[result] {
+ "done": true,
+ "started": true,
+ "t": 25.17,
+ "frames": 4165,
+ "fps": {
+  "avg": 164.7,
+  "min": 13.7,
+  "max": 169.5
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 105.5,
+  "maxSpeed": 12.05,
+  "minY": -3.3306690738754696e-15,
+  "maxY": 1.9293981374063551,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "airborne": true,
+   "isWallRunning": true,
+   "isCrouching": true,
+   "isGrappling": true,
+   "isSliding": true
+  },
+  "shots": 37,
+  "kills": 0,
+  "deaths": 2,
+  "damageDealt": 0,
+  "damageTaken": 200
+ },
+ "bots": [
+  {
+   "name": "Servo",
+   "alive": true,
+   "kills": 1,
+   "deaths": 0,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "chase",
+   "distance": 107.7,
+   "pos": [
+    10.3,
+    0,
+    14
+   ]
+  },
+  {
+   "name": "Axle",
+   "alive": true,
+   "kills": 3,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "rocket",
+   "state": "chase",
+   "distance": 100.1,
+   "pos": [
+    -11,
+    0,
+    -15.2
+   ]
+  },
+  {
+   "name": "Voltage",
+   "alive": false,
+   "kills": 2,
+   "deaths": 3,
+   "health": 0,
+   "weapon": "pistol",
+   "state": "retreat",
+   "distance": 105.9,
+   "pos": [
+    -2.8,
+    0,
+    -18.9
+   ]
+  },
+  {
+   "name": "Glitch",
+   "alive": true,
+   "kills": 2,
+   "deaths": 0,
+   "health": 59,
+   "weapon": "rocket",
+   "state": "engage",
+   "distance": 101.9,
+   "pos": [
+    -2.2,
+    4.5,
+    4.8
+   ]
+  },
+  {
+   "name": "Rivet",
+   "alive": true,
+   "kills": 1,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "pistol",
+   "state": "engage",
+   "distance": 98.1,
+   "pos": [
+    22.1,
+    0.1,
+    16.7
+   ]
+  },
+  {
+   "name": "Diode",
+   "alive": true,
+   "kills": 2,
+   "deaths": 1,
+   "health": 18,
+   "weapon": "rocket",
+   "state": "retreat",
+   "distance": 130.5,
+   "pos": [
+    -4.4,
+    0,
+    -13.1
+   ]
+  },
+  {
+   "name": "Flux",
+   "alive": true,
+   "kills": 1,
+   "deaths": 2,
+   "health": 76,
+   "weapon": "rifle",
+   "state": "engage",
+   "distance": 110.3,
+   "pos": [
+    -10,
+    0,
+    18.9
+   ]
+  }
+ ],
+ "events": {
+  "damage": 69,
+  "death": 12,
+  "spawn": 19,
+  "pickup": 7,
+  "fire": 228
+ },
+ "renderer": {
+  "calls": 257,
+  "triangles": 80549,
+  "geometries": 662,
+  "textures": 162,
+  "programs": 78,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 1,
+   "capped": 1,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 4107
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "rescues": 0
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=1

@@ -1,0 +1,123 @@
+[run] http://127.0.0.1:64339/index.html?autotest=1&map=spillway&bots=0&duration=3&scenario=tools/out/wb/sc_holes.js
+[result] {
+ "done": true,
+ "started": true,
+ "t": 3.17,
+ "frames": 578,
+ "fps": {
+  "avg": 163.6,
+  "min": 11,
+  "max": 169.5
+ },
+ "errors": [],
+ "map": "spillway",
+ "player": {
+  "distance": 0,
+  "maxSpeed": 0,
+  "minY": 4.5,
+  "maxY": 4.5,
+  "states": {
+   "onGround": true
+  },
+  "shots": 0,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 0
+ },
+ "bots": [],
+ "events": {
+  "damage": 0,
+  "death": 0,
+  "spawn": 1,
+  "pickup": 0,
+  "fire": 0
+ },
+ "renderer": {
+  "calls": 190,
+  "triangles": 67935,
+  "geometries": 611,
+  "textures": 178,
+  "programs": 74,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 1,
+   "capped": 0,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 477
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "holes": 0,
+  "sample": []
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=0

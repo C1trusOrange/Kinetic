@@ -1,0 +1,101 @@
+[run_mp] p0 http://127.0.0.1:50010/index.html?vrole=host&code=VHGF
+[run_mp] p1 http://127.0.0.1:50010/index.html?vrole=c1&code=VHGF
+[run_mp] p2 http://127.0.0.1:50010/index.html?vrole=c2&code=VHGF
+[warning] p0: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[warning] p1: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[warning] p2: [world] map 'foundry' has 1 warning(s):
+ - 800 solids (budget ~700)
+[run_mp] screenshot p0 -> tools\out\wb\vote\s_p0_7s.png
+[run_mp] screenshot p1 -> tools\out\wb\vote\s_p1_7s.png
+[run_mp] screenshot p2 -> tools\out\wb\vote\s_p2_7s.png
+[run_mp] screenshot p0 -> tools\out\wb\vote\s_p0_20s.png
+[run_mp] screenshot p1 -> tools\out\wb\vote\s_p1_20s.png
+[run_mp] screenshot p2 -> tools\out\wb\vote\s_p2_20s.png
+[run_mp] screenshot p0 -> tools\out\wb\vote\s_p0_35s.png
+[run_mp] screenshot p1 -> tools\out\wb\vote\s_p1_35s.png
+[run_mp] screenshot p2 -> tools\out\wb\vote\s_p2_35s.png
+[result p0] {
+ "ok": true,
+ "role": "host",
+ "map": "aerie",
+ "steps": {
+  "setup": {
+   "screen": "setup",
+   "toggle": true,
+   "voting": true,
+   "summary": "MAP BAN VOTE \u00b7 FFA \u00b7 7 BOTS \u00b7 NORMAL \u00b7 25 FRAGS \u00b7 10 MIN \u00b7 ARSENAL: BALANCED \u00b7 LOADOUTS: 3 SLOTS"
+  },
+  "lobby": {
+   "rules": "Map: ban vote before each matchFree for all25 kills10 min7 bots \u00b7 normal",
+   "sub": "Room VHGF \u00b7 Map vote \u00b7 Free for all"
+  },
+  "voting": {
+   "status": "1 of 3 players banned \u00b7 your ban: Foundry (click it again to take it back)",
+   "secs": "20",
+   "end": true
+  },
+  "result": {
+   "sub": "Stratos and Foundry are out",
+   "status": "Next map: Aerie",
+   "tags": [
+    "Banned \u00b7 1 ban",
+    "0 bans",
+    "0 bans",
+    "Banned \u00b7 1 ban",
+    "Next map",
+    "0 bans"
+   ]
+  }
+ }
+}
+[result p1] {
+ "ok": true,
+ "role": "c1",
+ "map": "aerie",
+ "steps": {
+  "voting": {
+   "status": "1 of 3 players banned \u00b7 your ban: Stratos (click it again to take it back)",
+   "secs": "19",
+   "end": false
+  },
+  "result": {
+   "sub": "Stratos and Foundry are out",
+   "status": "Next map: Aerie",
+   "tags": [
+    "Banned \u00b7 1 ban",
+    "0 bans",
+    "0 bans",
+    "Banned \u00b7 1 ban",
+    "Next map",
+    "0 bans"
+   ]
+  }
+ }
+}
+[result p2] {
+ "ok": true,
+ "role": "c2",
+ "map": "aerie",
+ "steps": {
+  "voting": {
+   "status": "0 of 3 players banned \u00b7 click a map to ban it",
+   "secs": "20",
+   "end": false
+  },
+  "result": {
+   "sub": "Stratos and Foundry are out",
+   "status": "Next map: Aerie",
+   "tags": [
+    "Banned \u00b7 1 ban",
+    "0 bans",
+    "0 bans",
+    "Banned \u00b7 1 ban",
+    "Next map",
+    "0 bans"
+   ]
+  }
+ }
+}
+[run_mp] done: pages=3 wait=ok,ok,ok console_errors=0,0,0 warnings=1,1,1

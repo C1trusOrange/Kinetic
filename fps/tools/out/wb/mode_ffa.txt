@@ -1,0 +1,234 @@
+[run] http://127.0.0.1:60804/index.html?autotest=1&map=spillway&bots=7&mode=ffa&duration=30
+[result] {
+ "done": true,
+ "started": true,
+ "t": 30.19,
+ "frames": 1858,
+ "fps": {
+  "avg": 63.6,
+  "min": 23.1,
+  "max": 169.5
+ },
+ "errors": [],
+ "map": "spillway",
+ "player": {
+  "distance": 107.1,
+  "maxSpeed": 14.07,
+  "minY": -2.5999999999999996,
+  "maxY": 7.411661916636401,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "airborne": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "isGrappling": true,
+   "isMantling": true
+  },
+  "shots": 33,
+  "kills": 0,
+  "deaths": 1,
+  "damageDealt": 0,
+  "damageTaken": 100.00000000000001
+ },
+ "bots": [
+  {
+   "name": "Glitch",
+   "alive": true,
+   "kills": 1,
+   "deaths": 0,
+   "health": 8,
+   "weapon": "smg",
+   "state": "retreat",
+   "distance": 199.5,
+   "pos": [
+    -25.5,
+    1.7,
+    -18.4
+   ]
+  },
+  {
+   "name": "Sprocket",
+   "alive": true,
+   "kills": 1,
+   "deaths": 1,
+   "health": 100,
+   "weapon": "bow",
+   "state": "engage",
+   "distance": 191.3,
+   "pos": [
+    -19.3,
+    4.5,
+    -2.2
+   ]
+  },
+  {
+   "name": "Byte",
+   "alive": true,
+   "kills": 2,
+   "deaths": 1,
+   "health": 59,
+   "weapon": "rifle",
+   "state": "engage",
+   "distance": 161.1,
+   "pos": [
+    27.5,
+    9,
+    -35.3
+   ]
+  },
+  {
+   "name": "Voltage",
+   "alive": true,
+   "kills": 2,
+   "deaths": 1,
+   "health": 6,
+   "weapon": "rifle",
+   "state": "retreat",
+   "distance": 145.2,
+   "pos": [
+    -23.3,
+    0,
+    -15.3
+   ]
+  },
+  {
+   "name": "Axle",
+   "alive": true,
+   "kills": 0,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "bow",
+   "state": "roam",
+   "distance": 155.9,
+   "pos": [
+    -26.8,
+    -2.6,
+    31
+   ]
+  },
+  {
+   "name": "Gasket",
+   "alive": true,
+   "kills": 2,
+   "deaths": 2,
+   "health": 52,
+   "weapon": "pistol",
+   "state": "engage",
+   "distance": 149.2,
+   "pos": [
+    38.9,
+    5.6,
+    -23.1
+   ]
+  },
+  {
+   "name": "Tesla",
+   "alive": true,
+   "kills": 1,
+   "deaths": 1,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "chase",
+   "distance": 124,
+   "pos": [
+    -1.6,
+    0,
+    -6.8
+   ]
+  }
+ ],
+ "events": {
+  "damage": 68,
+  "death": 10,
+  "spawn": 17,
+  "pickup": 6,
+  "fire": 152
+ },
+ "renderer": {
+  "calls": 202,
+  "triangles": 95215,
+  "geometries": 703,
+  "textures": 190,
+  "programs": 79,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 0,
+   "capped": 0,
+   "maxRun": 0,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 1807
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "rescues": 0
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=0

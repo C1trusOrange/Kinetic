@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../../vendor/three/build/three.module.js","three/addons/":"../../../vendor/three/examples/jsm/"}}</script>
+<script type="module">
+const out = { ok: true, fails: [] };
+const check = (name, cond, info) => { if (!cond) { out.ok = false; out.fails.push(name + (info !== undefined ? ' :: ' + JSON.stringify(info) : '')); } };
+try {
+  const L = await import('../../../src/weapons/Loadout.js');
+  const D = await import('../../../src/weapons/WeaponDefs.js');
+  const B = await import('../../../src/ai/BotConfig.js');
+  check('LOADOUT_IDS excludes sniper', !D.LOADOUT_IDS.includes('sniper'), D.LOADOUT_IDS);
+  const p = L.sanitizePool({ weapons: ['pistol', 'rifle', 'sniper'], slots: 3 });
+  check('pool drops sniper', JSON.stringify(p.weapons) === JSON.stringify(['pistol', 'rifle']), p);
+  const all = L.sanitizePool({ weapons: D.WEAPON_ORDER });
+  check('pool all = loadout ids', JSON.stringify(all.weapons) === JSON.stringify(D.LOADOUT_IDS), all);
+  const onlySniper = L.sanitizePool({ weapons: ['sniper'] });
+  check('pool sniper-only -> all loadout ids', onlySniper.weapons.length === D.LOADOUT_IDS.length, onlySniper);
+  const k = L.sanitizePick('pistol,sniper,smg:sniper');
+  check('pick drops sniper', JSON.stringify(k) === JSON.stringify({ weapons: ['pistol', 'smg'], primary: 'smg' }), k);
+  const r = L.resolveLoadout(L.DEFAULT_POOL, { weapons: ['sniper', 'rail'], primary: 'sniper' });
+  check('resolve without sniper', !r.weapons.includes('sniper') && r.primary === 'rail', r);
+  const esc = L.sanitizeLoadout(L.escalationLoadout('sniper'));
+  check('escalation keeps sniper', esc.primary === 'sniper' && esc.weapons.includes('pistol'), esc);
+  const host = L.sanitizeLoadout({ weapons: ['rifle', 'sniper'], primary: 'sniper', ammo: 'full' });
+  check('explicit loadout keeps sniper', host.primary === 'sniper' && host.ammo === 'full', host);
+  check('arsenal excludes sniper', !B.ARSENAL_IDS.includes('sniper') && !('sniper' in B.sanitizeArsenal({ sniper: 'common' })), B.ARSENAL_IDS);
+  for (let i = 0; i < 200; i++) if (B.pickArsenalWeapon(B.DEFAULT_ARSENAL) === 'sniper') { check('arsenal never picks sniper', false); break; }
+  check('padDesire sniper', B.padDesire(B.sanitizeArsenal(B.DEFAULT_ARSENAL), 'sniper') === 1);
+  check('MAX_SLOTS', L.MAX_SLOTS === Math.min(9, D.LOADOUT_IDS.length), L.MAX_SLOTS);
+  const sn = D.WEAPONS.sniper;
+  check('sniper numbers', sn.fireRate === 0.8 && sn.reserveStart === 5 && sn.reserveMax === 10 && sn.magSize === 5);
+} catch (e) { out.ok = false; out.fails.push('threw ' + e.stack); }
+window.__UNIT__ = out; window.__UNIT__.done = true;
+</script>

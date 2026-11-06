@@ -1,0 +1,408 @@
+[run_mp] p0 http://127.0.0.1:49185/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/duel.js&net=host&room=QHXN&players=2&map=sandbox&bots=0&mode=ffa&duration=26
+[run_mp] p1 http://127.0.0.1:49185/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/duel.js&net=join&room=QHXN&name=C1&duration=26
+[warning] p0: [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[warning] p1: [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[result p0] {
+ "done": true,
+ "started": true,
+ "t": 26.35,
+ "frames": 4384,
+ "fps": {
+  "avg": 165.1,
+  "min": 10.4,
+  "max": 526.3
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 39,
+  "maxSpeed": 6.2,
+  "minY": 4.5,
+  "maxY": 4.5,
+  "states": {
+   "onGround": true
+  },
+  "shots": 37,
+  "kills": 2,
+  "deaths": 1,
+  "damageDealt": 200,
+  "damageTaken": 178.52
+ },
+ "bots": [],
+ "events": {
+  "damage": 22,
+  "death": 3,
+  "spawn": 4,
+  "pickup": 0,
+  "fire": 73
+ },
+ "renderer": {
+  "calls": 118,
+  "triangles": 33043,
+  "geometries": 641,
+  "textures": 145,
+  "programs": 85,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 3,
+   "capped": 2,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 4260
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "host",
+  "peer": 0,
+  "entityId": 1,
+  "code": "QHXN",
+  "epoch": 1,
+  "build": "66846b00ec7c",
+  "phase": "playing",
+  "simHz": 164.9,
+  "hostFps": 164.8,
+  "json": {
+   "in": 121,
+   "out": 222,
+   "bytesOut": 33145
+  },
+  "events": {
+   "in": {},
+   "out": {
+    "dmg": 22,
+    "death": 3,
+    "spawn": 2
+   }
+  },
+  "custom": {
+   "ars": {
+    "exec": {},
+    "rejected": {}
+   }
+  },
+  "rtt": {
+   "smoothed": 0,
+   "p95": 0
+  },
+  "offsetJitterMs": 0,
+  "transport": {
+   "packetsIn": 1427,
+   "packetsOut": 1756,
+   "bytesIn": 94091,
+   "bytesOut": 187401,
+   "dropped": 0,
+   "reconnects": 0
+  },
+  "fx": {
+   "captured": 114,
+   "replayed": 112,
+   "dropped": 0,
+   "late": 0,
+   "batches": 40
+  },
+  "host": {
+   "statesIn": 1319,
+   "statesBad": 0,
+   "snapsOut": 1606,
+   "snapBytes": 153464,
+   "snapMax": 106,
+   "claims": {
+    "in": 10,
+    "applied": 10,
+    "rejected": {}
+   },
+   "fires": 36,
+   "grants": 0,
+   "impulses": 0,
+   "peers": [
+    {
+     "peer": 1,
+     "name": "C1",
+     "ping": 3,
+     "jitterP95": 1,
+     "lagP95": 2,
+     "fps": 165,
+     "snapHz": 60,
+     "stateLagP95": 1.6,
+     "inMatch": true,
+     "entityId": 2,
+     "smoothDelayMs": 28.7
+    }
+   ]
+  },
+  "closed": null
+ },
+ "custom": {
+  "rescues": 0,
+  "duel": {
+   "fired": {
+    "A": 0,
+    "B": 36
+   },
+   "predicted": {
+    "A": 0,
+    "B": 0
+   },
+   "dealt": {
+    "A": 0,
+    "B": 11
+   },
+   "taken": {
+    "A": 10,
+    "B": 0
+   },
+   "deaths": 1,
+   "kills": 2,
+   "tagFrames": 2872,
+   "tagShown": 2846
+  }
+ },
+ "entities": [
+  {
+   "id": 1,
+   "name": "Host",
+   "isBot": false,
+   "isHuman": true,
+   "team": 1,
+   "kills": 2,
+   "deaths": 1,
+   "alive": true
+  },
+  {
+   "id": 2,
+   "name": "C1",
+   "isBot": false,
+   "isHuman": true,
+   "team": 2,
+   "kills": 1,
+   "deaths": 2,
+   "alive": false
+  }
+ ],
+ "state": "playing",
+ "match": {
+  "phase": "live",
+  "over": false,
+  "winnerId": 0,
+  "timeLeft": null
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[result p1] {
+ "done": true,
+ "started": true,
+ "t": 26.29,
+ "frames": 4372,
+ "fps": {
+  "avg": 165.2,
+  "min": 17.7,
+  "max": 526.3
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 38.8,
+  "maxSpeed": 6.2,
+  "minY": -5.551115123125783e-17,
+  "maxY": 4.5,
+  "states": {
+   "onGround": true
+  },
+  "shots": 36,
+  "kills": 1,
+  "deaths": 2,
+  "damageDealt": 178.52,
+  "damageTaken": 200.01
+ },
+ "bots": [],
+ "events": {
+  "damage": 22,
+  "death": 3,
+  "spawn": 3,
+  "pickup": 0,
+  "fire": 73
+ },
+ "renderer": {
+  "calls": 94,
+  "triangles": 31793,
+  "geometries": 641,
+  "textures": 144,
+  "programs": 85,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 4,
+   "capped": 4,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 4263
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "client",
+  "peer": 1,
+  "entityId": 2,
+  "code": "QHXN",
+  "epoch": 1,
+  "build": "66846b00ec7c",
+  "phase": "playing",
+  "simHz": 164.9,
+  "hostFps": 164.9,
+  "json": {
+   "in": 220,
+   "out": 121,
+   "bytesOut": 11785
+  },
+  "events": {
+   "in": {
+    "dmg": 22,
+    "death": 3,
+    "spawn": 2
+   },
+   "out": {}
+  },
+  "custom": {
+   "ars": {
+    "sent": {},
+    "refused": {},
+    "replicatedMax": 0,
+    "predictedMax": 0
+   }
+  },
+  "rtt": {
+   "smoothed": 3,
+   "p95": 1.8
+  },
+  "offsetJitterMs": 0.09,
+  "transport": {
+   "packetsIn": 1754,
+   "packetsOut": 1427,
+   "bytesIn": 186469,
+   "bytesOut": 94091,
+   "dropped": 0,
+   "reconnects": 0
+  },
+  "fx": {
+   "captured": 112,
+   "replayed": 114,
+   "dropped": 0,
+   "late": 0,
+   "batches": 39
+  },
+  "client": {
+   "snapsIn": 1605,
+   "stale": 0,
+   "snapHzEff": 61.9,
+   "snapHz": 60,
+   "lagP95": 2,
+   "jitter": 1.4,
+   "interpDelayMs": {
+    "avg": 29.1,
+    "max": 30.3,
+    "final": 28.9
+   },
+   "statesOut": 1319,
+   "avatars": 1,
+   "inMatchEpoch": 1,
+   "claims": {
+    "sent": 10,
+    "applied": 10,
+    "rejected": {},
+    "ghost": 0
+   },
+   "grantAck": 0
+  },
+  "closed": null
+ },
+ "custom": {
+  "rescues": 0,
+  "duel": {
+   "fired": {
+    "A": 36,
+    "B": 0
+   },
+   "predicted": {
+    "A": 10,
+    "B": 0
+   },
+   "dealt": {
+    "A": 10,
+    "B": 0
+   },
+   "taken": {
+    "A": 0,
+    "B": 11
+   },
+   "deaths": 2,
+   "kills": 1,
+   "tagFrames": 2869,
+   "tagShown": 2863
+  }
+ },
+ "entities": [
+  {
+   "id": 2,
+   "name": "C1",
+   "isBot": false,
+   "isHuman": true,
+   "team": 2,
+   "kills": 1,
+   "deaths": 2,
+   "alive": false
+  },
+  {
+   "id": 1,
+   "name": "Host",
+   "isBot": false,
+   "isHuman": true,
+   "team": 1,
+   "kills": 2,
+   "deaths": 1,
+   "alive": true
+  }
+ ],
+ "state": "playing",
+ "match": {
+  "phase": "live",
+  "over": false,
+  "winnerId": 0,
+  "timeLeft": null
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run_mp] merged autotest reports:
+  p0: ok=True map=sandbox t=26.35 s fps avg=165.1 min=10.4 page_errors=0 console_errors=0 player k/d=2/1 bots=0 done_at=32.81 s
+  p1: ok=True map=sandbox t=26.29 s fps avg=165.2 min=17.7 page_errors=0 console_errors=0 player k/d=1/2 bots=0 done_at=32.81 s
+[run_mp] reports ok: 2/2
+[run_mp] done: pages=2 wait=ok,ok console_errors=0,0 warnings=1,1

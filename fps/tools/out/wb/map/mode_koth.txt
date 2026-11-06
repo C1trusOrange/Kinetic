@@ -1,0 +1,234 @@
+[run] http://127.0.0.1:63067/index.html?autotest=1&map=spillway&bots=7&mode=koth&duration=40
+[result] {
+ "done": true,
+ "started": true,
+ "t": 40.08,
+ "frames": 6635,
+ "fps": {
+  "avg": 164.8,
+  "min": 18.4,
+  "max": 169.5
+ },
+ "errors": [],
+ "map": "spillway",
+ "player": {
+  "distance": 67.3,
+  "maxSpeed": 12.01,
+  "minY": 8.999999999999996,
+  "maxY": 11.059999999999997,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "airborne": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "isGrappling": true,
+   "isMantling": true
+  },
+  "shots": 42,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 10.052962343092993
+ },
+ "bots": [
+  {
+   "name": "Torque",
+   "alive": true,
+   "kills": 1,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "pistol",
+   "state": "roam",
+   "distance": 179.6,
+   "pos": [
+    -32,
+    0,
+    18.5
+   ]
+  },
+  {
+   "name": "Glitch",
+   "alive": true,
+   "kills": 3,
+   "deaths": 1,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "roam",
+   "distance": 181.8,
+   "pos": [
+    2,
+    0,
+    -23.1
+   ]
+  },
+  {
+   "name": "Cog",
+   "alive": true,
+   "kills": 0,
+   "deaths": 1,
+   "health": 54,
+   "weapon": "bow",
+   "state": "engage",
+   "distance": 260.3,
+   "pos": [
+    39.3,
+    4.5,
+    -20.1
+   ]
+  },
+  {
+   "name": "Servo",
+   "alive": true,
+   "kills": 0,
+   "deaths": 2,
+   "health": 56,
+   "weapon": "smg",
+   "state": "engage",
+   "distance": 221.4,
+   "pos": [
+    32.6,
+    9.1,
+    -39.6
+   ]
+  },
+  {
+   "name": "Gasket",
+   "alive": true,
+   "kills": 2,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "roam",
+   "distance": 176.5,
+   "pos": [
+    -19.6,
+    0,
+    -0.9
+   ]
+  },
+  {
+   "name": "Piston",
+   "alive": true,
+   "kills": 2,
+   "deaths": 1,
+   "health": 50,
+   "weapon": "rifle",
+   "state": "collect",
+   "distance": 162.3,
+   "pos": [
+    -22.4,
+    2.1,
+    -23
+   ]
+  },
+  {
+   "name": "Diode",
+   "alive": true,
+   "kills": 1,
+   "deaths": 0,
+   "health": 44,
+   "weapon": "shotgun",
+   "state": "engage",
+   "distance": 279,
+   "pos": [
+    5.8,
+    0,
+    -24.7
+   ]
+  }
+ ],
+ "events": {
+  "damage": 64,
+  "death": 9,
+  "spawn": 17,
+  "pickup": 6,
+  "fire": 153
+ },
+ "renderer": {
+  "calls": 188,
+  "triangles": 87027,
+  "geometries": 708,
+  "textures": 186,
+  "programs": 81,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 2,
+   "capped": 1,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 6581
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "rescues": 0
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=0

@@ -1,0 +1,81 @@
+[mp_check] move: 3 page(s), room GHDX
+  p0 (host) sees 2: n=554 mean=0.012 p95=0.044 max=0.108 m (limits p95 0.2, max 0.6)
+  p0 (host) sees 3: n=493 mean=0.032 p95=0.116 max=0.287 m (limits p95 0.2, max 0.6)
+  p1 (client) sees 1: n=553 mean=0.008 p95=0.035 max=0.096 m (limits p95 0.15, max 0.8)
+  p1 (client) sees 3: n=492 mean=0.035 p95=0.141 max=0.306 m (limits p95 0.15, max 0.8)
+  p2 (client) sees 1: n=553 mean=0.009 p95=0.032 max=0.097 m (limits p95 0.15, max 0.8)
+  p2 (client) sees 2: n=553 mean=0.016 p95=0.050 max=0.190 m (limits p95 0.15, max 0.8)
+  p1 snapshots 62 Hz (want >= 54.0), interp delay {'avg': 28.8, 'max': 37.6, 'final': 28.8}, lag p95 1.9 ms, jitter 1.2 ms
+  p2 snapshots 61.6 Hz (want >= 54.0), interp delay {'avg': 28.7, 'max': 29.1, 'final': 29.1}, lag p95 2.2 ms, jitter 1.2 ms
+  host simHz 164.8
+[mp_check] OK
+[mp_check] smoke: 3 page(s), room QHLV
+  p0 live +0 ms vs host
+  p1 live +0 ms vs host
+  p2 live +1 ms vs host
+  match 1: winnerId {5}
+  match 2: winnerId {0}
+  p0 phases ['connecting', 'lobby', 'loading', 'playing', 'ended', 'loading', 'playing', 'ended', 'lobby']
+  p1 phases ['connecting', 'lobby', 'loading', 'playing', 'ended', 'loading', 'playing', 'ended', 'lobby']
+  p2 phases ['connecting', 'loading', 'playing', 'ended', 'loading', 'playing', 'ended', 'lobby']
+[mp_check] OK
+[mp_check] hostloop: 2 page(s), room DBBW
+  host hidden 4.99 s (host time), game time advanced 4.99 s, 313 samples
+  bots moved 59.3 m while the host was hidden
+  client received 62.4 snapshots/s while the host was hidden
+  host hitch 400 ms: game time +0.250 s at the first frame after (real 0.403 s)
+  next 15.6 ms after the hitch: 4 frames, game time +16.8 ms
+  host soft drops: now 0, ever False
+  client interp delay 5 s after its freeze: 49.5 ms
+[mp_check] OK
+[mp_check] session: 4 page(s), room NMHC
+  p3 refused: build (closed: None)
+  soft drop 2503 ms after the freeze began (deaths 0)
+  restored 26 ms after the freeze ended
+  p1 saw 3 hidden at [[3, 16972]] and visible at [[3, 18509]]
+[mp_check] OK
+[mp_check] duel: 2 page(s), room QHXN
+  phase A (client shoots): fired 36, predicted hits 10, host applied 10 rejected {}; host took 10 damage events; client echoes 10 ghosts 0
+  phase B (host shoots): host dealt 11 damage events, client took 11
+  kills host 2 client 1, deaths host 1 client 2
+  host: name tag of the other player shown in 2846 of 2872 frames
+  client: name tag of the other player shown in 2863 of 2869 frames
+[mp_check] OK
+[mp_check] latejoin: 3 page(s), room KMLX
+  late page: begin 24513, deploy sent 25022, spawn 25034, damage before deploy 0, id clashes 0
+  host board {1: (0, 1), 2: (0, 1), 3: (2, 1), 4: (3, 1), 5: (0, 1)}, late board {5: (0, 1), 1: (0, 1), 2: (0, 1), 3: (2, 1), 4: (3, 1)}
+[mp_check] OK
+[mp_check] arsenal: 2 page(s), room JNTH
+  client sent {'rocket': 4, 'nade': 4, 'gale': 3}, refused {}, replicated max 2, predicted max 1
+  host executed {'rocket': 4, 'nade': 4, 'gale': 3}, rejected {}
+  host took {'rocket': 2, 'grenade': 2, 'gale': 1, 'splat': 1}, shoved 1 (max 9.440427275243128 m/s), deaths 0
+  client took {'rocket': 2}, impulses 1, deaths 0
+[mp_check] OK
+[mp_check] weapons2: 2 page(s), room ZLPN
+  client sent {'arrow': 4}, refused {}, replicated max 1, predicted max 1
+  host executed {'arrow': 4}, rejected {}
+  host took {'bow': 4, 'arc': 72, 'glock': 18, 'drum': 50, 'sword': 7} (max tick {'bow': 170, 'arc': 7.5, 'glock': 15, 'drum': 2.6, 'sword': 100}), deaths 0
+  client took {'bow': 4} (max tick {'bow': 170}), deaths 0
+[mp_check] OK
+[mp_check] mapban: 3 page(s), room HBJR
+  p0 (host): votes seen=2 bans=['foundry'] result={'banned': ['foundry', 'skyline'], 'map': 'aerie', 'tally': {'foundry': 2, 'skyline': 1, 'ruins': 0, 'stratos': 0, 'aerie': 0, 'spillway': 0}} closed after 2226 ms, match map aerie, phases ['connecting', 'lobby', 'vote', 'lobby', 'vote', 'loading', 'playing']
+  p1 (client): votes seen=2 bans=['foundry'] result={'banned': ['foundry', 'skyline'], 'map': 'aerie', 'tally': {'foundry': 2, 'skyline': 1, 'ruins': 0, 'stratos': 0, 'aerie': 0, 'spillway': 0}} closed after 2225 ms, match map aerie, phases ['connecting', 'lobby', 'vote', 'lobby', 'vote', 'loading', 'playing']
+  p2 (client): votes seen=2 bans=['ruins', 'skyline'] result={'banned': ['foundry', 'skyline'], 'map': 'aerie', 'tally': {'foundry': 2, 'skyline': 1, 'ruins': 0, 'stratos': 0, 'aerie': 0, 'spillway': 0}} closed after 2226 ms, match map aerie, phases ['connecting', 'lobby', 'vote', 'lobby', 'vote', 'loading', 'playing']
+[mp_check] OK
+[mp_check] koth: 2 page(s), room WHMW
+  lobby (host) [['Host', 1, True], ['C1', 1, True]], lobby (client) [['Host', 1, True], ['C1', 1, True]]
+  teams at the start: host [['Host', 1], ['C1', 1]], client [['C1', 1], ['Host', 1]]
+  client hill events {'hill:move': 1, 'hill:capture': 2, 'hill:score': 2}, samples host 87 client 87
+  client vs host hill mismatches: 0
+[mp_check] OK
+[mp_check] escalation: 2 page(s), room WDGJ
+  staged kills 7, host view of the client [3, 1], client own [3, 1], client HUD (chip, pips) [3, 1], client weapon rifle
+  client events [['kill', 0, 1, 2], ['tier', 1, 1], ['kill', 1, 1, 2], ['tier', 2, 1], ['kill', 2, 1, 2], ['tier', 3, 1], ['kill', 3, 1, 2]]
+[mp_check] OK
+[mp_check] menu: 1 page(s), room NWWR
+  wrongKey: The online server did not accept your host key. Check it under Host a game > Online server.
+  noKey: This online server needs a host key: enter it under Host a game > Online server.
+  lobby: Friends: Multiplayer ? Join, address 127.0.0.1:60609, code CCZVOn the online server: no port forwarding needed.
+[mp_check] OK
+[run_all] failed suites: 0
+exit 0

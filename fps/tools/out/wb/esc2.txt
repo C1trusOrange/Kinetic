@@ -1,0 +1,270 @@
+[run] http://127.0.0.1:56063/index.html?autotest=1&map=sandbox&bots=7&mode=escalation&duration=60&scenario=tools/out/wb/sc_esc2.js
+[warning] [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[result] {
+ "done": true,
+ "started": true,
+ "t": 60.01,
+ "frames": 9909,
+ "fps": {
+  "avg": 164.8,
+  "min": 18.3,
+  "max": 169.5
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 0,
+  "maxSpeed": 0,
+  "minY": -5.551115123125783e-17,
+  "maxY": 7.1,
+  "states": {
+   "onGround": true
+  },
+  "shots": 0,
+  "kills": 0,
+  "deaths": 2,
+  "damageDealt": 0,
+  "damageTaken": 200
+ },
+ "bots": [
+  {
+   "name": "Sprocket",
+   "alive": false,
+   "kills": 5,
+   "deaths": 4,
+   "health": 0,
+   "weapon": "shotgun",
+   "state": "engage",
+   "distance": 308.5,
+   "pos": [
+    -5.7,
+    0,
+    9.1
+   ]
+  },
+  {
+   "name": "Byte",
+   "alive": true,
+   "kills": 2,
+   "deaths": 2,
+   "health": 100,
+   "weapon": "smg",
+   "state": "chase",
+   "distance": 288.4,
+   "pos": [
+    -6.6,
+    0,
+    11.5
+   ]
+  },
+  {
+   "name": "Voltage",
+   "alive": true,
+   "kills": 5,
+   "deaths": 3,
+   "health": 35,
+   "weapon": "shotgun",
+   "state": "engage",
+   "distance": 303.2,
+   "pos": [
+    -6.7,
+    0.6,
+    12.8
+   ]
+  },
+  {
+   "name": "Glitch",
+   "alive": false,
+   "kills": 6,
+   "deaths": 6,
+   "health": 0,
+   "weapon": "rifle",
+   "state": "retreat",
+   "distance": 253.7,
+   "pos": [
+    -1.4,
+    1.7,
+    16
+   ]
+  },
+  {
+   "name": "Nimbus",
+   "alive": true,
+   "kills": 1,
+   "deaths": 5,
+   "health": 100,
+   "weapon": "pistol",
+   "state": "chase",
+   "distance": 252.8,
+   "pos": [
+    7.8,
+    0,
+    7.7
+   ]
+  },
+  {
+   "name": "Servo",
+   "alive": true,
+   "kills": 6,
+   "deaths": 3,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "engage",
+   "distance": 307.4,
+   "pos": [
+    -7.9,
+    0,
+    -16.6
+   ]
+  },
+  {
+   "name": "Rivet",
+   "alive": true,
+   "kills": 4,
+   "deaths": 4,
+   "health": 100,
+   "weapon": "shotgun",
+   "state": "engage",
+   "distance": 271.7,
+   "pos": [
+    12.5,
+    0,
+    8.5
+   ]
+  }
+ ],
+ "events": {
+  "damage": 245,
+  "death": 29,
+  "spawn": 35,
+  "pickup": 10,
+  "fire": 448
+ },
+ "renderer": {
+  "calls": 250,
+  "triangles": 76101,
+  "geometries": 657,
+  "textures": 162,
+  "programs": 78,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 3,
+   "capped": 2,
+   "maxRun": 2,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 9875
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "promos": 13,
+  "counted": 16,
+  "bad": [],
+  "log": [
+   "11.7 Rivet kill 1/2 t0",
+   "13.1 Glitch tier up -> 1 (kill)",
+   "16.4 Sprocket tier up -> 1 (kill)",
+   "16.9 Voltage tier up -> 1 (kill)",
+   "19.5 Voltage kill 1/2 t1",
+   "24.8 Servo tier up -> 1 (kill)",
+   "27.6 Servo kill 1/2 t1",
+   "29.7 Glitch kill 1/2 t1",
+   "30.6 Glitch tier up -> 2 (kill)",
+   "32.0 Sprocket kill 1/2 t1",
+   "34.5 Glitch kill 1/2 t2",
+   "35.2 Nimbus kill 1/2 t0",
+   "37.4 Rivet tier up -> 1 (kill)",
+   "37.8 Byte kill 1/2 t0",
+   "40.6 Rivet kill 1/2 t1",
+   "43.7 Sprocket tier up -> 2 (kill)",
+   "43.9 Servo tier up -> 2 (kill)",
+   "44.0 Rivet tier up -> 2 (kill)",
+   "46.8 Voltage tier up -> 2 (kill)",
+   "50.3 Servo kill 1/2 t2",
+   "52.8 Servo tier up -> 3 (kill)",
+   "52.9 Byte tier up -> 1 (kill)",
+   "54.0 Sprocket kill 1/2 t2",
+   "57.6 Glitch tier up -> 3 (kill)",
+   "59.0 Voltage kill 1/2 t2"
+  ],
+  "tiers": [
+   "Player:0/0",
+   "Sprocket:2/1",
+   "Byte:1/0",
+   "Voltage:2/1",
+   "Glitch:3/0",
+   "Nimbus:0/1",
+   "Servo:3/0",
+   "Rivet:2/0"
+  ]
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol"
+   ],
+   "primary": "pistol",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=1

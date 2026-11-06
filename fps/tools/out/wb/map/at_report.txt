@@ -1,0 +1,264 @@
+[run] http://127.0.0.1:64357/index.html?autotest=1&map=spillway&bots=9&duration=60
+[result] {
+ "done": true,
+ "started": true,
+ "t": 60.03,
+ "frames": 9925,
+ "fps": {
+  "avg": 164.9,
+  "min": 15.1,
+  "max": 172.4
+ },
+ "errors": [],
+ "map": "spillway",
+ "player": {
+  "distance": 125.4,
+  "maxSpeed": 12.45,
+  "minY": -15.942160269969529,
+  "maxY": 12.104999999999999,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "isMantling": true,
+   "airborne": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "isWallRunning": true
+  },
+  "shots": 37,
+  "kills": 0,
+  "deaths": 2,
+  "damageDealt": 0,
+  "damageTaken": 100
+ },
+ "bots": [
+  {
+   "name": "Gasket",
+   "alive": true,
+   "kills": 2,
+   "deaths": 2,
+   "health": 68,
+   "weapon": "rifle",
+   "state": "engage",
+   "distance": 330.3,
+   "pos": [
+    -22.6,
+    0,
+    11.9
+   ]
+  },
+  {
+   "name": "Rivet",
+   "alive": true,
+   "kills": 4,
+   "deaths": 3,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "chase",
+   "distance": 334.5,
+   "pos": [
+    -27.1,
+    9,
+    -36.8
+   ]
+  },
+  {
+   "name": "Cog",
+   "alive": true,
+   "kills": 3,
+   "deaths": 2,
+   "health": 18,
+   "weapon": "pistol",
+   "state": "retreat",
+   "distance": 328.1,
+   "pos": [
+    22.7,
+    4.5,
+    -9.3
+   ]
+  },
+  {
+   "name": "Byte",
+   "alive": true,
+   "kills": 2,
+   "deaths": 4,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "chase",
+   "distance": 320.6,
+   "pos": [
+    14.3,
+    3.5,
+    -25.5
+   ]
+  },
+  {
+   "name": "Tesla",
+   "alive": true,
+   "kills": 1,
+   "deaths": 4,
+   "health": 100,
+   "weapon": "pistol",
+   "state": "engage",
+   "distance": 315,
+   "pos": [
+    39.9,
+    4.5,
+    -18.5
+   ]
+  },
+  {
+   "name": "Voltage",
+   "alive": false,
+   "kills": 1,
+   "deaths": 2,
+   "health": 0,
+   "weapon": "pistol",
+   "state": "retreat",
+   "distance": 358,
+   "pos": [
+    42.5,
+    4.5,
+    13.4
+   ]
+  },
+  {
+   "name": "Sprocket",
+   "alive": true,
+   "kills": 4,
+   "deaths": 3,
+   "health": 100,
+   "weapon": "rifle",
+   "state": "collect",
+   "distance": 320.5,
+   "pos": [
+    -34.5,
+    0,
+    -1.5
+   ]
+  },
+  {
+   "name": "Relay",
+   "alive": true,
+   "kills": 2,
+   "deaths": 3,
+   "health": 18,
+   "weapon": "pistol",
+   "state": "retreat",
+   "distance": 338.7,
+   "pos": [
+    -24.6,
+    0,
+    -15.4
+   ]
+  },
+  {
+   "name": "Nimbus",
+   "alive": true,
+   "kills": 5,
+   "deaths": 2,
+   "health": 60,
+   "weapon": "pistol",
+   "state": "chase",
+   "distance": 347,
+   "pos": [
+    -13.9,
+    9.3,
+    -38
+   ]
+  }
+ ],
+ "events": {
+  "damage": 153,
+  "death": 27,
+  "spawn": 36,
+  "pickup": 18,
+  "fire": 394
+ },
+ "renderer": {
+  "calls": 282,
+  "triangles": 115817,
+  "geometries": 706,
+  "textures": 192,
+  "programs": 79,
+  "quality": "high",
+  "pixelRatio": 1,
+  "buffer": [
+   1280,
+   720
+  ],
+  "msaa": 2,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 0,
+   "capped": 0,
+   "maxRun": 0,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 9879
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "custom": {
+  "rescues": 0
+ },
+ "arsenal": {
+  "pistol": "rare",
+  "rifle": "common",
+  "shotgun": "normal",
+  "rocket": "rare",
+  "smg": "normal",
+  "arc": "rare",
+  "rail": "rare",
+  "gale": "rare",
+  "glock": "rare",
+  "drum": "rare",
+  "bow": "rare",
+  "sword": "rare"
+ },
+ "pool": {
+  "weapons": [
+   "pistol",
+   "rifle",
+   "shotgun",
+   "rocket",
+   "smg",
+   "arc",
+   "rail",
+   "gale",
+   "glock",
+   "drum",
+   "bow",
+   "sword"
+  ],
+  "slots": 3,
+  "ammo": "standard",
+  "grenades": "standard"
+ },
+ "loadout": {
+  "pick": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle"
+  },
+  "resolved": {
+   "weapons": [
+    "pistol",
+    "rifle",
+    "shotgun"
+   ],
+   "primary": "rifle",
+   "secondary": "pistol",
+   "ammo": "standard",
+   "grenades": "standard"
+  }
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run] done: wait=ok console_errors=0 warnings=0

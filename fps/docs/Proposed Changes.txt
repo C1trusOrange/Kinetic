@@ -1,0 +1,258 @@
+==================================================================================================
+Balance review (2026-10-02): sniper rechamber, pickup pad respawns, Tempest rework
+==================================================================================================
+Suggested order: 1) sniper (two numbers)  2) pad timers (map data only)  3) Tempest (prototype vs bots first)
+
+--------------------------------------------------------------------------------------------------
+1. Longbow (sniper) - longer rechamber: YES, moderate
+--------------------------------------------------------------------------------------------------
+Now:
+- 100 body damage, no falloff, 600 m range. Players have 100 HP and spawn with 0 armor, so any body hit
+  kills a fresh spawn at any range. Headshot 250.
+- Next shot every 1.05 s (fireRate 0.95). A miss costs ~1 s and two players can be dropped back to back.
+- Every weapon is allowed in loadouts by default, so anyone can spawn with it.
+- Each kill refunds 2 rounds (KILL_AMMO_MAG 0.3 x mag 5), so a sniper who keeps hitting never runs dry.
+- Javelin (the other one-shot weapon) cycles in ~1.95 s including its charge.
+
+Change (src/weapons/WeaponDefs.js, sniper):
+- fireRate  0.95 -> 0.72   (shot to shot 1.05 s -> ~1.4 s; this is the real gate on the next shot)
+- cycleTime 0.58 -> 0.85   (bolt animation + scope kick-out, WeaponSystem.js:1372)
+  Change both together or the gun feels sluggish / out of sync. With these values the scope comes back
+  ~0.15 s before the next shot is allowed, the same feel as today.
+- Bots inherit the change automatically.
+
+Watch:
+- Armor is the counter to the body-shot one-shot (50 armor turns a 100 hit into 50 HP lost).
+  Making armor rarer (section 2) buffs the sniper - tune the two together.
+- Interacts with the idea above (sniper as pad-only, 10 rounds total = mag 5 + reserveStart 5).
+  If the sniper leaves loadouts, it is much rarer and the rechamber nerf can be smaller (~1.25 s),
+  and the sniper pad timer becomes the main lever (see section 2).
+
+--------------------------------------------------------------------------------------------------
+2. Fewer pickup pad spawns: YES for power items, NOT across the board
+--------------------------------------------------------------------------------------------------
+Now (src/world/Pickups.js:21 DEFAULT_RESPAWN):
+- health 20 s, armor 25 s, ammo 15 s, grenades 20 s, weapon pads 25 s.
+- Typical match: 7 bots + you; 4 health pads and 3-8 weapon pads per map.
+- Players spawn with a loadout, so a weapon pad mostly acts as a top-up: +50% of max reserve ammo
+  if you already own the weapon, or a 4th weapon if you don't.
+
+Why not a blanket increase: making everything rarer mostly slows the game and adds randomness. It hurts
+whoever just won a fight, not whoever controls the map. Make the strong items rarer instead.
+
+Suggested timers:
+- Rocket / Javelin pads ............ 25 s -> 45-60 s
+- Sniper / other weapon pads ....... 25 s -> 35-40 s
+- Armor ............................ 25 s -> 30 s at most
+- Health / ammo / grenades ......... keep (20 / 15 / 20 s)
+
+Implementation: maps can already set a per-pad `respawn` (read at Pickups.js:457), e.g.
+  { type: 'weapon', weapon: 'rocket', pos: [...], respawn: 50 }
+so one pad can be tuned without touching the defaults. Online play is unaffected (the host owns respawns).
+If "spawns" means how many pads a map has: thin out power weapons first, not health.
+
+--------------------------------------------------------------------------------------------------
+3. Tempest rework (ramp-up damage like CR Inferno Dragon + overheat + no magazine): YES, as one package
+--------------------------------------------------------------------------------------------------
+Now:
+- 105 damage/s (4.4 per tick x 24 ticks/s). Kills unarmored in 0.95 s, full armor (100 HP + 100 armor) in 1.9 s.
+- Beam hits almost automatically inside ~20 m; chains to 2 nearby enemies at 55%.
+- Mag 90 = 3.75 s of firing, reload 2.4 s (+0.3 s when empty).
+
+The parts depend on each other:
+- Ramp WITHOUT overheat = one beam melts everything.
+- No magazine WITHOUT overheat = infinite beam.
+- Together they create the decision: keep holding to build damage and risk overheating, or let go to cool
+  down and lose the ramp.
+
+Suggested numbers (3 visible stages, like the Inferno Dragon):
+- Ramp: stage 1 = 60 dmg/s for 0.6 s, stage 2 = 105 dmg/s for the next 0.6 s, stage 3 = 180 dmg/s after that.
+    Unarmored kill ~1.2 s (was 0.95 s) - gives the victim a short window to escape.
+    Full-armor kill ~1.75 s (was 1.9 s) - becomes the anti-armor weapon, which suits it.
+- Ramp reset: tracks ONE target. Resets on a target switch, losing the target for > ~0.2 s (the grace keeps
+  hitbox-edge jitter from resetting it), or releasing the trigger.
+- Chain damage stays at stage 1, otherwise stage 3 wipes whole groups.
+- Heat: overheats after ~3 s of continuous fire; cooling starts 0.3 s after release (~2 s from full to cold).
+  Overheat = ~2 s lockout. Optional: R = manual vent.
+- Keep a total ammo pool (battery), just no magazine. Otherwise Tempest never needs pickups and becomes
+  the default loadout pick.
+- Make each stage readable: beam thickens and shifts color, loop sound pitch rises. That visibility is the
+  victim's counterplay.
+
+Work involved (real feature, not a stat change):
+- src/weapons/WeaponDefs.js: new `ramp` and `heat` fields on arc.
+- src/weapons/special/arc.js: per-shooter ramp state (target + time on target); shared by player and bots.
+- src/weapons/WeaponSystem.js _fireBeam: heat + lockout replace the reload path; viewmodel glow can show heat
+  (it currently uses ammo / magSize, ~line 2327).
+- src/ai/Bot.js + src/ai/BotBrain.js:831: bots fire 1 s bursts (burst 24, pause 0.55) so they would almost never
+  reach stage 3 - they should hold until ~80% heat; their reload logic needs the no-mag case.
+- src/ui/HUD.js (~line 792) and src/ui/LoadoutScreen.js: ammo counter -> heat bar.
+- ONLINE GOTCHA: src/net/NetHost.js:997 caps a client's Tempest damage claim at def.damage * 3. Stage-3 hits
+  would be rejected online unless that cap uses the top ramp damage.
+- Tempest is a tier in Escalation (constants.js ESCALATION_LADDER) - re-check that tier after the change.
+
+
+==================================================================================================
+Review of the idea list + decisions (2026-10-02, part 2)
+==================================================================================================
+DECISIONS
+- All proposed weapons, SWORD INCLUDED, are loadout weapons (the sword is NOT pad-only).
+- New weapons are appended to the end of the weapon / loadout list, after the first 3. The default pick
+  (pistol / rifle / shotgun) stays as it is.
+- Sniper becomes pad-only (from the idea list above).
+- Map ban system: to be built on a separate branch (see the end of this section).
+
+Weapon list after the change (existing ids keep their position):
+   1 pistol ... P-9 Viper -> Deagle (internal id stays 'pistol')
+   2 rifle .... AR-7 Pulse
+   3 shotgun .. Breacher 12 (pump buff)
+   4 sniper ... Longbow (pad-only)
+   5 rocket ... Hammer
+   6 smg ...... VX-3 Slipstream
+   7 arc ...... Tempest (rework, see part 1)
+   8 rail ..... Javelin
+   9 gale ..... Gale
+  10 glock .... NEW Glock-style pistol
+  11 drum ..... NEW drum shotgun
+  12 bow ...... NEW bow and arrow
+  13 sword .... NEW energy sword with lunge
+
+--------------------------------------------------------------------------------------------------
+Must happen before any new weapon
+--------------------------------------------------------------------------------------------------
+- Number keys are full: keys 1-9 are each tied to one weapon slot (src/core/Input.js:43-51).
+  Change them to select by loadout position: 1-3 = your 3 loadout weapons, 4+ = pad pickups in the order
+  you picked them up.
+- Append the new ids to the END of WEAPON_IDS (src/core/constants.js:37). Online play identifies weapons by
+  their position in that list (src/net/GameProtocol.js:65), so inserting one in the middle breaks play between
+  versions. Bump the version when this ships.
+- Deagle keeps the internal id 'pistol' (it is in saved settings, loadouts and the online protocol);
+  only the display name, stats and model change.
+- Every new weapon needs: a def (WeaponDefs.js), a model (src/weapons/models/), pad colour + length
+  (Pickups.js WEAPON_COLOR / WEAPON_LENGTH), a HUD icon (Icons.js), sounds (Audio.js), bot weights + behaviour
+  (BotConfig.js / BotBrain.js), a crosshair style (Crosshair.js), and an online hit-claim entry
+  (GameProtocol.js CLAIM_WEAPONS + the damage cap in NetHost.js ~line 997).
+- Watch the weapon count: 13 weapons for 3-slot loadouts in 8-player matches means each one shows up less
+  often and they overlap more. Suggest shipping at most 2 new weapons per update.
+
+--------------------------------------------------------------------------------------------------
+P-9 Viper -> Deagle
+--------------------------------------------------------------------------------------------------
+- Damage 30 -> 48, headshot x2 (96: a headshot plus any body hit kills).
+- Fire rate 5.2 -> 2.6 per second, magazine 12 -> 7.
+- Recoil pitch 0.017 -> ~0.045, slower spread recovery.
+- Slim the iron sights on the model.
+- OPEN DECISION: the Viper has unlimited reserve ammo today. A Deagle with unlimited ammo as everyone's
+  default sidearm would be overpowered. Options: give the Deagle limited reserve ammo, or make the Glock the
+  default sidearm (unlimited ammo, low damage) and keep the Deagle as a loadout pick.
+
+--------------------------------------------------------------------------------------------------
+Glock-style pistol (new, 'glock')
+--------------------------------------------------------------------------------------------------
+- ~15 damage, ~7.5 shots per second, 18-round magazine (~112 damage per second, below the SMG's 160).
+- 3-round burst: right-click is already aim, so the simplest version is bursts while aiming down sights
+  instead of a separate toggle key.
+
+--------------------------------------------------------------------------------------------------
+Breacher 12 pump buff (the idea list says "Hammer-12"; Hammer is the rocket launcher)
+--------------------------------------------------------------------------------------------------
+- Now: 9 pellets x 11 damage = 99 at most (1 short of a one-shot), 1.15 shots per second, falloff 5 m -> 22 m.
+- Damage 11 -> 12.5 per pellet (~112 at most; a point-blank one-shot needs 8 of 9 pellets).
+- Fire rate 1.15 -> 0.85 per second; cycleTime 0.5 -> ~0.7 so the pump animation matches.
+- Falloff 5 m -> 22 m  becomes  7 m -> 27 m; hip spread 0.055 -> 0.048.
+- 50 armor still survives a perfect hit, so armor stays the counter.
+
+--------------------------------------------------------------------------------------------------
+Drum shotgun (new, 'drum')
+--------------------------------------------------------------------------------------------------
+- 8 pellets x 6 damage, ~3.3 shots per second, 8-round magazine, very steep falloff (4 m -> 14 m).
+- ~0.6 s to kill up close (SMG 0.56 s, rifle 0.36 s).
+- Keep it at 3.5 shots per second or less: a fast-firing spray shotgun plus the grapple tends to be the most
+  frustrating weapon in a game like this. The steep falloff keeps it from overlapping the pump past ~10 m.
+
+--------------------------------------------------------------------------------------------------
+Bow and arrow (new, 'bow')
+--------------------------------------------------------------------------------------------------
+- With the sniper pad-only, the bow becomes the long-range weapon you can pick in a loadout: more skill
+  (travel time + arrow drop), no instant one-shot.
+- Reuse the Javelin's charge system for the draw (WeaponDefs `charge`, special/rail.js).
+- Arrows travel like rockets (Projectiles.js) but drop with gravity; no splash.
+- Full draw: ~85 body damage, headshot one-shot. Partial draw: less damage, slower arrow.
+- Online: projectile hits are decided by the host (like rockets), so clients see hits slightly late.
+
+--------------------------------------------------------------------------------------------------
+Energy sword with lunge (new, 'sword') - LOADOUT weapon
+--------------------------------------------------------------------------------------------------
+Because anyone can spawn with it, use a lunge cooldown instead of Halo's limited battery:
+- Swing: ~60 damage (2 hits kill), ~0.55 s per swing, ~2.6 m reach.
+- Lunge: only when the crosshair is on a target within ~6.5 m; dashes to the target and strikes for 100
+  (one-shot on unarmored, 50 armor survives). ~4 s cooldown.
+- No target = no lunge, so it can't become a movement tool stacked on top of the grapple.
+- Counterplay: a Gale blast cancels a lunge; shotguns punish a missed lunge.
+- Blade colour = the player's colour (already assigned per player in src/net/Teams.js).
+- Work: swing animations, third-person pose, lunge movement (PlayerController), bot lunge logic (BotBrain).
+- Online: the host rejects melee hits from more than 4 m (src/net/NetHost.js:1024); sword lunge hits need
+  their own range limit, and 'sword' must be added to CLAIM_WEAPONS.
+- Biggest weapon job of the list - build it last.
+
+--------------------------------------------------------------------------------------------------
+Pad-only sniper - things that are easy to miss
+--------------------------------------------------------------------------------------------------
+1. Saved settings keep the sniper: each player's saved loadout settings list every weapon by name, so removing
+   it from DEFAULT_POOL doesn't affect existing players. Add a `loadout: false` flag to the weapon def and filter
+   it out where loadouts are cleaned up (src/weapons/Loadout.js sanitizers).
+2. Bots have their own weapon list (the "Bot arsenal", BotConfig.js ARSENAL_IDS) and can still spawn with a
+   sniper as their primary. Exclude it there too.
+3. "10 rounds total" = 5-round magazine + 5 spare (reserveStart 10 -> 5). Also lower reserveMax 25 -> ~5-10,
+   otherwise a pad top-up (+50% of reserveMax = +13) and kill refunds (+2 per kill) undo the scarcity.
+4. With the sniper rarer, the rechamber nerf from part 1 can be smaller (~1.25 s instead of ~1.4 s), and the
+   sniper pad timer (35-40 s) becomes the main lever.
+5. Escalation still hands out the sniper as a tier - fine, it gives weapons directly.
+
+--------------------------------------------------------------------------------------------------
+Desktop app (Electron)
+--------------------------------------------------------------------------------------------------
+Keybind mapping:
+- Half of this exists: Input already maps actions to keys (DEFAULT_BINDINGS in src/core/Input.js); it only
+  lacks a menu and saving (Settings.js).
+- Build the menu for both the desktop app and the browser version (shared code), so localhost:8000 stays up to
+  date for free. The desktop-only part: unlock keys the browser reserves, e.g. Ctrl is left unbound because
+  Ctrl+W closes the browser tab (Input.js:34), so Ctrl-to-crouch can be allowed on desktop only.
+Close game button:
+- Small job. Expose a quit function to the page in desktop/preload.js (same channel hosting uses), handle it in
+  desktop/main.js (it already stops the server before quitting, ~line 275).
+- Show the button only in the desktop app (window.kineticDesktop). Reuse the click-twice-to-confirm pattern of
+  "Quit to menu" (src/ui/Menu.js:484) and warn when hosting, since players will be disconnected.
+
+--------------------------------------------------------------------------------------------------
+New map ("Summit": tight interiors + a few long outdoor sightlines)
+--------------------------------------------------------------------------------------------------
+- Note: Summit is (I think) the Black Ops map rather than a Valorant one; the brief is clear either way.
+- Make the theme distinct: Aerie is already a snowy research station, so a snowy mountain base would repeat it.
+- 2-3 long lanes at most, each with breaks in cover, so one sniper can't lock down the map. Put the sniper pad at
+  an exposed end of a lane (fits the pad-only sniper).
+- Expect grapple flanks through the interiors to be strong - test early.
+- Biggest content job: existing maps are 250-900 lines (src/world/maps/) plus bot navigation and snipe spots.
+
+--------------------------------------------------------------------------------------------------
+Map ban system (separate branch, e.g. feature/map-ban)
+--------------------------------------------------------------------------------------------------
+- Today the host picks the map in match setup (cfg.mapId) and the lobby advertises it (src/net/NetSession.js).
+- With 5 playable maps (sandbox excluded) and up to 8 players, everyone can't ban a different map. Suggest a ban
+  VOTE: each player bans 1 map at the same time (15-20 s timer), the 2 most-banned maps are removed (ties broken
+  at random), and the map is picked at random from the rest. Players who don't vote count as no ban.
+- Host-authoritative. Offline / bot-only matches skip it (or bots ban at random).
+- Touch points: a new lobby step between lobby and countdown in NetSession, protocol messages for ban state,
+  a ban screen in src/ui/NetMenu.js, and a "Map: host pick / ban vote" option in match setup (src/ui/Menu.js).
+- The new map makes bans more meaningful (6 playable maps).
+
+--------------------------------------------------------------------------------------------------
+Suggested order (updated)
+--------------------------------------------------------------------------------------------------
+1. Number changes only: pad-only sniper, sniper rechamber (~1.25 s), Breacher buff, pad timers.
+2. Small desktop jobs: close button, keybind menu.
+3. Weapon key change (loadout-position keys), then Deagle + Glock.
+4. Tempest rework (part 1).
+5. Drum shotgun, then bow.
+6. New map, then energy sword.
+Separate branch: map ban system.

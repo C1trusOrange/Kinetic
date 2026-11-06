@@ -1,0 +1,854 @@
+[run_mp] p0 http://127.0.0.1:60953/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/session.js&net=host&room=NMHC&players=3&map=sandbox&bots=2&mode=ffa&duration=120&godall=1
+[run_mp] p1 http://127.0.0.1:60953/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/session.js&net=join&room=NMHC&name=C1&duration=120
+[run_mp] p2 http://127.0.0.1:60953/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/session.js&net=join&room=NMHC&name=C2&duration=120&freeze=8
+[run_mp] p3 http://127.0.0.1:60953/index.html?autotest=1&quality=low&scenario=tools/mp/scenarios/session.js&net=join&room=NMHC&name=OLD&duration=120&buildOverride=old
+[warning] p3: [autotest] could not join room NMHC build
+[warning] p0: [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[warning] p1: [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[warning] p2: [world] map 'sandbox' has 4 warning(s):
+ - spawn #14 at [-7,4.5,-27] is INSIDE a solid: moved up to y=7.05
+ - spawn #15 at [7,4.5,-29] is INSIDE a solid: moved up to y=7.05
+ - 4 navigation node(s) were inside solids and were removed (first at [-6.49,0.28,-6.49]) - a solid with missing faces?
+ - bots cannot reach: spawn #14 (isolated area), spawn #15 (isolated area) - add ramps/stairs (bots cannot grapple or wall-run)
+[warning] p0: [net] C2: no state for 2502 ms, held out of play
+[warning] p0: [net] action 'nade' from C2 refused (dead)
+[warning] p2: [net] the host refused a 'nade' (dead)
+[result p0] {
+ "done": true,
+ "started": true,
+ "t": 22.25,
+ "frames": 3634,
+ "fps": {
+  "avg": 162.4,
+  "min": 17.7,
+  "max": 400
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 114.6,
+  "maxSpeed": 20.23,
+  "minY": -3.3306690738754696e-15,
+  "maxY": 10.160251880609284,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "airborne": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "isGrappling": true,
+   "isWallRunning": true
+  },
+  "shots": 42,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 0
+ },
+ "bots": [
+  {
+   "name": "Piston",
+   "alive": true,
+   "kills": 0,
+   "deaths": 1,
+   "health": 86,
+   "weapon": "rocket",
+   "state": "engage",
+   "distance": 84.3,
+   "pos": [
+    -2.8,
+    0,
+    26
+   ]
+  },
+  {
+   "name": "Cog",
+   "alive": true,
+   "kills": 1,
+   "deaths": 0,
+   "health": 100,
+   "weapon": "pistol",
+   "state": "engage",
+   "distance": 114.1,
+   "pos": [
+    -14.8,
+    0,
+    -29.6
+   ]
+  }
+ ],
+ "events": {
+  "damage": 3,
+  "death": 1,
+  "spawn": 6,
+  "pickup": 3,
+  "fire": 148
+ },
+ "renderer": {
+  "calls": 108,
+  "triangles": 35859,
+  "geometries": 642,
+  "textures": 148,
+  "programs": 82,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 137,
+   "capped": 1,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 3385
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "host",
+  "peer": 0,
+  "entityId": 1,
+  "code": "NMHC",
+  "epoch": 1,
+  "build": "66846b00ec7c",
+  "phase": "playing",
+  "simHz": 165.1,
+  "hostFps": 164.9,
+  "json": {
+   "in": 256,
+   "out": 392,
+   "bytesOut": 64530
+  },
+  "events": {
+   "in": {},
+   "out": {
+    "pk": 3,
+    "dmg": 3,
+    "death": 1,
+    "exp": 6,
+    "spawn": 1
+   }
+  },
+  "custom": {
+   "ars": {
+    "exec": {
+     "nade": 1
+    },
+    "rejected": {
+     "dead": 1
+    }
+   }
+  },
+  "rtt": {
+   "smoothed": 0,
+   "p95": 0
+  },
+  "offsetJitterMs": 0,
+  "transport": {
+   "packetsIn": 2667,
+   "packetsOut": 2975,
+   "bytesIn": 178000,
+   "bytesOut": 551412,
+   "dropped": 0,
+   "reconnects": 0
+  },
+  "fx": {
+   "captured": 247,
+   "replayed": 276,
+   "dropped": 0,
+   "late": 0,
+   "batches": 96
+  },
+  "host": {
+   "statesIn": 2445,
+   "statesBad": 0,
+   "snapsOut": 2704,
+   "snapBytes": 485466,
+   "snapMax": 274,
+   "claims": {
+    "in": 0,
+    "applied": 0,
+    "rejected": {}
+   },
+   "fires": 83,
+   "grants": 0,
+   "impulses": 0,
+   "peers": [
+    {
+     "peer": 1,
+     "name": "C1",
+     "ping": 5,
+     "jitterP95": 4,
+     "lagP95": 5,
+     "fps": 165,
+     "snapHz": 60,
+     "stateLagP95": 6.4,
+     "inMatch": true,
+     "entityId": 2,
+     "smoothDelayMs": 29.3
+    },
+    {
+     "peer": 2,
+     "name": "C2",
+     "ping": 14,
+     "jitterP95": 7,
+     "lagP95": 8,
+     "fps": 165,
+     "snapHz": 60,
+     "stateLagP95": 7.6,
+     "inMatch": true,
+     "entityId": 3,
+     "smoothDelayMs": 41
+    }
+   ]
+  },
+  "closed": null
+ },
+ "custom": {
+  "rescues": 0,
+  "session": {
+   "freeze": null,
+   "drops": [
+    [
+     3,
+     16966,
+     0
+    ]
+   ],
+   "restores": [
+    [
+     3,
+     18489,
+     0
+    ]
+   ],
+   "seenHidden": [],
+   "seenVisible": []
+  },
+  "role": "host",
+  "entityId": 1,
+  "remoteDeaths": [
+   [
+    2,
+    0
+   ],
+   [
+    3,
+    0
+   ]
+  ]
+ },
+ "entities": [
+  {
+   "id": 1,
+   "name": "Host",
+   "isBot": false,
+   "isHuman": true,
+   "team": 1,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 2,
+   "name": "C1",
+   "isBot": false,
+   "isHuman": true,
+   "team": 2,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 3,
+   "name": "C2",
+   "isBot": false,
+   "isHuman": true,
+   "team": 3,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 4,
+   "name": "Piston",
+   "isBot": true,
+   "isHuman": false,
+   "team": 4,
+   "kills": 0,
+   "deaths": 1,
+   "alive": true
+  },
+  {
+   "id": 5,
+   "name": "Cog",
+   "isBot": true,
+   "isHuman": false,
+   "team": 5,
+   "kills": 1,
+   "deaths": 0,
+   "alive": true
+  }
+ ],
+ "state": "playing",
+ "match": {
+  "phase": "live",
+  "over": false,
+  "winnerId": 0,
+  "timeLeft": null
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[result p1] {
+ "done": true,
+ "started": true,
+ "t": 22.23,
+ "frames": 3549,
+ "fps": {
+  "avg": 162.3,
+  "min": 6.7,
+  "max": 454.5
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 84.3,
+  "maxSpeed": 12.01,
+  "minY": -3.3306690738754696e-15,
+  "maxY": 1.580098694597846,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "airborne": true,
+   "isGrappling": true
+  },
+  "shots": 42,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 0
+ },
+ "bots": [],
+ "events": {
+  "damage": 3,
+  "death": 1,
+  "spawn": 2,
+  "pickup": 3,
+  "fire": 125
+ },
+ "renderer": {
+  "calls": 113,
+  "triangles": 36821,
+  "geometries": 642,
+  "textures": 148,
+  "programs": 86,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 150,
+   "capped": 3,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 3385
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "client",
+  "peer": 1,
+  "entityId": 2,
+  "code": "NMHC",
+  "epoch": 1,
+  "build": "66846b00ec7c",
+  "phase": "playing",
+  "simHz": 165.5,
+  "hostFps": 164.9,
+  "json": {
+   "in": 387,
+   "out": 130,
+   "bytesOut": 12620
+  },
+  "events": {
+   "in": {
+    "pk": 3,
+    "dmg": 3,
+    "death": 1,
+    "exp": 6,
+    "spawn": 1
+   },
+   "out": {}
+  },
+  "custom": {
+   "ars": {
+    "sent": {
+     "nade": 1
+    },
+    "refused": {},
+    "replicatedMax": 4,
+    "predictedMax": 0
+   }
+  },
+  "rtt": {
+   "smoothed": 4.3,
+   "p95": 4.2
+  },
+  "offsetJitterMs": 0.14,
+  "transport": {
+   "packetsIn": 1597,
+   "packetsOut": 1471,
+   "bytesIn": 304780,
+   "bytesOut": 97064,
+   "dropped": 0,
+   "reconnects": 0
+  },
+  "fx": {
+   "captured": 138,
+   "replayed": 385,
+   "dropped": 0,
+   "late": 0,
+   "batches": 53
+  },
+  "client": {
+   "snapsIn": 1358,
+   "stale": 0,
+   "snapHzEff": 62.1,
+   "snapHz": 60,
+   "lagP95": 4.8,
+   "jitter": 4.6,
+   "interpDelayMs": {
+    "avg": 33,
+    "max": 66.6,
+    "final": 28.9
+   },
+   "statesOut": 1354,
+   "avatars": 4,
+   "inMatchEpoch": 1,
+   "claims": {
+    "sent": 0,
+    "applied": 0,
+    "rejected": {},
+    "ghost": 0
+   },
+   "grantAck": 0
+  },
+  "closed": null
+ },
+ "custom": {
+  "rescues": 0,
+  "session": {
+   "freeze": null,
+   "drops": [],
+   "restores": [],
+   "seenHidden": [
+    [
+     3,
+     16972
+    ]
+   ],
+   "seenVisible": [
+    [
+     3,
+     18509
+    ]
+   ]
+  },
+  "role": "client",
+  "entityId": 2
+ },
+ "entities": [
+  {
+   "id": 2,
+   "name": "C1",
+   "isBot": false,
+   "isHuman": true,
+   "team": 2,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 1,
+   "name": "Host",
+   "isBot": false,
+   "isHuman": true,
+   "team": 1,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 3,
+   "name": "C2",
+   "isBot": false,
+   "isHuman": true,
+   "team": 3,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 4,
+   "name": "Piston",
+   "isBot": true,
+   "isHuman": false,
+   "team": 4,
+   "kills": 0,
+   "deaths": 1,
+   "alive": true
+  },
+  {
+   "id": 5,
+   "name": "Cog",
+   "isBot": true,
+   "isHuman": false,
+   "team": 5,
+   "kills": 1,
+   "deaths": 0,
+   "alive": true
+  }
+ ],
+ "state": "playing",
+ "match": {
+  "phase": "live",
+  "over": false,
+  "winnerId": 0,
+  "timeLeft": null
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[result p2] {
+ "done": true,
+ "started": true,
+ "t": 22.23,
+ "frames": 3428,
+ "fps": {
+  "avg": 161.6,
+  "min": 6.7,
+  "max": 454.5
+ },
+ "errors": [],
+ "map": "sandbox",
+ "player": {
+  "distance": 45.9,
+  "maxSpeed": 12.01,
+  "minY": -3.3306690738754696e-15,
+  "maxY": 1.3008277872136964,
+  "states": {
+   "onGround": true,
+   "isSprinting": true,
+   "isCrouching": true,
+   "isSliding": true,
+   "airborne": true,
+   "isGrappling": true,
+   "isWallRunning": true
+  },
+  "shots": 42,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 0
+ },
+ "bots": [],
+ "events": {
+  "damage": 3,
+  "death": 1,
+  "spawn": 2,
+  "pickup": 3,
+  "fire": 126
+ },
+ "renderer": {
+  "calls": 109,
+  "triangles": 35887,
+  "geometries": 643,
+  "textures": 148,
+  "programs": 86,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 175,
+   "capped": 3,
+   "maxRun": 1,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 3355
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "client",
+  "peer": 2,
+  "entityId": 3,
+  "code": "NMHC",
+  "epoch": 1,
+  "build": "66846b00ec7c",
+  "phase": "playing",
+  "simHz": 165.8,
+  "hostFps": 165.4,
+  "json": {
+   "in": 385,
+   "out": 126,
+   "bytesOut": 12726
+  },
+  "events": {
+   "in": {
+    "pk": 3,
+    "dmg": 3,
+    "death": 1,
+    "exp": 6,
+    "spawn": 1
+   },
+   "out": {}
+  },
+  "custom": {
+   "ars": {
+    "sent": {
+     "nade": 1
+    },
+    "refused": {
+     "dead": 1
+    },
+    "replicatedMax": 4,
+    "predictedMax": 0
+   }
+  },
+  "rtt": {
+   "smoothed": 11.3,
+   "p95": 7.8
+  },
+  "offsetJitterMs": 0.2,
+  "transport": {
+   "packetsIn": 1592,
+   "packetsOut": 1211,
+   "bytesIn": 303673,
+   "bytesOut": 81792,
+   "dropped": 0,
+   "reconnects": 0
+  },
+  "fx": {
+   "captured": 138,
+   "replayed": 385,
+   "dropped": 0,
+   "late": 0,
+   "batches": 53
+  },
+  "client": {
+   "snapsIn": 1359,
+   "stale": 0,
+   "snapHzEff": 62,
+   "snapHz": 60,
+   "lagP95": 8.1,
+   "jitter": 7.1,
+   "interpDelayMs": {
+    "avg": 96.1,
+    "max": 150,
+    "final": 69.5
+   },
+   "statesOut": 1107,
+   "avatars": 4,
+   "inMatchEpoch": 1,
+   "claims": {
+    "sent": 0,
+    "applied": 0,
+    "rejected": {},
+    "ghost": 0
+   },
+   "grantAck": 0
+  },
+  "closed": null
+ },
+ "custom": {
+  "rescues": 0,
+  "session": {
+   "freeze": {
+    "at": 14463,
+    "ms": 4000
+   },
+   "drops": [],
+   "restores": [],
+   "seenHidden": [],
+   "seenVisible": []
+  },
+  "role": "client",
+  "entityId": 3
+ },
+ "entities": [
+  {
+   "id": 3,
+   "name": "C2",
+   "isBot": false,
+   "isHuman": true,
+   "team": 3,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 1,
+   "name": "Host",
+   "isBot": false,
+   "isHuman": true,
+   "team": 1,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 2,
+   "name": "C1",
+   "isBot": false,
+   "isHuman": true,
+   "team": 2,
+   "kills": 0,
+   "deaths": 0,
+   "alive": true
+  },
+  {
+   "id": 4,
+   "name": "Piston",
+   "isBot": true,
+   "isHuman": false,
+   "team": 4,
+   "kills": 0,
+   "deaths": 1,
+   "alive": true
+  },
+  {
+   "id": 5,
+   "name": "Cog",
+   "isBot": true,
+   "isHuman": false,
+   "team": 5,
+   "kills": 1,
+   "deaths": 0,
+   "alive": true
+  }
+ ],
+ "state": "playing",
+ "match": {
+  "phase": "live",
+  "over": false,
+  "winnerId": 0,
+  "timeLeft": null
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[result p3] {
+ "done": true,
+ "started": true,
+ "t": 0,
+ "frames": 3870,
+ "fps": {
+  "avg": 0,
+  "min": 4,
+  "max": 256.41025641024083
+ },
+ "errors": [],
+ "map": null,
+ "player": {
+  "distance": 0,
+  "maxSpeed": 0,
+  "minY": 1000000000,
+  "maxY": -1000000000,
+  "states": {},
+  "shots": 0,
+  "kills": 0,
+  "deaths": 0,
+  "damageDealt": 0,
+  "damageTaken": 0
+ },
+ "bots": [],
+ "events": {
+  "damage": 0,
+  "death": 0,
+  "spawn": 0,
+  "pickup": 0,
+  "fire": 0
+ },
+ "renderer": {
+  "calls": 2,
+  "triangles": 65,
+  "geometries": 7,
+  "textures": 3,
+  "programs": 7,
+  "quality": "low",
+  "pixelRatio": 0.75,
+  "buffer": [
+   720,
+   405
+  ],
+  "msaa": 0,
+  "lowLatency": true,
+  "limiter": {
+   "skipped": 0,
+   "capped": 0,
+   "maxRun": 0,
+   "run": 0,
+   "disabled": "",
+   "depthChanges": 0,
+   "framesAt2": 0,
+   "framesAt3": 0
+  },
+  "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"
+ },
+ "net": {
+  "role": "offline",
+  "joinError": "build",
+  "closed": null
+ },
+ "custom": {
+  "session": {
+   "freeze": null,
+   "drops": [],
+   "restores": [],
+   "seenHidden": [],
+   "seenVisible": []
+  },
+  "role": "offline",
+  "entityId": 0
+ },
+ "ok": true,
+ "errorCount": 0
+}
+[run_mp] merged autotest reports:
+  p0: ok=True map=sandbox t=22.25 s fps avg=162.4 min=17.7 page_errors=0 console_errors=0 player k/d=0/0 bots=2 done_at=30.56 s
+  p1: ok=True map=sandbox t=22.23 s fps avg=162.3 min=6.7 page_errors=0 console_errors=0 player k/d=0/0 bots=0 done_at=30.56 s
+  p2: ok=True map=sandbox t=22.23 s fps avg=161.6 min=6.7 page_errors=0 console_errors=0 player k/d=0/0 bots=0 done_at=30.56 s
+  p3: ok=True map=None t=0 s fps avg=0 min=4 page_errors=0 console_errors=0 player k/d=0/0 bots=0 done_at=3.46 s
+[run_mp] reports ok: 4/4
+[run_mp] done: pages=4 wait=ok,ok,ok,ok console_errors=0,0,0,0 warnings=3,1,2,1
