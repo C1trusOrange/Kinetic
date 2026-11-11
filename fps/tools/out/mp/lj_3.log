@@ -1,5 +1,0 @@
-[mp_check] latejoin: 3 page(s), room ZJHK
-  late page: begin 24332, deploy sent 24836, spawn 24848, damage before deploy 0, id clashes 0
-  host board {1: (0, 1), 2: (0, 2), 3: (1, 1), 4: (5, 1), 5: (0, 1)}, late board {5: (0, 1), 1: (0, 1), 2: (0, 2), 3: (0, 1), 4: (5, 0)}
-[mp_check] OK
-[run_all] failed suites: 0

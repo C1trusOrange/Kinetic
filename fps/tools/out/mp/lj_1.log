@@ -1,5 +1,0 @@
-[mp_check] latejoin: 3 page(s), room GQLT
-  late page: begin 24312, deploy sent 24817, spawn 24830, damage before deploy 0, id clashes 0
-  host board {1: (0, 2), 2: (0, 2), 3: (3, 1), 4: (5, 2), 5: (0, 1)}, late board {5: (0, 1), 1: (0, 2), 2: (0, 2), 3: (3, 1), 4: (5, 2)}
-[mp_check] OK
-[run_all] failed suites: 0

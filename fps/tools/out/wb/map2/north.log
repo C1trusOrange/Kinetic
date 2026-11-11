@@ -1,3 +1,0 @@
-[run] http://127.0.0.1:62162/tools/viewer.html?kind=map&id=spillway&cam=-6,10.7,-34,0,0.02&markers=0
-[run] screenshot -> tools\out\wb\map2\north.png
-[run] done: wait=ok console_errors=0 warnings=0

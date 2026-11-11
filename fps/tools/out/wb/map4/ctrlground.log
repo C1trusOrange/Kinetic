@@ -1,3 +1,0 @@
-[run] http://127.0.0.1:62224/tools/viewer.html?kind=map&id=spillway&cam=-26,1.7,-4,1.9,0&markers=0
-[run] screenshot -> tools\out\wb\map4\ctrlground.png
-[run] done: wait=ok console_errors=0 warnings=0

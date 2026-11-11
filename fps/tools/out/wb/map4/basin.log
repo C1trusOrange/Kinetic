@@ -1,3 +1,0 @@
-[run] http://127.0.0.1:57374/tools/viewer.html?kind=map&id=spillway&cam=33,-0.9,28,0,0.12&markers=0
-[run] screenshot -> tools\out\wb\map4\basin.png
-[run] done: wait=ok console_errors=0 warnings=0

@@ -1,3 +1,0 @@
-[run] http://127.0.0.1:55295/tools/viewer.html?kind=map&id=spillway&cam=-40,-0.9,33,-1.5708,0&markers=0
-[run] screenshot -> tools\out\wb\map\river.png
-[run] done: wait=ok console_errors=0 warnings=0

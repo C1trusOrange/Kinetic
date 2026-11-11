@@ -1,3 +1,0 @@
-[run] http://127.0.0.1:55617/tools/viewer.html?kind=map&id=spillway&cam=-14,1.7,19,-1.45,-0.05&markers=0
-[run] screenshot -> tools\out\wb\map4\workshop.png
-[run] done: wait=ok console_errors=0 warnings=0
