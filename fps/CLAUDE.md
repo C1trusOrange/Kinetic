@@ -15,9 +15,11 @@ python tools/run.py "index.html?autotest=1&map=foundry&bots=5&duration=20" --rep
 bash tools/mp/run_all.sh                   # all multiplayer suites (~10 min; run when touching src/net, relay, or protocol)
 npm start                                  # Electron desktop shell
 npm run package:web                        # dist/KINETIC-web.zip
+npm run package:usb                        # dist/KINETIC.html: the whole game in one file, runs from a USB stick
 npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --no-steam for non-Steam builds)
 ```
-- Must be served over HTTP; ES modules do not load from `file://`.
+- Must be served over HTTP; ES modules do not load from `file://`. The exception is `dist/KINETIC.html` (`package:usb`): esbuild bundles
+  it into one file at packaging time only. esbuild is a packaging dev dependency; the game itself still has no build step.
 - Autotest params: `map, bots, mode=ffa|tdm, diff, duration, god=1, script=full|idle, spectate=1, cam=x,y,z,yaw,pitch, quality`, plus `mapfile=` / `scenario=` for custom tests.
 - Asset viewer: `tools/viewer.html?kind=weapons|viewmodel|bots|materials|map&id=...`, driven via `tools/run.py ... --shot out.png`.
 - Scratch output goes in `tools/out/` (git-ignored).

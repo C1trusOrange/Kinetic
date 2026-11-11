@@ -53,6 +53,12 @@ anything this document summarises.
   `kinetic://game/`; nothing else is packaged, and the package keeps only the vendor files the game imports.
   `npm run package -- --no-steam` leaves the Steam addon out on a PC that has cargo (what a copy going anywhere
   but Steam wants, since the addon still runs as App 480).
+* USB build: `npm run package:usb` -> `dist/KINETIC.html`, the whole game in one HTML file that runs from `file://`
+  (double-click it on a USB stick: no server, no install). `tools/package_usb.js` bundles and minifies `src/` and the
+  three.js files it imports with esbuild (a packaging-only dev dependency), inlines `style.css` with the fonts as
+  `data:` URLs, and rewrites `Audio.js`'s three music URLs to `data:` URLs (re-encoded to 64 kbps Opus;
+  `--music-kbps 0` keeps the originals). It carries the same empty `kinetic-relay` tag as the web build. Test it
+  the way it runs: `python tools/run.py "file:///<abs path>/dist/KINETIC.html?autotest=1&map=foundry" --report`.
 * Web build (the itch.io copy): `npm run package:web` -> `dist/KINETIC-web.zip`, the game as a plain web page
   with `index.html` at the root of the zip. It picks the same files as the desktop build (both use
   `tools/appfiles.js`) and writes `<meta name="kinetic-relay">`, which tells `src/net/NetSession.js` which relay

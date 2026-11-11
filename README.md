@@ -67,11 +67,16 @@ npm start
 ## Builds
 
 ```bash
+npm run package:usb               # dist/KINETIC.html           the whole game in one file, ~3 MB
 npm run package:web               # dist/KINETIC-web.zip        the browser copy, ~3 MB
 npm run package -- --no-steam     # dist/KINETIC-win32-x64.zip  Windows, no install, ~141 MB
 ```
 
-Both take only the files the game actually loads — including, of three.js, just the modules reached
+`KINETIC.html` is the one to put on a USB stick: double-click it and it opens in Chrome, Edge or Firefox,
+with no install, no server and no `.exe` for a school or library computer to block. It plays against bots,
+since there is no relay on a stick. It is built by esbuild at packaging time; nothing in the game needs it.
+
+All three take only the files the game actually loads — including, of three.js, just the modules reached
 through the imports of `src/` ([`fps/tools/appfiles.js`](fps/tools/appfiles.js)).
 
 `--no-steam` leaves the Steam addon out of the Windows copy. Keep it on for anything that is not going to

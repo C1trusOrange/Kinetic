@@ -300,7 +300,8 @@ def summarize_report(rep):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('url', nargs='?', default='index.html', help='path relative to the project root (query allowed)')
+    ap.add_argument('url', nargs='?', default='index.html',
+                    help='path relative to the project root (query allowed), or a full file:/http(s): URL opened as given')
     ap.add_argument('--wait', help='JS expression; wait until truthy')
     ap.add_argument('--timeout', type=float, default=90, help='max seconds to wait (default 90)')
     ap.add_argument('--after', type=float, default=0.0, help='extra seconds to keep running after the wait')
@@ -340,7 +341,9 @@ def main():
         cdp.call('Log.enable')
         cdp.call('Page.enable')
         cdp.call('Emulation.setDeviceMetricsOverride', {'width': width, 'height': height, 'deviceScaleFactor': 1, 'mobile': False})
-        full = f'http://127.0.0.1:{port}/{url.lstrip("/")}'
+        # a full URL is opened as given: file:///.../dist/KINETIC.html tests the single-file build the way a
+        # USB stick runs it, with no server in between
+        full = url if url.startswith(('file:', 'http:', 'https:')) else f'http://127.0.0.1:{port}/{url.lstrip("/")}'
         print(f'[run] {full}')
         cdp.call('Page.navigate', {'url': full})
         t0 = time.time()

@@ -89,7 +89,7 @@ export class NetMenu {
     <section class="k-screen s-mp" data-screen="mp">
       <header class="k-head"><button class="k-back" data-act="mp-back">${ICON.back}<span>Back</span></button><div><h2>Multiplayer</h2><small>Play with friends on your network or online</small></div></header>
       <div class="mp-body">
-        <div class="mp-web" data-r="mpweb" style="display:none">The browser version plays against bots. Online games with friends are in the Windows download on this page &mdash; or join one here with its address and room code.</div>
+        <div class="mp-web" data-r="mpweb" style="display:none">This version plays against bots. Hosting online games with friends needs the Windows download &mdash; or join one here with its address and room code.</div>
         <div class="mp-name"><div class="opt-h">Your name</div><input class="k-text" type="text" data-mp="name" maxlength="16" spellcheck="false" autocomplete="off"></div>
         <div class="mp-cards">
           <div class="mp-card k-cut">

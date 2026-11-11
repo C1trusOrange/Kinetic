@@ -10,11 +10,13 @@
     "build:steam": "node native/steam/build.js",
     "package": "node desktop/package.js",
     "package:web": "node tools/package_web.js",
+    "package:usb": "node tools/package_usb.js",
     "publish:itch": "node tools/publish_itch.js"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
     "electron": "^44.5.1",
+    "esbuild": "0.28.2",
     "ffmpeg-static": "^5.3.0"
   }
 }
