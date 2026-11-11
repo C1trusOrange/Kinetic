@@ -1438,7 +1438,12 @@ export class WeaponSystem {
     inv.ammo--;
     this.ammo = inv.ammo;
     const prevFireAt = this.nextFireAt;
-    this.nextFireAt = now + 1 / (def.fireRate * rateScale(def, this.momentum));
+    // keep the rhythm while the trigger is held: the next shot is due one interval after THIS shot was due, not after
+    // the frame it happened to land on (that lost up to a frame per shot: an 11/s rifle fired ~10/s at 60 fps and ~9
+    // at 30). A shot more than half an interval late (the trigger was let go) starts a new rhythm from now.
+    const interval = 1 / (def.fireRate * rateScale(def, this.momentum));
+    const late = now - prevFireAt;
+    this.nextFireAt = (late >= 0 && late < interval * 0.5 ? prevFireAt : now) + interval;
     this.lastFireTime = now;
     if (now - this._lastShotAt > 0.45) this._recoilBias = Math.random() < 0.5 ? -1 : 1;
     this._lastShotAt = now;
@@ -1486,6 +1491,8 @@ export class WeaponSystem {
     this.bloom = Math.min(def.spread.max, this.bloom + def.spread.perShot);
 
     if (def.view && def.view.shake) p.addShake(def.view.shake * lerp(1, 0.5, sm(this.adsAmount)));
+    // heavy guns also pop the view wider for an instant (not while aiming: a scope must not breathe)
+    if (def.view && def.view.fovPunch && p.rig) p.rig.punchFov(def.view.fovPunch * (1 - sm(this.adsAmount)));
     this._viewKick(def, adsK);
 
     // cycling weapons (pump / bolt)

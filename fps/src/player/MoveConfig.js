@@ -16,6 +16,8 @@ export const MOVE = {
   CROUCH_SPEED: 3.2,
   GROUND_ACCEL: 11,
   FRICTION: 7,
+  OVERSPEED_FRICTION: 2.0, // landing faster than a sprint (slide-hops, jumps off a slide) only bleeds the excess, at
+                           // this rate (1/s), instead of the full friction above: a chain of moves keeps its speed
   STOP_SPEED: 3,
   GROUND_MIN_Y: 0.7,        // min surface normal.y that counts as walkable ground (~45 deg)
   SNAP_DIST: 0.35,          // ground snapping distance
@@ -46,10 +48,12 @@ export const MOVE = {
 
   // ---- crouch & slide
   SLIDE_MIN_START: 6.5,
-  SLIDE_BOOST: 2.5,
+  SLIDE_BOOST: 3.0,
   SLIDE_BOOST_CAP: 14,
   SLIDE_BOOST_COOLDOWN: 1.2,
-  SLIDE_FRICTION: 0.9,
+  SLIDE_FRICTION: 0.4,
+  SLIDE_DECEL: 1.6,         // constant slide deceleration (m/s^2) on top of SLIDE_FRICTION: a slide stays faster than
+                            // running for ~0.5 s and lasts ~2 s, instead of being over in 1.4
   SLIDE_END_SPEED: 3.5,
   SLIDE_STEER: 1.1,         // rad/s
   SLIDE_SLOPE: 1.3,         // multiplier of the gravity component along the slope
@@ -62,9 +66,11 @@ export const MOVE = {
   WALLRUN_MIN_SPEED: 4.5,
   WALLRUN_SPEED: 10.5,
   WALLRUN_MAX: 13,
-  WALLRUN_TIME: 1.7,
-  WALLRUN_GRAV_START: 0.2,  // gravity scale at the start of a run, ramps to 1
-  WALLRUN_SINK_START: 0.35,  // sink speed limit at the start (m/s), ramps to WALLRUN_SINK_END
+  WALLRUN_TIME: 2.0,
+  WALLRUN_GRAV_START: 0.06, // gravity scale at the start of a run, ramps to 1
+  WALLRUN_SINK_START: 0.25,  // sink speed limit at the start (m/s), ramps to WALLRUN_SINK_END
+  WALLRUN_ENTRY_POP: 3.2,    // upward speed every wall-run starts with (m/s): jumping at a wall runs up and along it
+  WALLRUN_POP_DECAY: 0.6,    // ... times this for each further wall-run in the same airtime, so walls are no ladder
   WALLRUN_SINK_END: 6.0,
   WALLRUN_REACH: 0.45,      // wall detection reach beyond the capsule radius
   WALLRUN_MIN_HEIGHT: 1.0,  // min height above the ground to start
@@ -95,7 +101,10 @@ export const MOVE = {
   GRAPPLE_BRAKE: 45,          // m/s^2 used to slow down toward that cap
   GRAPPLE_RELEASE_DIST: 2.2,
   GRAPPLE_MAX_TIME: 3,
-  GRAPPLE_COOLDOWN: 3.5,
+  GRAPPLE_COOLDOWN: 3.5,       // the longest cooldown, after a full pull
+  GRAPPLE_COOLDOWN_MIN: 1.2,   // cooldown after a short swing ...
+  GRAPPLE_COOLDOWN_PER_S: 0.8, // ... plus this per second the rope was attached (1.2 s tap -> 3.5 s full pull)
+  GRAPPLE_AIM_CONE: 2.5 * DEG, // a near miss still hooks: the nearest hit within this angle of the aim
   GRAPPLE_MISS_COOLDOWN: 0.8,
   GRAPPLE_JUMP_BOOST: 5,
   GRAPPLE_AIR_CONTROL: 0.7,

@@ -3,6 +3,10 @@ import { MOVE as M } from './MoveConfig.js';
 import { clamp, damp, lerp, smoothstep, angleDiff, wrapAngle, yawFromDirection } from '../core/utils.js';
 
 const DEG = Math.PI / 180;
+/** Landing dip: downward speed (m/s) of the camera spring per unit of landing impact, and how much of the dip also
+ * tips the view down. A hard landing reads as weight (~12 cm and a nod) instead of a 5 cm twitch. */
+const LAND_KICK = 6.2;
+const LAND_PITCH = 0.9;
 const _chest = new THREE.Vector3();
 
 /** Cheap smooth pseudo-noise in [-1, 1] (sum of incommensurate sines). */
@@ -64,7 +68,7 @@ export class CameraRig {
 
   /** Landing dip. @param {number} impact01 0..1 */
   kickLand(impact01) {
-    this.landV -= impact01 * 2.6;
+    this.landV -= impact01 * LAND_KICK;
   }
 
   /** Flinch when hurt. @param {number} amount damage points @param {number} [side] -1 / 1 roll direction, 0 = random */
@@ -162,20 +166,18 @@ export class CameraRig {
     );
 
     // ---- rotation
-    const pitch = clamp(P.pitch + shPitch + (this.landY * 0.35 + mantlePitch + this.hurtPitch) * zs, -1.57, 1.57);
+    const pitch = clamp(P.pitch + shPitch + (this.landY * LAND_PITCH + mantlePitch + this.hurtPitch) * zs, -1.57, 1.57);
     const yaw = P.yaw + shYaw;
     const roll = this.strafeRoll + this.wallRoll + this.slideRoll + bobRoll + shRoll + this.hurtRoll;
     cam.rotation.set(pitch, yaw, roll, 'YXZ');
 
     // ---- fov
-    let kick = 0;
-    if (P.isSprinting) kick = 5;
-    if (P.isWallRunning) kick = Math.max(kick, 5);
-    if (P.isSliding) kick = Math.max(kick, 8);
-    if (P.isGrappling) kick = Math.max(kick, 10);
-    const sp = Math.hypot(P.velocity.x, P.velocity.y, P.velocity.z);
-    kick += smoothstep(9.5, 26, sp) * 8;
-    kick = Math.min(kick, 16);
+    // the view widens with how fast you actually go, not with which state you are in: a sprint is +5, a boosted slide
+    // or a wall-run ~+7, a grapple pull ~+13. Vertical speed counts for little, so jumps and falls do not pump the FOV.
+    const sp = Math.hypot(P.velocity.x, P.velocity.z, 0.4 * P.velocity.y);
+    let kick = 5 * smoothstep(6.2, 9.6, sp) + 8 * smoothstep(9.6, 16, sp) + 3 * smoothstep(16, 26, sp);
+    if (P.isGrappling) kick += 2;
+    kick = Math.min(kick, 15);
     this.fovKick += (kick - this.fovKick) * damp(6, dt);
     this.fovPunch *= Math.exp(-6 * dt);
     this._applyFov((g.getBaseFov() + this.fovKick + this.fovPunch) * P.fovMultiplier);

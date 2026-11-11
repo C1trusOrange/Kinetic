@@ -223,7 +223,7 @@ export class Grapple {
     if (!P.alive || this.state !== 'idle' || this.cooldown > 0 || P.isMantling) return false;
     P.getEyePosition(_eye);
     P.getAimDirection(_dir);
-    const hit = g.world.collision.raycast(_eye, _dir, M.GRAPPLE_RANGE);
+    const hit = g.world.collision.raycast(_eye, _dir, M.GRAPPLE_RANGE) || this._nearMiss(_eye, _dir);
     this._handWorld(_hand);
     this.origin.copy(_hand);
     if (hit) {
@@ -250,6 +250,26 @@ export class Grapple {
   }
 
   /**
+   * Aim assist for a miss: the nearest hit among rays GRAPPLE_AIM_CONE around the aim, so a hook that just grazes a
+   * ledge or a beam at range still catches. null when they all miss too. (A fire, not a frame: allocation is fine.)
+   */
+  _nearMiss(eye, dir) {
+    const coll = this.game.world.collision;
+    const side = new THREE.Vector3(0, 1, 0).cross(dir);
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0); else side.normalize();
+    const up = new THREE.Vector3().crossVectors(dir, side);
+    const t = Math.tan(M.GRAPPLE_AIM_CONE), ray = new THREE.Vector3();
+    let best = null;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ray.copy(dir).addScaledVector(side, Math.cos(a) * t).addScaledVector(up, Math.sin(a) * t).normalize();
+      const h = coll.raycast(eye, ray, M.GRAPPLE_RANGE);
+      if (h && (!best || h.distance < best.distance)) best = h;
+    }
+    return best;
+  }
+
+  /**
    * Detach the rope (or cancel a flying hook). Starts the cooldown.
    * @param {string} reason 'manual' | 'jump' | 'timeout' | 'reached' | 'los' | 'death' | 'mantle' | 'reset'
    */
@@ -257,7 +277,8 @@ export class Grapple {
     const P = this.player, g = this.game;
     if (this.state === 'attached') {
       this._stopLoop();
-      this.cooldownTotal = M.GRAPPLE_COOLDOWN;
+      // a short swing recovers quickly, a full pull takes the whole cooldown (this.time = seconds attached)
+      this.cooldownTotal = Math.min(M.GRAPPLE_COOLDOWN, M.GRAPPLE_COOLDOWN_MIN + M.GRAPPLE_COOLDOWN_PER_S * this.time);
       this.cooldown = this.cooldownTotal;
       this.state = 'retract';
       this.retractT = 0;

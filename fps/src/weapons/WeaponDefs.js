@@ -128,7 +128,7 @@ export const WEAPONS = {
     projectile: null,
     bot: { minRange: 0, maxRange: 20, preferredRange: 7, burst: 1, burstPause: 0.45, aimTime: 0.36 },
     flash: { size: 0.36, light: 4.2, color: 0xffb060, time: 0.06 },
-    view: { kick: 1.5, eject: 'shell', shake: 0.24 },
+    view: { kick: 1.5, eject: 'shell', shake: 0.45, fovPunch: 1.4 },
   },
 
   sniper: {
@@ -164,7 +164,7 @@ export const WEAPONS = {
     projectile: null,
     bot: { minRange: 20, maxRange: 130, preferredRange: 55, burst: 1, burstPause: 0.9, aimTime: 0.65 },
     flash: { size: 0.3, light: 3.8, color: 0xb8e8ff, time: 0.06 },
-    view: { kick: 1.6, eject: 'brass', shake: 0.3 },
+    view: { kick: 1.6, eject: 'brass', shake: 0.5, fovPunch: 1.2 },
   },
 
   rocket: {
@@ -196,7 +196,7 @@ export const WEAPONS = {
     projectile: { speed: 42, splashRadius: 4.8, splashDamage: 95, knockback: 15, selfScale: 0.35 },
     bot: { minRange: 6, maxRange: 65, preferredRange: 22, burst: 1, burstPause: 0.55, aimTime: 0.42 },
     flash: { size: 0.46, light: 5.0, color: 0xff9a4a, time: 0.07 },
-    view: { kick: 1.9, eject: null, shake: 0.38 },
+    view: { kick: 1.9, eject: null, shake: 0.55, fovPunch: 1.8 },
   },
 
   smg: {

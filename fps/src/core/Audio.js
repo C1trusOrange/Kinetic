@@ -889,15 +889,17 @@ def('impact_robot', 0.4, { vol: 0.75, ref: 4, max: 60, prio: 3, cd: 0.02, varian
 
 // ---------------------------------------------------------------- feedback / UI
 
-def('hitmarker', 0.16, { vol: 0.65, prio: 9, cd: 0.03, variants: 2, pitchVar: 0.02, ref: 1, max: 9999 }, (s, r) => {
+def('hitmarker', 0.16, { vol: 0.85, prio: 9, cd: 0.03, variants: 2, pitchVar: 0.02, ref: 1, max: 9999 }, (s, r) => {
   const j = jit(r, 0.03);
   s.voice({ src: 'white', a: 0.0003, d: 0.002, g: 0.6, filt: [{ type: 'highpass', f0: 3000 }] });
   s.voice({ src: 'sine', f0: 1900 * j, a: 0.0006, d: 0.012, g: 0.7 });
   s.voice({ src: 'sine', f0: 1300 * j, a: 0.0006, d: 0.02, g: 0.5 });
   s.thump(0, 260, 180, 0.03, 0.02, 0.45);
+  // a short, bright tick above the gunfire band so a hit reads through it
+  s.voice({ src: 'white', a: 0.0002, d: 0.008, g: 0.45, filt: [{ type: 'bandpass', f0: 3400 * j, q: 1.2 }] });
 });
 
-def('headshot', 0.5, { vol: 0.75, prio: 9, cd: 0.05, variants: 2, pitchVar: 0.02, ref: 1, max: 9999, rev: 'small', wet: 0.4 }, (s, r) => {
+def('headshot', 0.5, { vol: 0.95, prio: 9, cd: 0.05, variants: 2, pitchVar: 0.02, ref: 1, max: 9999, rev: 'small', wet: 0.4 }, (s, r) => {
   const j = jit(r, 0.02);
   s.voice({ src: 'white', a: 0.0003, d: 0.003, g: 0.7, filt: [{ type: 'highpass', f0: 3000 }] });
   s.voice({ src: 'sine', f0: 2300 * j, a: 0.0006, d: 0.012, g: 0.6 });

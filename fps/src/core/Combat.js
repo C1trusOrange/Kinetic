@@ -238,7 +238,11 @@ export class Combat {
       const headshot = hit.part === 'head';
       if (headshot) dmg *= o.headshotMult ?? 2;
       else if (hit.part === 'legs') dmg *= 0.8;
-      this.game.effects.hitSpark(hit.point, hit.normal, hit.entity);
+      // a spawn-protected (or god) target shows its shots pinging off a shield, not a hit that silently does nothing;
+      // only where damage is decided (offline / host): a client cannot know and keeps the plain hit spark
+      const net = this.game.net, ent = hit.entity;
+      if ((!net || net.authority) && (ent.god || (ent.isProtected && ent.isProtected()))) this.game.effects.impact(hit.point, hit.normal, 'energy');
+      else this.game.effects.hitSpark(hit.point, hit.normal, hit.entity);
       this.applyDamage(hit.entity, {
         amount: dmg, attacker: o.shooter ?? null, weapon: o.weapon, headshot,
         point: hit.point, direction: o.direction,

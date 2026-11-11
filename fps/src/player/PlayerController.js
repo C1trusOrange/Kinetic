@@ -675,8 +675,12 @@ export class PlayerController {
     const speed = v.length();
     if (speed > 1e-4) {
       let drop;
-      if (this.sliding) drop = speed * M.SLIDE_FRICTION * dt;
-      else drop = Math.max(speed, M.STOP_SPEED) * M.FRICTION * dt;
+      if (this.sliding) drop = speed * M.SLIDE_FRICTION * dt + M.SLIDE_DECEL * dt;
+      else if (!this.crouched && hasWish && speed > M.SPRINT_SPEED + 0.2 && v.dot(_wish) > 0) {
+        // landing faster than a sprint while still pushing forward: only the excess bleeds off (OVERSPEED_FRICTION),
+        // so slide-hops and jumps out of a slide keep their momentum instead of dying on every landing
+        drop = speed - (M.SPRINT_SPEED + (speed - M.SPRINT_SPEED) * Math.exp(-M.OVERSPEED_FRICTION * dt));
+      } else drop = Math.max(speed, M.STOP_SPEED) * M.FRICTION * dt;
       const ns = Math.max(0, speed - drop);
       v.multiplyScalar(ns / speed);
     }
@@ -1008,7 +1012,8 @@ export class PlayerController {
     this.runSign = v.x * tx + v.z * tz >= 0 ? 1 : -1;
     this.wallRunsThisAir++;
     this._refreshAirJump();
-    if (v.y > 2.5) v.y = 2.5;
+    // every run starts rising (a jump at a wall runs up and along it), each further run this airtime a bit less
+    v.y = M.WALLRUN_ENTRY_POP * Math.pow(M.WALLRUN_POP_DECAY, this.wallRunsThisAir - 1);
     this.sprinting = false;
     this.p._onWallRunStart();
   }

@@ -392,6 +392,8 @@ export class Player extends Entity {
   _onJump(type) {
     const a = this.game.audio;
     a.play(type === 'double' ? 'double_jump' : type === 'wall' ? 'wall_jump' : 'jump');
+    // a small lift on take-off from the ground (the landing dip's mirror), so a jump reads in the camera too
+    if (type === 'ground' || type === 'slide') this.rig.landV += 0.35;
     if (type === 'wall') { this.rig.addTrauma(0.05); this.rig.punchFov(4); }
     else if (type === 'double') this.rig.punchFov(2.5);
     else if (type === 'slide') this.rig.punchFov(1.5);
