@@ -595,10 +595,10 @@ add({ type: 'box', pos: [12, T2 + 0.6, -43], size: [2.6, 1.2, 1.6], rot: -0.3, m
 // ================================================================== 10. JUMP PAD PLATES
 const pads = [
   { pos: [-31, 0, 0], target: [-40, T1, 0], apex: 3.0 },
-  { pos: [31, 0, 0], target: [40, T1, 0], apex: 3.0 },
+  { pos: [31.08, 0.1, 0.29], target: [40, T1, 0], apex: 3.0 },
   { pos: [9.5, T1, 9.5], target: [4.9, 14.3, 4.9], apex: 3.0 },
   { pos: [0, 0, -31], target: [0, T2, -45], apex: 3.5 }, // 6.4 m run-up: the arc must clear the T2 slab face at z -37.4
-  { pos: [48.5, T2, -13], target: [44, AQ_TOP, -30], apex: 4.0 },
+  { pos: [47.44, T2, -11.94], target: [44, AQ_TOP, -30], apex: 4.0 },
   { pos: [-33, -1.6, 26], target: [-36.5, 8.5, 21], apex: 3.0 },
 ];
 for (const p of pads) padPlate(p.pos[0], p.pos[1], p.pos[2]);
@@ -653,22 +653,22 @@ export default {
   pickups: [
     { type: 'weapon', weapon: 'rocket', pos: [0, T2 + 0.68, 0] },
     { type: 'weapon', weapon: 'arc', pos: [13.5, 4.5, -0.5] },
-    { type: 'weapon', weapon: 'gale', pos: [-1.5, 3.73, -15.5] },
+    { type: 'weapon', weapon: 'gale', pos: [-1.19, 4.5, -14.34] },   // on the terrace (it was half sunk in the slope below)
     { type: 'weapon', weapon: 'sniper', pos: [-49, T2, 24] },
     { type: 'weapon', weapon: 'sniper', pos: [0, T2, -46] },
-    { type: 'weapon', weapon: 'smg', pos: [-24, 0, -20] },
+    { type: 'weapon', weapon: 'smg', pos: [-23.7, 0, -20] },
     { type: 'weapon', weapon: 'rail', pos: [-44, 0, -50] },
-    { type: 'weapon', weapon: 'shotgun', pos: [18, 0, 30] },
+    { type: 'weapon', weapon: 'shotgun', pos: [18, 0, 28.8] },   // clear of the fallen column it sat inside
     { type: 'health', pos: [-27, -0.3, 20], amount: 50 },
     { type: 'health', pos: [0, 0, -41.4], amount: 25 },
-    { type: 'health', pos: [42, T1, 4], amount: 25 },
-    { type: 'health', pos: [-22, 0, 36], amount: 25 },
+    { type: 'health', pos: [42.08, 5.18, 4.29], amount: 25 },
+    { type: 'health', pos: [-22.26, 0, 35.85], amount: 25 },
     { type: 'armor', pos: [0, 0, -50.4] },
     { type: 'armor', pos: [49, T2, -4] },
     { type: 'ammo', pos: [-42, T1, -18] },
-    { type: 'ammo', pos: [-11, T1, -11] },
+    { type: 'ammo', pos: [-9.8, T1, -11] },
     { type: 'ammo', pos: [34, 0, 24] },
-    { type: 'ammo', pos: [-6, 0, 46] },
+    { type: 'ammo', pos: [-4.5, 1.7, 46.75] },   // on the dune's flat top (it was buried inside the dune)
     { type: 'grenades', pos: [-1, 0, 36], amount: 2 },
     { type: 'grenades', pos: [42, T1, -26], amount: 2 },
   ],

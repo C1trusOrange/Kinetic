@@ -43,6 +43,13 @@ const LIGHT_CORE = 0.8;
 }());
 
 const PAD_RADIUS = 1.1;
+/**
+ * How far above the collision floor a pickup or jump pad may be defined to REST (m). Snapping finds the collision
+ * floor, but a map can lay a thin visual-only layer over it (a road overlay, deck plating, a tile plate under the
+ * pad) and a pad snapped under that layer looks sunk into it. A definition whose y is above the floor by at most
+ * this keeps its y (tools/placement.js measures the right value); anything else snaps down as before.
+ */
+const REST_ON_MAX = 0.25;
 const PAD_VERTICAL = 0.7;
 const PAD_COOLDOWN = 0.5;
 const PAD_COLOR = 0x3dffb0;
@@ -225,7 +232,7 @@ export class World {
     const tItems0 = performance.now();
     this._buildSpawns(def, warn);
     this._buildJumpPads(def, warn);
-    const pickupDefs = (def.pickups || []).map(p => ({ ...p, pos: p && Array.isArray(p.pos) ? this._snapToFloor(p.pos, `pickup (${p.type})`, warn) : p && p.pos }));
+    const pickupDefs = (def.pickups || []).map(p => ({ ...p, pos: p && Array.isArray(p.pos) ? this._snapToFloor(p.pos, `pickup (${p.type})`, warn, true) : p && p.pos }));
     await this.pickups.build(pickupDefs, warn);
     if (this.pickups.group) group.add(this.pickups.group);
     if (this._padGroup) group.add(this._padGroup);
@@ -413,7 +420,11 @@ export class World {
     return hit.point.y;
   }
 
-  _snapToFloor(pos, what, warn) {
+  /**
+   * [x, floor y, z] for a defined position, warning when the floor is far from the defined y. With `restOnLayer`, a y
+   * up to REST_ON_MAX above the collision floor is kept: the item rests on a visual layer over it.
+   */
+  _snapToFloor(pos, what, warn, restOnLayer = false) {
     const [x, y, z] = pos;
     const fy = this._floorY(x, y, z);
     if (fy === null) {
@@ -421,6 +432,7 @@ export class World {
       return pos;
     }
     if (Math.abs(fy - y) > 0.25) warn(`${what} at [${x}, ${y}, ${z}]: floor is at y=${fy.toFixed(2)} (snapped)`);
+    if (restOnLayer && y > fy && y - fy <= REST_ON_MAX) return [x, y, z];
     return [x, fy, z];
   }
 
@@ -514,7 +526,10 @@ export class World {
         warn(`jumpPad #${i}: needs 'target' [x,y,z] (+ optional 'apex') or 'velocity' [x,y,z]`);
         return;
       }
-      this.jumpPads.push({ position: pos, radius: PAD_RADIUS, velocity, target, flash: 0 });
+      // the pad DRAWS on a visual layer the map defines it on (REST_ON_MAX); its trigger and launch arc stay on the
+      // collision floor, so where it throws players does not change
+      const visualY = fy !== null && jp.pos[1] > fy && jp.pos[1] - fy <= REST_ON_MAX ? jp.pos[1] : pos.y;
+      this.jumpPads.push({ position: pos, visualY, radius: PAD_RADIUS, velocity, target, flash: 0 });
     });
     if (!this.jumpPads.length) { this._padGroup = null; return; }
     this._buildPadVisuals();
@@ -557,16 +572,17 @@ export class World {
     const beam = new THREE.InstancedMesh(A.beam, A.beamMat, n);
     const chev = new THREE.InstancedMesh(A.chevron, A.chevMat, n * 3);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), yAxis = new THREE.Vector3(0, 1, 0);
-    const p = new THREE.Vector3(), sc = new THREE.Vector3();
+    const p = new THREE.Vector3(), sc = new THREE.Vector3(), at = new THREE.Vector3();
     pads.forEach((pad, i) => {
-      m.compose(pad.position, q.identity(), one);
+      at.set(pad.position.x, pad.visualY ?? pad.position.y, pad.position.z);
+      m.compose(at, q.identity(), one);
       base.setMatrixAt(i, m); ring.setMatrixAt(i, m); disc.setMatrixAt(i, m); beam.setMatrixAt(i, m);
       _dirv.set(pad.velocity.x, 0, pad.velocity.z);
       const yaw = _dirv.lengthSq() > 1e-4 ? yawFromDirection(_dirv.x, _dirv.z) : 0;
       q.setFromAxisAngle(yAxis, yaw);
       for (let k = 0; k < 3; k++) {
         // chevrons line up along the launch direction (local -Z after the yaw)
-        p.set(0, 0.2, 0.55 - k * 0.55).applyQuaternion(q).add(pad.position);
+        p.set(0, 0.2, 0.55 - k * 0.55).applyQuaternion(q).add(at);
         chev.setMatrixAt(i * 3 + k, m.compose(p, q, sc.setScalar(0.62)));
       }
       for (const im of [ring, disc, beam]) im.setColorAt(i, _padColor.setHex(PAD_COLOR));

@@ -408,7 +408,7 @@ for (let q = 0; q < 4; q++) {
 spawns.push(spawn(14, 0, 14), spawn(-14, 0, -14), spawn(-6, 4.6, 6), spawn(3, 9.2, -1.5), spawn(12, -7, -24), spawn(-12, -7, 24));
 
 const pickups = [
-  { type: 'weapon', weapon: 'rocket', pos: [0, 4.6, 0] },
+  { type: 'weapon', weapon: 'rocket', pos: [0, 4.63, 0] },
   { type: 'weapon', weapon: 'sniper', pos: [0, 5, -51] },
   { type: 'weapon', weapon: 'sniper', pos: [0, 5, 51] },
   { type: 'weapon', weapon: 'shotgun', pos: [0, 0, -5] },

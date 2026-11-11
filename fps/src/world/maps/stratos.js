@@ -257,18 +257,18 @@ export default {
     { type: 'health', pos: [-6, 4.5, -6], amount: 50 },
     { type: 'health', pos: [2, 0, 38.5], amount: 50 },
     { type: 'health', pos: [-47, 0, 9.5], amount: 25 },
-    { type: 'health', pos: [52.5, 0, 9], amount: 25 },            // inside a lightning-rod hazard zone
+    { type: 'health', pos: [52.5, 0.07, 9], amount: 25 },            // inside a lightning-rod hazard zone
     { type: 'armor', pos: [-50, 4.5, 0] },
     { type: 'armor', pos: [7, 0, -42] },
     // ammo
     { type: 'ammo', pos: [27, 0, -2.5] }, { type: 'ammo', pos: [-27, 0, 2.5] },
     { type: 'ammo', pos: [2.5, 0, -30] }, { type: 'ammo', pos: [-2.5, 0, 30] },
     // grenade crates (extra = the pinned special type once the grenade types exist)
-    { type: 'grenades', amount: 2, pos: [-10.5, 0, 10.5] },
-    { type: 'grenades', amount: 2, pos: [10.5, 0, -10.5] },
+    { type: 'grenades', amount: 2, pos: [-10.5, 0.06, 10.5] },
+    { type: 'grenades', amount: 2, pos: [10.5, 0.06, -10.5] },
     { type: 'grenades', amount: 2, extra: 'vortex', pos: [42.4, 4.5, -42.4] },
     { type: 'grenades', amount: 2, extra: 'vortex', pos: [-42.4, 4.5, 42.4] },
-    { type: 'grenades', amount: 2, extra: 'static', pos: [-3, 0, -33] },
+    { type: 'grenades', amount: 2, extra: 'static', pos: [-2.7, 0, -32.48] },
   ],
   jumpPads: [
     // Spindle elevators: plinth > crown

@@ -154,8 +154,12 @@ Both design documents are summarised further down.
   - Fix: Hoist `const TRAIL_ROCKET = { type: 'rocket' }, TRAIL_GRENADE = { type: 'grenade' }` to module scope. For resting grenades, skip the raycast (or use world.raycast with scratch vectors) when g.resting and speed is near zero.
 
 ### world
-- **Validator cannot detect pickups embedded in solids: ruins shotgun pad sits inside a fallen column with no warning** (`world-pickup-embedded-in-solid-undetected`) — src/world/World.js:376-392 (_floorY/_snapToFloor), :202 (pickup snapping), :550-577 (_validate); ruins.js:564 + pickups…
-  - Fix: After snapping, run the same capsule test used for spawns (collision.capsuleIntersect with a 0.4 m capsule at floor+0.4..1.4) for pickups and jump pads and warn when depth > ~0.12; also reconsider the +1.2 m ray lift in _floorY (a +0.3..0.5 lift is enough to …
+- **FIXED 2026-11-11: pickups embedded in solids** (`world-pickup-embedded-in-solid-undetected`). The validator already
+  reported buried pickups; the map data is now fixed (Ruins' shotgun out of the fallen column, its ammo out of the
+  dune, eleven more pads sunk into layers or cut into pillars, rims and rails across five maps), maps may rest a pad
+  on a visual layer (World `REST_ON_MAX`), and `tools/placement.js` checks every pickup and jump pad
+  (viewer `?placement=1`). Left as they are: Spillway's armor in the river and Ruins' pool jump pad (both in water
+  by design), Aerie's corner pads 3 cm into their tile plates, Foundry's east trench pad over the rails.
 - **Every railing post is missing one side face (skip:[F_BOTTOM] is applied in the beam's local frame)** (`world-railing-post-missing-face`) — src/world/MapBuilder.js:749 (post beam skip), :389-399 (_beam basis), :48 (F_BOTTOM)
   - Fix: Skip face index 1 (local -X = physical bottom of a vertical post) instead of F_BOTTOM, or drop the skip entirely (saves 2 triangles per post).
 - **Railing collision box ignores slope: sloped railings/catwalk rails get a horizontal wall at mid-rise height** (`world-sloped-railing-collision-flat`) — src/world/MapBuilder.js:755-761 (_railingAt collision), :764-811 (_sCatwalk rails)

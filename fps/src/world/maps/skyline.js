@@ -831,8 +831,8 @@ export default {
   pickups: [
     { type: 'weapon', weapon: 'rocket', pos: [28, 9.6, -14] },
     { type: 'weapon', weapon: 'arc', pos: [2.5, 0.49, -3.5] },
-    { type: 'weapon', weapon: 'gale', pos: [-12.5, 3.71, -24.5] },
-    { type: 'weapon', weapon: 'sniper', pos: [-35, 16, -35] },
+    { type: 'weapon', weapon: 'gale', pos: [-11.45, 3.2, -22.68] },   // beside the planter (it was buried in it)
+    { type: 'weapon', weapon: 'sniper', pos: [-34.71, 16, -34.92] },
     { type: 'weapon', weapon: 'smg', pos: [14, 0, 0] },
     { type: 'weapon', weapon: 'rail', pos: [-42, 0, -42] },
     { type: 'weapon', weapon: 'shotgun', pos: [-41, 0, 8] },
@@ -847,7 +847,7 @@ export default {
     { type: 'ammo', pos: [-14, 0, 12] },
     { type: 'ammo', pos: [14, 0, -12] },
     { type: 'grenades', pos: [-21, 12.8, 8], amount: 2 },
-    { type: 'grenades', pos: [12, 0, 32], amount: 2 },
+    { type: 'grenades', pos: [11.85, 0.03, 32.26], amount: 2 },
   ],
   // King of the Hill control zones, in rotation order: pos = floor centre [x, y, z], radius (m); entities count with feet within [-1.2, +3.2] m of the floor
   zones: [

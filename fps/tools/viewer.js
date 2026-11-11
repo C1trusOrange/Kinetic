@@ -287,13 +287,24 @@ async function viewMap() {
   INFO.pickups = world.pickups && world.pickups.list ? world.pickups.list.length : null;
   INFO.nav = world.nav && world.nav.stats ? world.nav.stats : null;
   INFO.warnings = world.warnings || [];
+  if (P.get('placement')) {   // pickups / jump pads sunk, floating or clipping into geometry (tools/placement.js)
+    const { checkPlacement } = await import('./placement.js');
+    const tp = performance.now();
+    // placement=wide looks further (4.5 m) and across small level changes (1 m) for a better spot
+    const wide = P.get('placement') === 'wide' ? { range: 4.5, levelTol: 1.0 } : {};
+    // suggestions must also pass the game's own floor snap and buried-in-a-solid test (collision, not render)
+    const game = { floorY: (x, y, z) => world._floorY(x, y, z), inside: (x, y, z) => world.collision.isInsideXYZ(x, y, z) };
+    INFO.placement = checkPlacement(world, world._solidsGroup || world.group, { ...wide, game });
+    INFO.placementMs = Math.round(performance.now() - tp);
+  }
   if (P.get('zfight')) {   // coplanar overlapping surfaces of the built meshes (tools/zfight.js)
     const [{ findZFighting }, { BLOCK_SHOTS }] = await Promise.all([import('./zfight.js'), import('/src/world/Collision.js')]);
     // eyes: every walkable nav node and spawn at eye height; sight rays use what bullets and bots see through
     const eyes = [...(world.nav.nodes || []).map(n => n.position), ...(world.spawnPoints || []).map(s => s.position || s.pos)]
       .filter(Boolean).map(p => new THREE.Vector3(p.x, p.y + 1.6, p.z));
     const raycast = (o, d, max) => world.collision.raycast(o, d, max, BLOCK_SHOTS);
-    INFO.zfight = findZFighting(world.group, P.get('zfight') === 'all' ? {} : { cover: true, eyes, raycast });
+    // the map's own solids only: pickups, jump pads and the sky dome are in world.group too
+    INFO.zfight = findZFighting(world._solidsGroup || world.group, P.get('zfight') === 'all' ? {} : { cover: true, eyes, raycast });
   }
 
   camera.fov = 70;
