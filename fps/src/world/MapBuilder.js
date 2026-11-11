@@ -100,6 +100,12 @@ export class MapBuilder {
     this.collisionTriCount = 0;
     this.visualTriCount = 0;
     this.geoBounds = new THREE.Box3();
+    /**
+     * World bounds of what each solid draws: [{index, type, mat, collide, box}] (dev tools: tools/pierce.js finds
+     * props poking through walls with it). A few hundred Box3 per map, filled as the faces are emitted.
+     */
+    this.solidBounds = [];
+    this._curBounds = null;
     this.materialNames = [];
     this.group = null;
     this.meshes = [];
@@ -121,6 +127,8 @@ export class MapBuilder {
       const s = solids[i];
       this._solidIndex = i;
       if (!s || typeof s !== 'object') { this.warn(`solid #${i}: not an object`); continue; }
+      this._curBounds = { index: i, type: s.type, mat: s.mat ?? null, collide: s.collide !== false, box: new THREE.Box3() };
+      this.solidBounds.push(this._curBounds);
       try {
         this._solid(s, i);
       } catch (err) {
@@ -128,6 +136,7 @@ export class MapBuilder {
         console.error('[MapBuilder]', `solid #${i}`, s, err);
       }
     }
+    this._curBounds = null;
     this.materialNames = Array.from(new Set(Array.from(this.buckets.values()).map(b => b.mat)));
     return this;
   }
@@ -230,6 +239,7 @@ export class MapBuilder {
       if (uvs) bucket.uv.push(uvs[i][0], uvs[i][1]);
       else bucket.uv.push(p.dot(_t) / scale, p.dot(_b) / scale);
       this.geoBounds.expandByPoint(p);
+      if (this._curBounds) this._curBounds.box.expandByPoint(p);
     }
     if (cnt === 4) bucket.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else bucket.idx.push(base, base + 1, base + 2);
@@ -295,6 +305,7 @@ export class MapBuilder {
       bucket.nor.push(_cen.x, _cen.y, _cen.z);
       bucket.uv.push(uvs[i][0], uvs[i][1]);
       this.geoBounds.expandByPoint(p);
+      if (this._curBounds) this._curBounds.box.expandByPoint(p);
     }
     if (cnt === 4) bucket.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else bucket.idx.push(base, base + 1, base + 2);

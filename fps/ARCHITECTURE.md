@@ -81,6 +81,10 @@ anything this document summarises.
     rendered map (sunk into a layer, floating, cutting into geometry, too little headroom) and against the game's own
     collision (buried), and suggests the nearest spot that passes both. `placement=wide` searches further and across
     small level changes.
+  * Through-wall check: `tools/viewer.html?kind=map&id=spillway&pierce=1` (`tools/pierce.js`) lists solids that cross a
+    thin wall and stick out past both of its faces, from `MapBuilder.solidBounds` (the world bounds of what each solid
+    draws, recorded during the build). Caps over a wall, frames standing equally proud of both faces, slabs, water and
+    wall junctions are left out as intended; each report carries both definitions.
   * Z-fighting check: `python tools/run.py "tools/viewer.html?kind=map&id=foundry&zfight=1" --wait "window.__VIEWER_READY__"
     --eval "window.__VIEWER_INFO__.zfight"`. `tools/zfight.js` finds coplanar overlapping faces in the built meshes, drops
     the ones covered by other geometry and the ones no nav node or spawn can see, and gives each a place to stand

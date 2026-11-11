@@ -435,7 +435,8 @@ stairs(-41.5, 0, -38.7, 8, 0, T1, '-z');
 stairs(-41.5, 9.5, -38.7, 17.5, T1, T2, '+z');
 rail(-38.65, T1, 0, -38.65, T1, 8);
 rail(-41.5, T1, 8.05, -38.7, T1, 8.05);
-stairRail(-38.65, T1, 9.5, -38.65, T2, 17.5);
+// starts past the plaster wall at z 9.85..10.15 (from z 9.5 its first 65 cm ran through the wall and out the far side)
+stairRail(-38.65, T1 + (T2 - T1) * (10.2 - 9.5) / 8, 10.2, -38.65, T2, 17.5);
 box(-42.2, T2, 9.1, -38.3, 12, 9.5);                                        // bulkhead: north wall
 wall('z', -38.5, 9.5, 18.2, T2, 12, 0.4, 'concrete', [[16, 2.6, T2, 11.4]]); // east wall with the exit
 box(-42.2, T2, 9.5, -41.8, 12, 18.2);                                       // west wall

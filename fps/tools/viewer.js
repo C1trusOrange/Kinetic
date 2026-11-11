@@ -287,6 +287,18 @@ async function viewMap() {
   INFO.pickups = world.pickups && world.pickups.list ? world.pickups.list.length : null;
   INFO.nav = world.nav && world.nav.stats ? world.nav.stats : null;
   INFO.warnings = world.warnings || [];
+  if (P.get('pierce')) {   // props poking out of the far side of walls (tools/pierce.js), from a fresh build's bounds
+    const [{ findPiercing }, { MapBuilder }, { CollisionWorld }] = await Promise.all([
+      import('./pierce.js'), import('/src/world/MapBuilder.js'), import('/src/world/Collision.js')]);
+    const builder = new MapBuilder(def, new CollisionWorld(), () => {});
+    builder.buildGeometry();
+    INFO.pierce = findPiercing(builder.solidBounds);
+    // each report carries the two definitions, to find them in the map source
+    for (const p of INFO.pierce.problems) {
+      p.solidDef = def.solids[+p.solid.slice(1).split(' ')[0]];
+      p.wallDef = def.solids[+p.wall.slice(1).split(' ')[0]];
+    }
+  }
   if (P.get('placement')) {   // pickups / jump pads sunk, floating or clipping into geometry (tools/placement.js)
     const { checkPlacement } = await import('./placement.js');
     const tp = performance.now();
