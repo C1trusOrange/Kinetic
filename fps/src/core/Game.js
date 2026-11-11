@@ -7,7 +7,7 @@ import { Input } from './Input.js';
 import { Combat } from './Combat.js';
 import { AudioSystem } from './Audio.js';
 import { AutoTest } from './AutoTest.js';
-import { RESPAWN_DELAY, TEAM_BLUE, TEAM_COLORS, PLAYER_COLOR, QUALITY_PRESETS, isTeamMode } from './constants.js';
+import { RESPAWN_DELAY, TEAM_BLUE, TEAM_COLORS, PLAYER_COLOR, QUALITY_PRESETS, CAMERA_NEAR, isTeamMode } from './constants.js';
 import { Modes } from './Modes.js';
 import { Achievements } from './Achievements.js';
 import { freezePool } from '../weapons/Loadout.js';
@@ -150,7 +150,7 @@ export class Game {
 
     const aspect = window.innerWidth / window.innerHeight;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(70, aspect, 0.05, 700);
+    this.camera = new THREE.PerspectiveCamera(70, aspect, CAMERA_NEAR, 700);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 

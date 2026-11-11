@@ -71,13 +71,16 @@ box(-1.8, 0, -14.4, 1.8, 1.2, -13.6, { mat: 'ceramic_white', top: 'hex_deck' });
 box(-1.8, 0, 13.6, 1.8, 1.2, 14.4, { mat: 'ceramic_white', top: 'hex_deck' });
 
 // ================================================================================================ Z2: arms
-// E / W: wall-run corridors between two solar sail walls (walls sit on the arm, flush with its edges)
+// E / W: wall-run corridors between two solar sail walls (walls sit on the arm, flush with its edges). The sails
+// reach down the arm's sides (from y -3), so the arm is 2 cm narrower than their outer faces: flush, the solar cells
+// and the ceramic side fought over the same plane.
 for (const sx of [1, -1]) {
-  box(sx > 0 ? 15 : -37, -3, -4.5, sx > 0 ? 37 : -15, 0, 4.5, { mat: 'ceramic_white', top: 'hex_deck', bottom: 'metal_dark' });
+  box(sx > 0 ? 15 : -37, -3, -4.48, sx > 0 ? 37 : -15, 0, 4.48, { mat: 'ceramic_white', top: 'hex_deck', bottom: 'metal_dark' });
   for (const sz of [1, -1]) {
     wallSeg(sx * 19, sz * 4.25, sx * 37, sz * 4.25, -3, 10, { thickness: 0.5, mat: 'solar_cells', top: 'metal_dark' });
     // neon along the top of each sail and a glow strip at the foot
-    wallSeg(sx * 19, sz * 4.25, sx * 37, sz * 4.25, 6.85, 0.16, { thickness: 0.62, mat: 'neon_cyan', collide: false });
+    // (2 cm past each end of the sail, so its end caps are not in the sail's end planes)
+    wallSeg(sx * 18.98, sz * 4.25, sx * 37.02, sz * 4.25, 6.85, 0.16, { thickness: 0.62, mat: 'neon_cyan', collide: false });
   }
 }
 // N / S: open lanes with a pylon arch (grapple anchor) and low ceramic barriers

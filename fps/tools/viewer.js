@@ -17,7 +17,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Events } from '/src/core/Events.js';
 import { Settings } from '/src/core/Settings.js';
-import { QUALITY_PRESETS } from '/src/core/constants.js';
+import { QUALITY_PRESETS, CAMERA_NEAR } from '/src/core/constants.js';
 import { setMaxAnisotropy } from '/src/core/procgen.js';
 
 const P = new URLSearchParams(location.search);
@@ -287,9 +287,17 @@ async function viewMap() {
   INFO.pickups = world.pickups && world.pickups.list ? world.pickups.list.length : null;
   INFO.nav = world.nav && world.nav.stats ? world.nav.stats : null;
   INFO.warnings = world.warnings || [];
+  if (P.get('zfight')) {   // coplanar overlapping surfaces of the built meshes (tools/zfight.js)
+    const [{ findZFighting }, { BLOCK_SHOTS }] = await Promise.all([import('./zfight.js'), import('/src/world/Collision.js')]);
+    // eyes: every walkable nav node and spawn at eye height; sight rays use what bullets and bots see through
+    const eyes = [...(world.nav.nodes || []).map(n => n.position), ...(world.spawnPoints || []).map(s => s.position || s.pos)]
+      .filter(Boolean).map(p => new THREE.Vector3(p.x, p.y + 1.6, p.z));
+    const raycast = (o, d, max) => world.collision.raycast(o, d, max, BLOCK_SHOTS);
+    INFO.zfight = findZFighting(world.group, P.get('zfight') === 'all' ? {} : { cover: true, eyes, raycast });
+  }
 
   camera.fov = 70;
-  camera.near = 0.05;
+  camera.near = CAMERA_NEAR;   // the game's own depth precision, so flicker in a shot is flicker in the game
   camera.far = 1500;
   camera.updateProjectionMatrix();
   const b = world.bounds || new THREE.Box3(new THREE.Vector3(-40, 0, -40), new THREE.Vector3(40, 20, 40));

@@ -11,6 +11,15 @@ export const HUMANOID = {
   eyeFromTop: 0.14,   // eye is this far below the top of the capsule
 };
 
+/**
+ * Near plane of the world camera (m). Depth precision scales with it: a 24-bit buffer resolves about
+ * distance^2 / (near * 2^24), so 0.1 tells apart surfaces 2 cm apart out to ~130 m, where 0.05 managed ~90 m and
+ * trims, stripes and panels a few cm proud of a wall shimmered at range. Its ceiling is the eye's clearance: the eye
+ * is HUMANOID.eyeFromTop (0.14) under the capsule top and HUMANOID.radius (0.4) from any wall, so a ceiling or wall
+ * is always further away than this. The viewmodel has its own camera and near plane and is unaffected.
+ */
+export const CAMERA_NEAR = 0.1;
+
 /** Team ids used in team deathmatch. In FFA every entity's team equals its entity id. */
 export const TEAM_BLUE = 1;
 export const TEAM_RED = 2;

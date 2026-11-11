@@ -68,7 +68,8 @@ add({ type: 'panel', pos: [0, 3.72, 8.18], size: [12, 0.16], mat: 'neon_orange' 
 add({ type: 'panel', pos: [0, 3.72, -8.18], size: [12, 0.16], mat: 'neon_orange', rot: Math.PI });
 
 // ---------------------------------------------------------------- catwalk bridge + north platform
-add({ type: 'catwalk', from: [0, 4.5, -8], to: [0, 4.5, -24], width: 2.6, railings: 'both' });
+// ends at the platform's lip (z -23.8): its grate ran 20 cm onto the concrete floor, both tops at y 4.5
+add({ type: 'catwalk', from: [0, 4.5, -8], to: [0, 4.5, -23.8], width: 2.6, railings: 'both' });
 add({ type: 'box', min: [-10, 0, -31], max: [10, 4.5, -24], mat: 'concrete', top: 'concrete_floor' });
 add({ type: 'box', min: [-10.2, 4.25, -31], max: [10.2, 4.5, -23.8], mat: 'metal_dark', top: 'concrete_floor' });
 add({ type: 'stairs', pos: [14, 2.25, -27.5], size: [8, 4.5, 3.2], dir: '-x', mat: 'concrete', top: 'metal_grate' });

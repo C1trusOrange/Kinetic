@@ -132,7 +132,9 @@ function rim(x0, z0, x1, z1, nx, nz) {
   wallSeg(x0 + ux * 1.5, z0 + uz * 1.5, x1 - ux * 1.5, z1 - uz * 1.5, -1.3, 0.7, { thickness: 0.9, mat: 'metal_dark' });   // truss under the deck
   const s0 = 3.5, s1 = L - 3.5;
   const pa = [x0 + ux * s0 + nx * 2.4, z0 + uz * s0 + nz * 2.4], pb = [x0 + ux * s1 + nx * 2.4, z0 + uz * s1 + nz * 2.4];
-  wallSeg(pa[0], pa[1], pb[0], pb[1], -0.6, 5.1, { thickness: 0.5, mat: 'metal_panel' });
+  // the parapet overlaps the deck's outer edge: it starts 2 cm above the deck's underside (top still 4.5) so the two
+  // bottoms do not share the plane y = -0.6 there
+  wallSeg(pa[0], pa[1], pb[0], pb[1], -0.58, 5.08, { thickness: 0.5, mat: 'metal_panel' });
   wallSeg(pa[0], pa[1], pb[0], pb[1], 4.5, 0.14, { thickness: 0.72, mat: 'metal_painted_yellow', collide: false, shadow: false });   // yellow cap
   // cyan lane line on the parapet's deck-side face + edge marker on the open inner side
   const ia = [pa[0] - nx * 0.28, pa[1] - nz * 0.28], ib = [pb[0] - nx * 0.28, pb[1] - nz * 0.28];
@@ -225,10 +227,12 @@ function shelf(q) {
   rb([1.8, 0, -56], [12, 3.2, -46], { mat: st.wall });
   rb([-12, 3.2, -56], [12, 5, -46], { mat: st.wall, top: 'snow', bottom: 'metal_dark' });
   rd([-0.7, 3.14, -55.5], [0.7, 3.2, -46.5], { mat: 'light_panel' });                       // tunnel ceiling strip
+  // trims on the yard face (z = -46) stand 3 cm proud of it, outside the wall: buried in it with their face flush
+  // they fought the wall for the same depth
   for (const s of [-1, 1]) {
-    rd([s * 1.8 - 0.15, 0, -46.06], [s * 1.8 + 0.15, 3.5, -46], { mat: 'metal_painted_yellow' });   // door frame on the yard face
+    rd([s * 1.8 - 0.15, 0, -46], [s * 1.8 + 0.15, 3.5, -45.97], { mat: 'metal_painted_yellow' });   // door frame on the yard face
   }
-  rd([-2.0, 3.2, -46.06], [2.0, 3.5, -46], { mat: 'metal_painted_yellow' });
+  rd([-2.0, 3.2, -46], [2.0, 3.5, -45.97], { mat: 'metal_painted_yellow' });
   // flank stairways (top step meets the roof edge)
   const dirs = ['-z', '+x', '+z', '-x'];
   for (const sx of [-1, 1]) {
@@ -261,7 +265,7 @@ function shelf(q) {
       const p = R(cx, -45.8);
       add({ type: 'cylinder', pos: [p[0], 0.9, p[1]], radius: 0.2, height: 9, axis: long, sides: 8, mat: 'metal_dark', collide: false, shadow: false });
       add({ type: 'cylinder', pos: [p[0], 1.55, p[1]], radius: 0.14, height: 9, axis: long, sides: 8, mat: 'neon_blue', collide: false, shadow: false });
-      rd([cx - 4.5, 2.45, -46.05], [cx + 4.5, 2.58, -46], { mat: 'neon_blue' });
+      rd([cx - 4.5, 2.45, -46], [cx + 4.5, 2.58, -45.97], { mat: 'neon_blue' });
     }
     for (const s of [-1, 1]) {
       rc(s * 8.5, 5, -51, 1.5, 2.6, { sides: 14, mat: 'container_white', top: 'ice' });
@@ -282,11 +286,11 @@ function shelf(q) {
     cov(0, -41, { mat: 'concrete' });
     { const p = R(-3.5, -40.5); add({ type: 'crate', pos: [p[0], 0.6, p[1]], size: 1.2 }); add({ type: 'crate', pos: [p[0] + 1.3, 0.6, p[1] + 0.2], size: 1.2, rot: 0.4 }); add({ type: 'crate', pos: [p[0] + 0.6, 1.8, p[1] + 0.1], size: 1.2, rot: 0.2 }); }
   } else {                  // W Hangar: hazard trim, big painted door frame, orange containers
-    rd([-11.6, 0, -46.06], [-2.4, 0.5, -46], { mat: 'hazard' });
-    rd([2.4, 0, -46.06], [11.6, 0.5, -46], { mat: 'hazard' });
+    rd([-11.6, 0, -46], [-2.4, 0.5, -45.97], { mat: 'hazard' });
+    rd([2.4, 0, -46], [11.6, 0.5, -45.97], { mat: 'hazard' });
     for (const s of [-1, 1]) {
-      rd([s * 6.9 - 4.4, 2.6, -46.06], [s * 6.9 + 4.4, 2.75, -46], { mat: 'metal_painted_yellow' });
-      rd([s * 6.9 - 4.4, 3.9, -46.06], [s * 6.9 + 4.4, 4.05, -46], { mat: 'metal_painted_yellow' });
+      rd([s * 6.9 - 4.4, 2.6, -46], [s * 6.9 + 4.4, 2.75, -45.97], { mat: 'metal_painted_yellow' });
+      rd([s * 6.9 - 4.4, 3.9, -46], [s * 6.9 + 4.4, 4.05, -45.97], { mat: 'metal_painted_yellow' });
     }
     { const p = R(0, -41); add({ type: 'container', pos: [p[0], 1.3, p[1]], rot: yaw, color: 'orange' }); }
     rc(-8, 5, -53, 1.2, 1.4, { sides: 12, mat: 'container_orange' }); rc(8, 5, -53, 1.2, 1.4, { sides: 12, mat: 'container_orange' });

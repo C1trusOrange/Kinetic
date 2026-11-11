@@ -811,8 +811,9 @@ export class MapBuilder {
       const x = -len / 2 + 0.15 + (len - 0.3) * (k / cross);
       this._box(SD, x, -th / 2 - 0.09, 0, 0.1, 0.18, width - 0.2, det);
     }
-    // deck trim on the walking surface edges
-    for (const sg of [-1, 1]) this._box(SD, 0, th / 2 - 0.01, sg * (width / 2 - 0.03), len, 0.04, 0.06, { mat: 'metal_painted_yellow', collide: false });
+    // deck trim on the walking surface edges: its outer face stands 2 cm proud of the deck's side (an edge cap);
+    // flush, the yellow and the dark steel shared that plane and fought over it
+    for (const sg of [-1, 1]) this._box(SD, 0, th / 2 - 0.01, sg * (width / 2 - 0.01), len, 0.04, 0.06, { mat: 'metal_painted_yellow', collide: false });
 
     const railMat = s.railMat ?? 'metal_painted_yellow';
     const SR = { ...S, mat: railMat };

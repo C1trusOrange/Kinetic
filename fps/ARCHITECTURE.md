@@ -76,6 +76,11 @@ anything this document summarises.
     `mapfile=tools/out/<you>/testmap.js` (custom test map module — default export is a map definition),
     `scenario=tools/out/<you>/scenario.js` (custom scripted test: `export function drive(t, dt, game, report)`, optional `setup(game, report)` / `finish(game, report)`;
     drive virtual input with `game.input.setVirtual(action, bool)` / `game.input.addLook(dx, dy)`; put your measurements in `report.custom`, printed by `--report`).
+  * Z-fighting check: `python tools/run.py "tools/viewer.html?kind=map&id=foundry&zfight=1" --wait "window.__VIEWER_READY__"
+    --eval "window.__VIEWER_INFO__.zfight"`. `tools/zfight.js` finds coplanar overlapping faces in the built meshes, drops
+    the ones covered by other geometry and the ones no nav node or spawn can see, and gives each a place to stand
+    (`seen.from`) for a screenshot. `zfight=all` skips the visibility filter. What matters is different materials
+    less than a few mm apart; `constants.CAMERA_NEAR` sets how far small gaps hold up.
   * Asset viewer screenshots (only imports the module under review):
     * `tools/viewer.html?kind=weapons` (all world models) · `&id=rifle&yaw=0.6`
     * `tools/viewer.html?kind=viewmodel&id=rifle` · `&ads=1` (green crosshair checks sight alignment) · `&pose=px,py,pz,rx,ry,rz` (a WeaponSystem pose offset, e.g. sword slash keyframes)
@@ -355,6 +360,11 @@ export default {
 Doorways ≥ 1.8 m wide × 2.6 m tall; corridors ≥ 2.5 m; ramps/stairs ≤ 32°, ≥ 2.5 m wide; floors ≥ 0.4 m thick, walls ≥ 0.3 m.
 Design for movement: 3 height tiers (ground, ~4–5 m, ~9–12 m), long flat walls beside gaps/pits for wall-running, overhead beams/rooftops for grappling, jump pads, sightlines broken by cover, loops (no dead ends), 14–18 spawns spread over all tiers, 3–4 health, 2 armor, 3–4 ammo, 2 grenade crates, 1 rocket pad, 1–2 sniper pads, optional shotgun pad.
 Enclose the arena with tall boundary walls or buildings plus invisible walls (`visible:false`) up to `bounds.max.y` so nobody escapes by grapple/rocket-jump. Keep ≤ ~700 solids, ≤ 60k rendered triangles. Add rich detail: trims, pipes, beams, barrels (`cylinder`), crates, emissive signage/light strips, railings, and material variety.
+**No two visible faces in one plane.** A trim, stripe, pilaster, panel or band on a wall or floor stands *proud* of
+the surface (2–10 cm; layer them if several cross), never buried in it with its face flush: two coplanar faces of
+different materials draw to the same depth and flicker (same-material ones are harmless, the UVs are world-space).
+Likewise a catwalk or deck ends at the edge of the floor it meets instead of running onto it. Check with
+`tools/viewer.html?kind=map&id=<map>&zfight=1` (`tools/zfight.js`, below).
 
 ### 6.4 Player — `src/player/Player.js` (+ e.g. `PlayerController.js`, `Grapple.js`, `CameraRig.js`)
 

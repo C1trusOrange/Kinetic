@@ -56,8 +56,9 @@ function trimOpening(axis, at, t, op, style = 'door') {
     ? box([s0, ya, at - t / 2 - p], [s1, yb, at + t / 2 + p], { collide: false, ...extra })
     : box([at - t / 2 - p, ya, s0], [at + t / 2 + p, yb, s1], { collide: false, ...extra }));
   if (style === 'door') {
-    M(a0 - jw, a0 + 0.03, y0, op.y1 + 0.4, { mat: 'hazard' });
-    M(a1 - 0.03, a1 + jw, y0, op.y1 + 0.4, { mat: 'hazard' });
+    // jambs stop under the lintel: run up through it, their faces shared its plane and fought it
+    M(a0 - jw, a0 + 0.03, y0, op.y1 - 0.04, { mat: 'hazard' });
+    M(a1 - 0.03, a1 + jw, y0, op.y1 - 0.04, { mat: 'hazard' });
     M(a0 - jw, a1 + jw, op.y1 - 0.04, op.y1 + 0.4, { mat: 'metal_painted_yellow' });
     // glowing strip above the lintel, both faces
     const off = t / 2 + p + 0.03;
@@ -208,11 +209,13 @@ box([-51, BW, -46], [51, 36, -44], { visible: false });
 box([-51, BW, 44], [51, 36, 46], { visible: false });
 box([-51, BW, -46], [-49, 36, 46], { visible: false });
 box([49, BW, -46], [51, 36, 46], { visible: false });
-// inner pilasters, glowing seam, floodlight panels
+// inner pilasters, glowing seam, floodlight panels. Everything mounted on the wall stands proud of its inner face
+// (z = +-44, x = +-49) by a few cm, in layers, so no two faces share a plane: pilasters 10 cm, glowing seam ~6 cm,
+// floodlight panels 3 cm, hazard kick-plate 3 cm. Flush, they fought the wall for depth and flickered.
 for (let i = 0; i < 7; i++) {
   const x = -37.5 + i * 12.5;
-  box([x - 0.6, 0, -44.55], [x + 0.6, BW, -44], { mat: 'concrete', collide: false });
-  box([x - 0.6, 0, 44], [x + 0.6, BW, 44.55], { mat: 'concrete', collide: false });
+  box([x - 0.6, 0, -44.55], [x + 0.6, BW, -43.9], { mat: 'concrete', collide: false });
+  box([x - 0.6, 0, 43.9], [x + 0.6, BW, 44.55], { mat: 'concrete', collide: false });
 }
 for (let i = 0; i < 4; i++) {
   const x = -43.75 + i * 25;
@@ -221,18 +224,18 @@ for (let i = 0; i < 4; i++) {
 }
 for (let i = 0; i < 5; i++) {
   const z = -29.3 + i * 14.65;
-  box([-49.55, 0, z - 0.6], [-49, BW, z + 0.6], { mat: 'concrete', collide: false });
-  box([49, 0, z - 0.6], [49.55, BW, z + 0.6], { mat: 'concrete', collide: false });
+  box([-49.55, 0, z - 0.6], [-48.9, BW, z + 0.6], { mat: 'concrete', collide: false });
+  box([48.9, 0, z - 0.6], [49.55, BW, z + 0.6], { mat: 'concrete', collide: false });
 }
 for (let i = 0; i < 3; i++) {
   const z = -36.6 + i * 29.3;
   glow(-48.97, 10.6, z, 3.6, 1.0, 1, 0, 'light_panel');
   glow(48.97, 10.6, z + 14.65, 3.6, 1.0, -1, 0, 'light_panel');
 }
-box([-49, 0, -44.06], [49, 0.55, -44], { mat: 'hazard', collide: false });
-box([-49, 0, 44], [49, 0.55, 44.06], { mat: 'hazard', collide: false });
-box([-49.06, 0, -44], [-49, 0.55, 44], { mat: 'hazard', collide: false });
-box([49, 0, -44], [49.06, 0.55, 44], { mat: 'hazard', collide: false });
+box([-49, 0, -44.06], [49, 0.55, -43.97], { mat: 'hazard', collide: false });
+box([-49, 0, 43.97], [49, 0.55, 44.06], { mat: 'hazard', collide: false });
+box([-49.06, 0, -44], [-48.97, 0.55, 44], { mat: 'hazard', collide: false });
+box([48.97, 0, -44], [49.06, 0.55, 44], { mat: 'hazard', collide: false });
 glow(0, 6.25, -43.96, 96, 0.28, 0, 1);
 glow(0, 6.25, 43.96, 96, 0.28, 0, -1);
 glow(-48.96, 6.25, 0, 86, 0.28, 1, 0);
@@ -369,8 +372,10 @@ for (const s of [1, -1]) {
 for (const [x, z] of [[-15, -15], [-15, -20.4], [-2, -20], [8.5, -20], [15, 3], [15, 8.4], [2, 8], [-8.5, 8]]) pillar(x, z, 0, 9.0, 0.35, { mat: 'metal_dark', collide: false });
 
 // ---- roof: plates over the outer bands, trusses above, hanging lamps
-box([-18, 12, -22], [18, 12.45, -12], { mat: 'metal_dark', top: 'metal_corrugated' });
-box([-18, 12, 0], [18, 12.45, 10], { mat: 'metal_dark', top: 'metal_corrugated' });
+// the plates end at the edge girders (z = -12 / 0, 0.5 wide) so the girders' yellow top flange, flush with the
+// roof, is a trim beside the plate instead of a second surface on top of it
+box([-18, 12, -22], [18, 12.45, -12.25], { mat: 'metal_dark', top: 'metal_corrugated' });
+box([-18, 12, 0.25], [18, 12.45, 10], { mat: 'metal_dark', top: 'metal_corrugated' });
 for (const x of [-10, 10]) girder('z', x, -22, 10, 13.5, 1.9, 1.2);
 for (const z of [-19, -15.5, 2, 5.5, 8.5]) girder('x', z, -18.6, 18.6, 13.0, 0.7, 0.55, { mat: 'metal_rust' });
 girder('x', -12, -18.6, 18.6, 12.45, 0.7, 0.5); girder('x', 0, -18.6, 18.6, 12.45, 0.7, 0.5);

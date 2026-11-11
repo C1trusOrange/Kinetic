@@ -440,7 +440,8 @@ box(-38, -0.5, 10, -35.02, 8, 30, SD);
 box(-38, -0.5, 30.02, -15, 8, 32, SD);
 box(-38.2, 8, 9.8, -34.8, 8.5, 30.2, 'sandstone', { top: 'sandstone' });
 box(-38.2, 8, 30.0, -14.8, 8.5, 32.2, 'sandstone', { top: 'sandstone' });
-box(-35.16, 6.2, 10, -35.02, 6.5, 30, 'gold', { collide: false });
+// gold bands 16 cm proud of each wall face (the west one used to sit inside its wall, flush, and flickered)
+box(-35.02, 6.2, 10, -34.86, 6.5, 30, 'gold', { collide: false });
 box(-38, 6.2, 29.86, -15, 6.5, 30.02, 'gold', { collide: false });
 for (let z = 12.5; z <= 27; z += 3.5) glyph('+x', -35.02, z, 3.3, 0.5, 3.2, 'neon_green');
 for (let x = -33.5; x <= -17; x += 3.5) glyph('-z', 30.02, x, 3.3, 0.5, 3.2, 'neon_green');

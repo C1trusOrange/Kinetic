@@ -353,7 +353,8 @@ for (const [z0, z1] of [[-26, -7.4], [-4.6, 8.6], [11.4, 14]]) {
   parapet(38, T1, z0, 38.6, 5.6, z1);
 }
 for (const z of [-6, 10]) {
-  deck([27.4, T1, z], [38.6, T1, z]);
+  // spans the chute wall to wall (x 28..38); it used to run 0.6 m onto both wall tops, grate on concrete at y T1
+  deck([28, T1, z], [38, T1, z]);
   box(32.5, RIVER, z - 0.6, 33.5, 4.0, z + 0.6, 'concrete_dark');             // pier
 }
 // access road: stairs up to the crest's east end and down into the basin
