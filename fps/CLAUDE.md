@@ -2,7 +2,7 @@
 
 Extends the general game-dev `CLAUDE.md` in the repo root. Where they differ, this file wins. All game code lives in `fps/`; run commands from there.
 
-KINETIC is a fast first-person arena shooter that runs in a browser tab (and an Electron shell): hand-written ES modules + vendored three.js r169. **No engine, no framework, no bundler, no build step.** Everything (models, textures, sound effects) is generated in code at load time. Edit a file, reload the tab.
+KINETIC is a fast first-person arena shooter that runs in a browser tab (and an Electron shell): hand-written ES modules + vendored three.js r169. **No engine, no framework, no bundler, no build step.** Everything except sound (models, textures) is generated in code at load time. Edit a file, reload the tab.
 
 **Source of truth:** `ARCHITECTURE.md` (module contract, conventions, budgets), `docs/multiplayer/MULTIPLAYER_CONTRACT.md` (wire design), `BACKLOG.md` (known bugs and ideas).
 
@@ -26,7 +26,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 
 ## Conventions
 - Plain ES2022 modules and classes. **2-space indent, single quotes, semicolons.** JSDoc on public APIs. **No TypeScript.**
-- Relative imports with explicit `.js` extensions. `import * as THREE from 'three'`; addons via `three/addons/...`. **No other libraries, no network, no external assets** except `music/` and `fonts/` (Barlow).
+- Relative imports with explicit `.js` extensions. `import * as THREE from 'three'`; addons via `three/addons/...`. **No other libraries, no network, no external assets** except `music/`, `sounds/` (CC0 recordings) and `fonts/` (Barlow).
 - **Units:** meters, seconds, radians, m/s. **Y up; camera looks down -Z.** Yaw 0 looks toward -Z, positive yaw turns left. Euler order `'YXZ'`. Helpers in `src/core/utils.js`.
 - **Entity positions are FEET positions** (bottom of the collision capsule).
 - Tunables live in `constants.js`, `WeaponDefs.js`, `MoveConfig.js`, `BotConfig.js`, `AchievementDefs.js`, or a map definition.
@@ -39,7 +39,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 - Communicate through the event bus (`src/core/Events.js`; catalog in ARCHITECTURE.md §5).
 - File ownership (ARCHITECTURE.md §3): core files (`Game`, `Input`, `Events`, `Settings`, `Entity`, `Combat`, `AutoTest`, `constants`, `utils`, `procgen`, `Collision`, `index.html`, `main.js`) change only when the task requires it, minimally, and flagged in the summary.
 - Maps are modules in `src/world/maps/<id>.js` (default export), registered in `src/world/maps/index.js`. Every map needs KOTH zones and new-weapon pads.
-- **Everything is procedural.** Textures in `Textures.js`, models in `WeaponModels.js` / `BotModel.js` / `models/`, sounds in `Audio.js`. Don't add image, model, or audio files.
+- **Everything is procedural.** Textures in `Textures.js`, models in `WeaponModels.js` / `BotModel.js` / `models/`. Don't add image or model files. **Sound effects are the exception: CC0 recordings, never synthesised**, built by `tools/sounds/build_sounds.py` (ARCHITECTURE.md §6.10).
 - **Multiplayer is host-authoritative.** Host runs bots, combat, health, scores, pickups, projectiles; clients simulate their own movement and stream it. Binary snapshots for world state, reliable JSON batches for discrete events. Gate authoritative logic on `net.authority`. New networked state needs `src/net/protocol.js` / `NetCodec.js` changes, a contract update, and an MP test.
 - No runtime dependencies in the browser game. `node_modules` is for Electron/packaging only.
 

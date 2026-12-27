@@ -138,9 +138,9 @@ first run because the build is not signed — *More info* > *Run anyway*.
 
 ### Made with
 
-Hand-written JavaScript and three.js, no engine and no build step. Every model, texture and sound effect
-is generated in code at load time — the only assets in the whole game are three music tracks and the UI
-typeface. Source: <https://github.com/C1trusOrange/Kinetic>
+Hand-written JavaScript and three.js, no engine and no build step. Every model and texture is
+generated in code at load time. The sound effects are edited from public-domain (CC0) recordings of real guns,
+metal, wood and footsteps, listed in `sounds/CREDITS.md`. Source: <https://github.com/C1trusOrange/Kinetic>
 
 ---
 

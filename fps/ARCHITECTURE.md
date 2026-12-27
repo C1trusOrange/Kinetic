@@ -21,7 +21,7 @@ anything this document summarises.
 * **three.js r169**, vendored at `vendor/three`. Import as `import * as THREE from 'three'` and
   addons as `import { X } from 'three/addons/<path>.js'` (e.g. `three/addons/utils/BufferGeometryUtils.js`,
   `three/addons/geometries/RoundedBoxGeometry.js`). No other libraries, no build step, no network,
-  **no external assets** — every model, texture and sound is generated in code. The exceptions: music (the
+  **no external assets** — every model and texture is generated in code. The exceptions: the sound effects (CC0 recordings, `sounds/`, §6.10), music (the
   menu / victory / defeat tracks in `music/`, AudioSystem.playMusic) and the UI typefaces in `fonts/` (Barlow / Barlow
   Condensed woff2, OFL, declared in style.css).
 * Plain ES2022 modules, classes, 2-space indent, single quotes, semicolons, JSDoc on public APIs.
@@ -49,7 +49,7 @@ anything this document summarises.
 * Desktop build (Electron, `desktop/main.js`; needs Node.js): `npm install` once, then `npm start` to run it
   (F11 fullscreen, F12 DevTools) and `npm run package` for `dist/KINETIC-win32-x64.zip`, the copy to hand to
   friends (unzip, run `KINETIC.exe`). The main menu and the pause menu show a **Quit game** button there (two clicks; `kineticDesktop.quit()` →
-  IPC `app:quit`, which stops a running relay before the app exits). It serves `index.html`, `style.css`, `src/`, `vendor/`, `music/` and `fonts/` over
+  IPC `app:quit`, which stops a running relay before the app exits). It serves `index.html`, `style.css`, `src/`, `vendor/`, `music/`, `sounds/` and `fonts/` over
   `kinetic://game/`; nothing else is packaged, and the package keeps only the vendor files the game imports.
   `npm run package -- --no-steam` leaves the Steam addon out on a PC that has cargo (what a copy going anywhere
   but Steam wants, since the addon still runs as App 480).
@@ -57,7 +57,7 @@ anything this document summarises.
   (double-click it on a USB stick: no server, no install). `tools/package_usb.js` bundles and minifies `src/` and the
   three.js files it imports with esbuild (a packaging-only dev dependency), inlines `style.css` with the fonts as
   `data:` URLs, and rewrites `Audio.js`'s three music URLs to `data:` URLs (re-encoded to 64 kbps Opus;
-  `--music-kbps 0` keeps the originals). It carries the same empty `kinetic-relay` tag as the web build. Test it
+  `--music-kbps 0` keeps the originals) and `SoundBank.js`'s sound effects URL likewise. It carries the same empty `kinetic-relay` tag as the web build. Test it
   the way it runs: `python tools/run.py "file:///<abs path>/dist/KINETIC.html?autotest=1&map=foundry" --report`.
 * Web build (the itch.io copy): `npm run package:web` -> `dist/KINETIC-web.zip`, the game as a plain web page
   with `index.html` at the root of the zip. It picks the same files as the desktop build (both use
@@ -115,7 +115,7 @@ seems wrong, code defensively and report it).
 | weapons | `src/weapons/{WeaponDefs,WeaponSystem,Projectiles}.js` |
 | bot-model | `src/ai/BotModel.js` |
 | ai | `src/ai/{Bot,BotBrain,BotManager}.js` (+ optional `src/ai/*.js` helpers except BotModel) |
-| fx-audio | `src/fx/*.js` (at least `Effects.js`), `src/core/Audio.js` |
+| fx-audio | `src/fx/*.js` (at least `Effects.js`), `src/core/{Audio,SoundBank}.js`, `sounds/`, `tools/sounds/` |
 | ui | `src/ui/*.js` (at least `HUD.js`, `Menu.js`), `style.css` (extend; keep the base rules) |
 | map agents | `src/world/maps/foundry.js`, `skyline.js`, `ruins.js` (one each) |
 
@@ -452,7 +452,8 @@ damages the first entity (weapon `'bow'`) or sticks in the world for `arrow.stic
 origin at the tip). It is a `battery` weapon (one quiver, HUD `ammoName` ARROWS). View model: held in the LEFT hand (the view sits
 left of centre, canted by `model.cant` at the hip); the string is drawn live between the `tipTop` / `tipBot` markers and the nock,
 which travels back `model.draw` m with the right hand and the nocked `arrow` part; a drawn bow comes up into the aiming pose.
-Bots draw for `bot.charge` s, lead the flight time and hold over for the drop. Online: a client's shot is the `act` 'arrow'
+Arrows go exactly where the crosshair points: `spread` is 0 in every stance, `arrow.gravity` 0 and `arrow.radius` m of forgiveness against
+enemies; only the flight time (130 m/s at full draw) has to be led. Bots draw for `bot.charge` s and lead the flight time. Online: a client's shot is the `act` 'arrow'
 `{o, d, p}` (the host flies it); section 2 carries arrows as kind 6 (stuck = state 1 with its direction in the normal slot); the
 shooter sees a predicted copy at once.
 
@@ -533,7 +534,9 @@ export function createArrowModel() → THREE.Group     // ~0.73 m Kestrel arrow,
 ```
 
 * `view: true` models include **first-person arms**: sleeves + armored gloves, right hand on the grip, left hand on the handguard/pump (both hands on the pistol grip), forearms running back toward the lower screen corners and far enough (z ≈ +0.3 in root space) that no cut end is visible at hip or ADS. `view: false` (bots, pickups) has no arms and ≤ 1200 tris; view models ≤ 4000 tris including arms.
-* Distinct near-future sci-fi silhouettes, low-poly with chamfers (bevelled boxes, low-segment cylinders, `RoundedBoxGeometry` sparingly), shared procedural materials built with `procgen` (gunmetal with edge wear & fine scratches, grainy polymer, wood for the shotgun, per-weapon accent paint, emissive details: red-dot/holo reticle, glowing energy cell, scope lens tint, rocket warning lights). Pistol "Viper .50" (hand cannon, slim three-dot sights), "P-9 Hornet" (`glock`), rifle "AR-7 Pulse", shotgun "Breacher 12" (pump), sniper "Longbow" (large scope, bolt), rocket launcher "Hammer" (shoulder tube).
+* **Art direction: hand-built machines, not sci-fi blasters.** Every gun is a different real-world contraption with its own materials and colour: octagonal-barrel pistol (`pistol`), mustard enamel pocket pistol (`glock`), green enamel rifle with brass flywheels (`rifle`), brass and walnut pump gun (`shotgun`), bicycle-frame rifle with a brass telescope (`sniper`), red firework tube with a pressure gauge (`rocket`), cream and teal blower (`smg`), Wimshurst machine (`arc`), plum busbar gun on porcelain insulators (`rail`), gramophone horn on bellows (`gale`), tractor-orange gun with an open indexing drum (`drum`), walnut bow, forged sabre. Avoid the generic look: dark gunmetal boxes, neon strips, hazard stripes, hologram sights. Glow only where something is really lit (gauge, valve, filament, spark).
+* Materials come from `models/WeaponMaterials.js` (enamel paints, satin steels, brass, copper, wood, leather, bakelite, porcelain), shapes from `models/ModelKit.js` (`roundPoly`, `pipe`, `spring`, lathes; radial detail scales with radius) and shared parts from `models/parts.js`.
+* A model may return moving mechanisms, driven by `WeaponSystem._animateMechanism`: `wheel` (a flywheel or fan that each shot kicks and drag slows) and `index` (a drum that steps once per shot).
 * Cache geometries/materials; each call returns a new object tree (bots each hold one).
 
 ### 6.7 BotModel — `src/ai/BotModel.js`
@@ -616,7 +619,8 @@ export class AudioSystem {
 }
 ```
 
-All sounds synthesised with WebAudio (noise/oscillators, filters, envelopes, distortion), pre-rendered into buffers at init (OfflineAudioContext, 2–3 variations each), voice limit ~32, distance attenuation. Must never throw if audio is unavailable (headless tests) — degrade to no-op. Unknown names → `console.warn` once.
+Every sound effect is a **real recording** (CC0 only). They ship as one file, **`sounds/sfx.ogg`**, with a generated index, `src/core/SoundBank.js` (`SOUND_FILE`, `SOUND_BANK`: name → channels and `[start, length]` of each variation). `init()` fetches and decodes it once and cuts it into buffers; `Audio.js` only holds how each sound is played (`vol`, `ref`, `max`, `prio`, `cd`, `maxInst`, `pitchVar`, `loop`). Voice limit ~32, distance attenuation. Must never throw if audio or the file is unavailable — degrade to silence, one `console.warn`. Unknown names → `console.warn` once.
+What a sound is made of lives in **`tools/sounds/recipes.py`** (layers cut from the recordings, trim, speed, tone, decay, loudness of the loudest 60 ms); `python tools/sounds/build_sounds.py` (numpy + scipy + ffmpeg, build-time only) downloads the recordings on first use and rewrites the pack, the index and `sounds/CREDITS.md`. Never edit those three by hand. To add a sound: a recipe, a line in `Audio.js`'s `SOUNDS`, rebuild. Direction: weight before brightness, no synthesised tones, nothing chiming in the menus; each gun is a different real gun.
 Required names: `pistol_fire rifle_fire shotgun_fire sniper_fire rocket_fire dry_fire reload_start reload_insert reload_end pump bolt weapon_switch melee_swing melee_hit grenade_pin grenade_throw grenade_bounce explosion impact_metal impact_concrete impact_stone impact_wood impact_dirt impact_sand impact_glass impact_grass impact_energy impact_robot hitmarker headshot kill_confirm hurt death bot_death footstep jump double_jump land land_hard wall_jump mantle slide wallrun grapple_fire grapple_attach grapple_reel grapple_release jumppad pickup_health pickup_armor pickup_ammo pickup_weapon pickup_grenade ui_hover ui_click match_start match_end spawn`
 (`slide`, `wallrun`, `grapple_reel` are loops.)
 

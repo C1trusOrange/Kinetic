@@ -6,7 +6,7 @@
  * The zip has index.html at its top level, which is what itch.io's "This file will be played in the browser"
  * upload needs (docs/ITCH.md). Any other static host works the same way: unzip it and serve the folder.
  *
- * What goes in: index.html, style.css, src/, fonts/, music/*.ogg (the .wav masters stay behind) and, of
+ * What goes in: index.html, style.css, src/, fonts/, sounds/ (the sound effects and their credits), music/*.ogg (the .wav masters stay behind) and, of
  * three.js, only the files the game imports (tools/appfiles.js). The desktop shell (desktop/), the Steam addon,
  * the servers and the tools stay out: a browser tab loads none of them.
  *
@@ -31,7 +31,7 @@ const { usedVendorFiles } = require('./appfiles');
 const { SERVER_RE } = require('../desktop/serverConfig');
 
 /** Top-level entries of the build, in the order the zip lists them. */
-const TOP = ['index.html', 'style.css', 'src', 'vendor', 'fonts', 'music'];
+const TOP = ['index.html', 'style.css', 'src', 'vendor', 'fonts', 'sounds', 'music'];
 
 /** The --server ADDR / --server=ADDR argument, else KINETIC_SERVER; '' when neither is given. Exits on a bad value. */
 function serverOption(argv = process.argv.slice(2), env = process.env) {
@@ -104,6 +104,7 @@ function main() {
     ...filesUnder('src', r => r.endsWith('.js')),
     ...vendor,
     ...filesUnder('fonts'),
+    ...filesUnder('sounds'),
     ...filesUnder('music', r => r.endsWith('.ogg')),
   ];
   for (const r of files) copy(r, dest);

@@ -17,6 +17,12 @@ Both design documents are summarised further down.
 - **Menu at 1280x720**: the time-limit row in Match Setup sits partly under the Back/Deploy footer.
 - **Map pads**: new-weapon pads exist on every map; crates on Aerie pin kinetic/smoke specials.
 
+## Gun and sound redesign (2026-12-27): follow-ups
+
+- **Store images are out of date**: `docs/itch/*.jpg` still show the old guns; retake them (docs/ITCH.md, section 8) once the graphics pass is done.
+- **Sounds were checked by measurement only** (levels, spectra, clipping): the mix needs a listen in play. Tone and loudness are per sound in `tools/sounds/recipes.py`, playback volume is `vol` in `src/core/Audio.js`.
+- **Hammer reload** dips the launcher almost out of view (`RELOAD_POSE.rocket`); it did before the redesign too.
+
 ## Follow-ups from the fix pass
 
 - **Esc-resume pointer lock** (`ui-menu-escape-resume-not-a-user-gesture`, partial): Input no longer burns the lock attempt without a user gesture and a click on the canvas re-locks, but Esc-resume itself still needs that extra click.

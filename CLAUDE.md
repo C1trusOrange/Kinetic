@@ -1,6 +1,6 @@
 # CLAUDE.md — KINETIC
 
-KINETIC is a fast first-person arena shooter that runs in a browser tab (and in an Electron shell). Hand-written ES modules + vendored three.js r169. **No engine, no framework, no bundler, no build step.** Everything (models, textures, sound effects) is generated in code at load time. Edit a file, reload the tab.
+KINETIC is a fast first-person arena shooter that runs in a browser tab (and in an Electron shell). Hand-written ES modules + vendored three.js r169. **No engine, no framework, no bundler, no build step.** Everything except sound (models, textures) is generated in code at load time. Edit a file, reload the tab.
 
 All game code lives in `fps/`. Run every command below from `fps/`.
 
@@ -26,7 +26,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 
 ## Code Conventions
 - Plain ES2022 modules and classes. **2-space indent, single quotes, semicolons.** JSDoc on public APIs. **No TypeScript.**
-- Relative imports with explicit `.js` extensions. Three.js is imported as `import * as THREE from 'three'`; addons as `three/addons/...`. **No other libraries, no network, no external assets.** Only exceptions: the music tracks in `music/` and the Barlow fonts in `fonts/`.
+- Relative imports with explicit `.js` extensions. Three.js is imported as `import * as THREE from 'three'`; addons as `three/addons/...`. **No other libraries, no network, no external assets.** Only exceptions: the music tracks in `music/`, the sound effects in `sounds/` (CC0 recordings) and the Barlow fonts in `fonts/`.
 - **Units:** meters, seconds, radians, m/s. **Y is up; the camera looks down -Z.** Yaw 0 looks toward -Z, positive yaw turns left. Euler order `'YXZ'`. Use helpers in `src/core/utils.js`.
 - **Entity positions are FEET positions** (bottom of the collision capsule).
 - Colors: albedo in sRGB hex; lights are physically based (point light candela, decay 2; directional 1.5–3.5).
@@ -40,7 +40,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 - **Communicate through the event bus** (`src/core/Events.js`; see the events catalog in ARCHITECTURE.md §5). Don't reach across modules to mutate another module's state.
 - **Respect file ownership** (ARCHITECTURE.md §3). Core files (`Game`, `Input`, `Events`, `Settings`, `Entity`, `Combat`, `AutoTest`, `constants`, `utils`, `procgen`, `Collision`, `index.html`, `main.js`) are read-mostly: change them only when the task requires it, keep edits minimal, and say so in the summary. If a contract looks wrong elsewhere, code defensively and report it.
 - **Maps** are modules under `src/world/maps/<id>.js` (default export: geometry, lighting, pickups, nav graph, zones) registered in `src/world/maps/index.js`. Every map needs KOTH zones and new-weapon pads.
-- **Everything is procedural.** Do not add image, model, or audio files. Generate textures in `Textures.js`, models in `WeaponModels.js` / `BotModel.js` / `models/`, sounds in `Audio.js`.
+- **Everything is procedural.** Do not add image or model files. Generate textures in `Textures.js`, models in `WeaponModels.js` / `BotModel.js` / `models/`. **Sound effects are the exception: CC0 recordings, never synthesised**, built by `python tools/sounds/build_sounds.py` from the recipes in `tools/sounds/recipes.py` (ARCHITECTURE.md §6.10).
 - **Multiplayer is host-authoritative.** The host's game runs bots, combat, health, scores, pickups, and projectiles; clients simulate their own movement and stream it. Binary snapshots carry world state; reliable JSON batches carry discrete events. Any new networked state needs: a protocol/codec change (`src/net/protocol.js`, `NetCodec.js`), a contract update, and a multiplayer test. Gate authoritative logic on `net.authority` (true offline and on host).
 - Never add a runtime dependency to the browser game. `node_modules` is for the Electron/packaging toolchain only.
 

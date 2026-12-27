@@ -14,7 +14,8 @@
  *   - style.css inline, its Barlow fonts as data: URLs,
  *   - the music as data: URLs, re-encoded to MUSIC_KBPS Opus first (the tracks are most of the file; --music-kbps 0
  *     keeps the originals). src/core/Audio.js fetches its tracks by URL, and fetch() reads a data: URL fine from a
- *     file:// page where it cannot read a file next to it, so only the three URLs change, at bundle time.
+ *     file:// page where it cannot read a file next to it, so only the three URLs change, at bundle time,
+ *   - the sound effects (sounds/sfx.ogg) as a data: URL too, untouched.
  *
  * It plays against bots only: there is no relay on a USB stick, so the page carries the same empty
  * <meta name="kinetic-relay"> as the web build and the Multiplayer screen says so (src/net/NetSession.js).
@@ -36,6 +37,8 @@ const OUT = path.join(ROOT, 'dist', 'KINETIC.html');
 const MUSIC_KBPS_DEFAULT = 64;
 /** The music URLs src/core/Audio.js fetches (MUSIC_TRACKS); each must appear in it exactly once. */
 const MUSIC_FILES = ['music/kinetic_menu.ogg', 'music/kinetic_victory.ogg', 'music/kinetic_defeat.ogg'];
+/** The sound effects file, fetched by URL from src/core/SoundBank.js. */
+const SOUND_FILE = 'sounds/sfx.ogg';
 const THREE_MAIN = path.join(ROOT, 'vendor', 'three', 'build', 'three.module.js');
 const THREE_ADDONS = path.join(ROOT, 'vendor', 'three', 'examples', 'jsm');
 
@@ -104,21 +107,25 @@ const threeResolver = {
   },
 };
 
-/** esbuild plugin: Audio.js's music URLs become data: URLs. */
-function musicInliner(urls) {
+/** esbuild plugin: the music URLs in Audio.js and the sound effects URL in SoundBank.js become data: URLs. */
+function audioInliner(urls, soundUrl) {
   return {
-    name: 'music',
+    name: 'audio',
     setup(build) {
       build.onLoad({ filter: /[\\/]src[\\/]core[\\/]Audio\.js$/ }, args => {
         let src = fs.readFileSync(args.path, 'utf8');
         for (const [rel, url] of Object.entries(urls)) src = replaceOnce(src, `'${rel}'`, JSON.stringify(url), `Audio.js music URL ${rel}`);
         return { contents: src, loader: 'js' };
       });
+      build.onLoad({ filter: /[\\/]src[\\/]core[\\/]SoundBank\.js$/ }, args => ({
+        contents: replaceOnce(fs.readFileSync(args.path, 'utf8'), `'${SOUND_FILE}'`, JSON.stringify(soundUrl), 'SoundBank.js sound URL'),
+        loader: 'js',
+      }));
     },
   };
 }
 
-async function bundle(urls) {
+async function bundle(urls, soundUrl) {
   const result = await esbuild.build({
     entryPoints: [path.join(ROOT, 'src', 'main.js')],
     bundle: true,
@@ -128,7 +135,7 @@ async function bundle(urls) {
     target: 'es2022',
     write: false,
     legalComments: 'eof',      // three.js's @license header stays in the page
-    plugins: [threeResolver, musicInliner(urls)],
+    plugins: [threeResolver, audioInliner(urls, soundUrl)],
     // AutoTest's import('/' + param) only runs under the test harness, which never loads this file
     logOverride: { 'unsupported-dynamic-import': 'silent' },
     logLevel: 'warning',
@@ -166,8 +173,9 @@ async function main() {
   const kbps = musicKbps();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const urls = musicDataUrls(kbps);
+  const soundUrl = 'data:audio/ogg;base64,' + fs.readFileSync(path.join(ROOT, SOUND_FILE)).toString('base64');
   const css = inlineCss();
-  const js = await bundle(urls);
+  const js = await bundle(urls, soundUrl);
   const html = page(css, js);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, html);
@@ -175,7 +183,7 @@ async function main() {
   const mb = n => `${(n / 1048576).toFixed(2)} MB`;
   const musicBytes = Object.values(urls).reduce((n, u) => n + u.length, 0);
   console.log(`\nBuilt ${path.relative(ROOT, OUT)} (KINETIC ${pkg.version}): ${mb(Buffer.byteLength(html))}`);
-  console.log(`  code ${mb(Buffer.byteLength(js) - musicBytes)} · music ${mb(musicBytes)} (${kbps ? kbps + ' kbps' : 'original'}) · style + fonts ${mb(Buffer.byteLength(css))}`);
+  console.log(`  code ${mb(Buffer.byteLength(js) - musicBytes - soundUrl.length)} · sounds ${mb(soundUrl.length)} · music ${mb(musicBytes)} (${kbps ? kbps + ' kbps' : 'original'}) · style + fonts ${mb(Buffer.byteLength(css))}`);
   console.log('Copy it to a USB stick and double-click it. Plays against bots (no relay on a stick).');
 }
 

@@ -3,8 +3,8 @@
 A fast first-person arena shooter that runs in a browser tab. Thirteen weapons, six hand-built arenas,
 four modes, bots that fight back, and online play with friends.
 
-No engine, no framework, no build step: hand-written ES modules and three.js, and every model, texture
-and sound effect is generated in code at load time. The whole game is ~3 MB.
+No engine, no framework, no build step: hand-written ES modules and three.js, and every model
+and texture is generated in code at load time. The whole game is ~5 MB.
 
 ![KINETIC](fps/docs/itch/07-menu.jpg)
 
@@ -67,9 +67,9 @@ npm start
 ## Builds
 
 ```bash
-npm run package:usb               # dist/KINETIC.html           the whole game in one file, ~3 MB
-npm run package:web               # dist/KINETIC-web.zip        the browser copy, ~3 MB
-npm run package -- --no-steam     # dist/KINETIC-win32-x64.zip  Windows, no install, ~141 MB
+npm run package:usb               # dist/KINETIC.html           the whole game in one file, ~6 MB
+npm run package:web               # dist/KINETIC-web.zip        the browser copy, ~5 MB
+npm run package -- --no-steam     # dist/KINETIC-win32-x64.zip  Windows, no install, ~143 MB
 ```
 
 `KINETIC.html` is the one to put on a USB stick: double-click it and it opens in Chrome, Edge or Firefox,
@@ -88,8 +88,9 @@ would be shown playing Spacewar.
 * **three.js r169**, vendored. Nothing else — no bundler, no transpiler, no `node_modules` at runtime.
   Edit a file, reload the tab.
 * **Everything is procedural.** Weapon models, bot models, world geometry, albedo/normal/roughness
-  textures, every sound effect — all generated at load time. The only assets in the repository are three
-  music tracks and the Barlow typeface.
+  textures — all generated at load time. The only assets in the repository are three music tracks, the
+  Barlow typeface and the sound effects, which are edited from public-domain recordings
+  ([`fps/sounds/CREDITS.md`](fps/sounds/CREDITS.md)).
 * **Rendering:** sRGB output with AgX tone mapping, sun shadows, hemisphere light, environment
   reflections, emissive + bloom, and a fixed light count so no shader ever recompiles mid-match.
 * **Networking** is host-authoritative: one player's game runs the match and a relay only passes packets.
