@@ -422,7 +422,8 @@ export const WEAPONS = {
     view: { kick: 1.1, eject: 'shell', shake: 0.14 },
   },
 
-  // ---- Kestrel: recurve bow (kind 'arrow'). Hold to draw, release to loose an arrow that drops with distance; a full
+  // ---- Kestrel: recurve bow (kind 'arrow'). Hold to draw, release to loose an arrow that flies dead straight to the
+  // crosshair (no spread, no drop, also on the move and in the air): the skill is the lead and the draw. A full
   // draw is a one-shot headshot. The long-range pick that loadouts may hold (the Longbow is pad-only).
   bow: {
     id: 'bow',
@@ -437,7 +438,8 @@ export const WEAPONS = {
     // draw (special/rail.js charge state machine): `time` s to a full draw; an early release still looses a weak arrow
     // (no cancel, no auto-fire); arrow damage minDamage..damage, speed arrow.minSpeed..arrow.speed (special/bow.js)
     charge: { time: 0.75, minFrac: 0.12, minDamage: 22, auto: false, holdLimit: Infinity, fovSqueeze: 0.05, readySound: 'bow_ready' },
-    arrow: { speed: 80, minSpeed: 32, gravity: 0.35, stick: 6 },
+    // gravity = fraction of GRAVITY; radius = how close (m) a passing arrow still hits an enemy
+    arrow: { speed: 130, minSpeed: 70, gravity: 0, radius: 0.12, stick: 6 },
     battery: true,             // one quiver: arrows nock straight from it, no reload
     ammoName: 'ARROWS',
     magSize: 12,
@@ -446,7 +448,7 @@ export const WEAPONS = {
     reloadTime: 0.6,
     reloadEmptyExtra: 0,
     reloadMode: 'mag',
-    spread: { hip: 0.02, ads: 0.0025, moving: 0.03, air: 0.05, perShot: 0, max: 0.05, recovery: 0.2 },
+    spread: { hip: 0, ads: 0, moving: 0, air: 0, perShot: 0, max: 0, recovery: 0.2 },
     recoil: { pitch: 0.012, yaw: 0.004, adsScale: 0.6 },
     falloff: null,
     range: 200,

@@ -17,6 +17,7 @@ const ARROW_MAX_AGE = 5;       // seconds in flight before an arrow is dropped
 const ARROW_FADE = 0.5;        // a stuck arrow shrinks away over its last half second
 
 const _fwd = new THREE.Vector3(0, 0, -1);
+const _side = new THREE.Vector3(), _lift = new THREE.Vector3(), _from = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
 const _tmp2 = new THREE.Vector3();
@@ -210,6 +211,7 @@ export class Projectiles {
     a.headMult = headMult ?? def.headshotMult;
     a.gravity = def.arrow.gravity;
     a.stick = def.arrow.stick;
+    a.radius = def.arrow.radius || 0;
     a.age = 0;
     a.life = 0;
     a.model.scale.setScalar(1);
@@ -393,6 +395,24 @@ export class Projectiles {
     return false;
   }
 
+  /**
+   * An arrow is thicker than a ray: the nearest entity within `a.radius` of this step's path (`_dir`, `reach` m), tested
+   * with four parallel rays. Null when it passes everybody by.
+   */
+  _arrowGraze(a, reach) {
+    _side.set(-_dir.z, 0, _dir.x);
+    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+    _side.normalize();
+    _lift.crossVectors(_side, _dir);
+    let best = null;
+    for (let i = 0; i < 4; i++) {
+      _from.copy(a.position).addScaledVector(i < 2 ? _side : _lift, i & 1 ? a.radius : -a.radius);
+      const h = this.game.combat.raycast(_from, _dir, reach, a.owner);
+      if (h && h.entity && (!best || h.distance < best.distance)) best = h;
+    }
+    return best;
+  }
+
   /** Returns true when the arrow is finished (hit someone, faded out of a wall, fell out of the map). */
   _updateArrow(a, dt, killY) {
     const game = this.game;
@@ -407,7 +427,8 @@ export class Projectiles {
     if (speed < 1e-3) return true;
     _dir.copy(a.velocity).multiplyScalar(1 / speed);
     const step = speed * dt;
-    const hit = game.combat.raycast(a.position, _dir, step + 0.02, a.owner);
+    let hit = game.combat.raycast(a.position, _dir, step + 0.02, a.owner);
+    if (a.radius > 0 && !(hit && hit.entity)) hit = this._arrowGraze(a, hit ? hit.distance : step + 0.02) || hit;
     if (hit) {
       if (hit.entity) {
         const head = hit.part === 'head';

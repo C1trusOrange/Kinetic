@@ -5,7 +5,7 @@
 //   auto-fire); release -> an arrow (Projectiles.spawnArrow) with
 //     speed  = arrow.minSpeed + (arrow.speed - arrow.minSpeed) * power
 //     damage = charge.minDamage + (damage - charge.minDamage) * power^1.3   (x headshotMult on the head, x0.8 on the legs)
-//   Arrows fall at GRAVITY x arrow.gravity, so long shots need holdover (bots lead and compensate the drop).
+//   Arrows leave along the crosshair with no spread and fall at GRAVITY x arrow.gravity (0 = dead straight).
 import { clamp } from '../../core/utils.js';
 
 /** Draw power clamped to the weapon's floor (an early release still looses a weak arrow). */
