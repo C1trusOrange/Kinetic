@@ -1,27 +1,24 @@
 /**
- * Javelin RG-2 - long low-profile rail rifle: white ceramic receiver and fore-end with amber accents, twin steel rails with a
- * cyan plasma channel between them, four glowing accelerator ring frames (part 'rings'), a flared muzzle, a rear fusion
- * cell, a reflex optic and an underslung slug magazine. View model: the ring frames / channel / cell use the view-only
- * glow materials (glowRing / glowChannel / glowCell) that WeaponSystem ramps with the charge and the remaining ammo.
+ * Javelin RG-2 - high-voltage lance: two bare copper busbars carried through four stacks of white porcelain insulators
+ * (part `rings`), a glass rectifier valve glowing at the breech, a plum enamel body and a nickel crutch stock. View model:
+ * the insulator filaments / channel / valve use the view-only glow materials (glowRing / glowChannel / glowCell) that
+ * WeaponSystem ramps with the charge and the remaining ammo.
  */
-import { chamferPoly, rectProfile } from './ModelKit.js';
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
-import { gripFrame, pistolGrip, triggerGuard, holoSight, screws } from './parts.js';
+import { gripFrame, pistolGrip, triggerGuard, trigger, ringSight, screws } from './parts.js';
 import { labelMaterial } from './WeaponMaterials.js';
 
 const BORE = 0.115;
 const RAKE = 0.34;
 const G = gripFrame(RAKE, [-0.02, 0.0]);
-const OPTIC_BASE = 0.138;
-const OPTIC_H = 0.034;
-const OPTIC_Y = OPTIC_BASE + 0.004 + OPTIC_H / 2;   // holoSight reticle height
-const RAIL_Z0 = -0.14, RAIL_Z1 = -0.90;
+const SIGHT_Y = 0.18;
 
 export const RAIL = {
   id: 'rail',
   hip: [0.17, -0.245, -0.55],
-  adsDistance: 0.16,
-  sight: [0, OPTIC_Y, -0.04],
+  adsDistance: 0.27,
+  sight: [0, SIGHT_Y, -0.15],
   muzzle: [0, BORE, -0.968],
   ejectPort: null,
 };
@@ -34,86 +31,69 @@ export function buildRail(b, view) {
   const hi = b.hi;
   const ringGlow = view ? 'glowRing' : 'glowAmber';
   const channelGlow = view ? 'glowChannel' : 'glowCyan';
-  const cellGlow = view ? 'glowCell' : 'glowCyan';
+  const cellGlow = view ? 'glowCell' : 'glowAmber';
   b.use('body');
 
-  // ---------------------------------------------------------- receiver (white ceramic) + amber flank strips
-  const rec = [[-0.12, 0.13], [-0.12, 0.062], [-0.08, 0.054], [0.14, 0.054], [0.2, 0.062], [0.2, 0.13]];
-  b.ext('paintWhite', chamferPoly(rec, [0.006, 0.004, 0.004, 0.004, 0.005, 0.006]), { width: 0.048, bevel: 0.0026 });
-  b.box('steelDark', [0.034, 0.02, 0.1], [0, 0.058, -0.02], { bevel: 0.002 });
-  b.cube('glowAmber', [0.0012, 0.006, 0.22], [-0.0246, 0.118, -0.03]);
-  b.cube('glowAmber', [0.0012, 0.006, 0.22], [0.0246, 0.118, -0.03]);
-  b.cube('glowAmber', [0.0012, 0.004, 0.09], [-0.0246, 0.07, 0.02]);
-  b.cube('glowAmber', [0.0012, 0.004, 0.09], [0.0246, 0.07, 0.02]);
-  b.decal(labelMaterial('rail-name', 'JAVELIN  RG-2', { w: 320, h: 40, size: 26, color: '#1a1d22', weight: '800', spacing: 3 }), [0.1, 0.0125], [-0.0248, 0.088, -0.03]);
-  screws(b, [[-0.0242, 0.124, -0.1], [-0.0242, 0.124, 0.09], [-0.0242, 0.07, -0.1], [-0.0242, 0.07, 0.09]], -1);
-  b.box('rail', [0.022, 0.008, 0.3], [0, 0.134, -0.06], { bevel: 0.0016 });
+  // ---------------------------------------------------------- plum body, open cradle at the back for the valve
+  const body = [[-0.085, 0.066], [-0.085, 0.09], [-0.04, 0.136], [0.13, 0.14], [0.2, 0.118], [0.2, 0.07], [0.14, 0.052], [-0.05, 0.05]];
+  b.ext('paintViolet', roundPoly(body, [0.01, 0.01, 0.03, 0.03, 0.012, 0.012, 0.03, 0.02], 4), { width: 0.05, bevel: 0.009, soft: 2, inset: true });
+  b.box('brass', [0.0025, 0.03, 0.09], [-0.0248, 0.098, -0.06], { bevel: 0.001 });
+  b.decal(labelMaterial('rail-name', 'Javelin', { w: 256, h: 84, size: 66, color: '#2b1408', weight: '700 italic', spacing: 2 }), [0.078, 0.0256], [-0.0263, 0.098, -0.06]);
+  if (hi) screws(b, [[-0.025, 0.074, -0.14], [-0.025, 0.12, 0.0], [-0.025, 0.066, 0.025]], -1, 0.004);
 
-  // ---------------------------------------------------------- fore-end + twin rails + plasma channel
-  const fore = rectProfile(0.056, 0.064, 0.012, 0, 0.0835);
-  b.ext('paintWhite', fore, { axis: 'z', z0: -0.44, z1: -0.12, bevel: 0.0028 });
-  b.box('steelDark', [0.05, 0.014, 0.05], [0, 0.109, -0.09], { bevel: 0.002 });
-  b.cube('glowAmber', [0.0012, 0.004, 0.2], [-0.0284, 0.078, -0.28]);
-  b.cube('glowAmber', [0.0012, 0.004, 0.2], [0.0284, 0.078, -0.28]);
-  const railLen = RAIL_Z0 - RAIL_Z1;
-  const railZ = (RAIL_Z0 + RAIL_Z1) / 2;
-  for (const sx of [-1, 1]) b.box('steelBlack', [0.017, 0.026, railLen], [sx * 0.0165, BORE, railZ], { bevel: 0.0022 });
-  b.box('steelDark', [0.05, 0.02, 0.64], [0, 0.098, -0.5 - 0.0], { bevel: 0.0022 });
-  b.cube(channelGlow, [0.011, 0.014, 0.76], [0, BORE - 0.0005, railZ - 0.02]);
+  // ---------------------------------------------------------- timber fore-end
+  const fore = roundPoly([[-0.027, 0.054], [0.027, 0.054], [0.026, 0.103], [-0.026, 0.103]], [0.014, 0.014, 0.004, 0.004], 2);
+  b.ext('wood', fore, { axis: 'z', z0: -0.4, z1: -0.186, bevel: 0.006, soft: 2, inset: true });
+  b.cyl('brass', { r: 0.0032, len: 0.0555, axis: 'x', pos: [0, 0.078, -0.21], seg: 8 });
+  b.cyl('brass', { r: 0.0032, len: 0.0555, axis: 'x', pos: [0, 0.078, -0.375], seg: 8 });
 
-  // ---------------------------------------------------------- accelerator ring frames (animated glow, tiny jitter while charging)
+  // ---------------------------------------------------------- copper busbars and the plasma channel between them
+  for (const sy of [-1, 1]) {
+    b.box('copper', [0.02, 0.009, 0.79], [0, BORE + sy * 0.0165, -0.55], { bevel: 0.0022 });
+    // rolled-over noses that pinch the field at the muzzle
+    b.cyl('copper', { r: 0.0095, len: 0.022, axis: 'x', pos: [0, BORE + sy * 0.0195, -0.945], seg: 14 });
+  }
+  b.cyl(channelGlow, { r: 0.0042, len: 0.74, pos: [0, BORE, -0.56], seg: 8 });
+
+  // ---------------------------------------------------------- porcelain insulator stacks (tiny jitter while charging)
   b.part('rings', [0, BORE, -0.55], null);
-  const S = 0.07, T = 0.009, D = 0.016;
+  const skirt = [[0.025, -0.021], [0.038, -0.0145], [0.029, -0.007], [0.0395, 0.0], [0.029, 0.007], [0.0375, 0.0145], [0.025, 0.021]];
   for (let i = 0; i < 4; i++) {
-    const z = -0.3 - i * 0.16;
-    b.box('paintWhite', [S, T, D], [0, BORE + S / 2 - T / 2, z], { bevel: 0 });
-    b.box('paintWhite', [S, T, D], [0, BORE - S / 2 + T / 2, z], { bevel: 0 });
-    b.box('paintWhite', [T, S - 2 * T, D], [-(S / 2 - T / 2), BORE, z], { bevel: 0 });
-    b.box('paintWhite', [T, S - 2 * T, D], [S / 2 - T / 2, BORE, z], { bevel: 0 });
-    const inner = S - 2 * T;
-    b.cube(ringGlow, [inner, 0.0018, D + 0.002], [0, BORE + inner / 2 + 0.0009, z]);
-    b.cube(ringGlow, [inner, 0.0018, D + 0.002], [0, BORE - inner / 2 - 0.0009, z]);
-    b.cube(ringGlow, [0.0018, inner, D + 0.002], [-inner / 2 - 0.0009, BORE, z]);
-    b.cube(ringGlow, [0.0018, inner, D + 0.002], [inner / 2 + 0.0009, BORE, z]);
+    const z = -0.44 - i * 0.145;
+    b.lathe('porcelain', skirt, { seg: hi ? 11 : 6, axis: 'z', pos: [0, BORE, z] });
+    b.cyl(ringGlow, { r: 0.028, len: 0.047, pos: [0, BORE, z], seg: hi ? 9 : 6 });                  // filament glow at both ends
+    b.cyl('steelBlack', { r: 0.0245, len: 0.0485, pos: [0, BORE, z], seg: hi ? 9 : 5 });
   }
   b.use('body');
 
-  // ---------------------------------------------------------- flared muzzle
-  b.cyl('steelBlack', { r: 0.03, r2: 0.05, len: 0.062, pos: [0, BORE, -0.93], seg: 12 });
-  b.cyl('glowCyan', { r: 0.0505, len: 0.004, pos: [0, BORE, -0.9635], seg: 12 });
-  b.cyl('void', { r: 0.03, len: 0.001, pos: [0, BORE, -0.9665], seg: 10 });
+  // ---------------------------------------------------------- rectifier valve lying in the breech cradle
+  const VZ = 0.17, VY = 0.1;
+  b.cyl('bakelite', { r: 0.031, len: 0.03, pos: [0, VY, VZ - 0.075], seg: 18 });
+  b.cyl('brass', { r: 0.0325, len: 0.006, pos: [0, VY, VZ - 0.059], seg: 18 });
+  b.cyl('steelBlack', { r: 0.0115, len: 0.07, pos: [0, VY, VZ - 0.02], seg: 10 });                 // anode
+  for (const a of [0.5, 2.6, 4.7]) b.limb(cellGlow, [Math.cos(a) * 0.017, VY + Math.sin(a) * 0.017, VZ - 0.052], [Math.cos(a) * 0.014, VY + Math.sin(a) * 0.014, VZ + 0.024], 0.0022, 0.0022, { seg: 5 });
+  b.lathe('lens', [[0.0265, 0.056], [0.0285, 0.04], [0.0285, -0.012], [0.024, -0.034], [0.012, -0.046], [0, -0.049]], { seg: 14, axis: 'z', pos: [0, VY, VZ] });
+  b.sphere('brass', 0.0065, [0, VY, VZ + 0.05], { ws: 10, hs: 6 });
 
-  // ---------------------------------------------------------- reflex optic
-  holoSight(b, { baseY: OPTIC_BASE, z: -0.04, depth: 0.05, w: 0.04, h: OPTIC_H, accent: 'glowAmber' });
+  // ---------------------------------------------------------- nickel crutch stock around the valve
+  for (const sx of [-1, 1]) {
+    b.pipe('steel', [[sx * 0.022, 0.068, 0.05], [sx * 0.036, 0.06, 0.12], [sx * 0.034, 0.06, 0.24], [sx * 0.014, 0.066, 0.33], [sx * 0.008, 0.07, 0.42]], 0.0058, { steps: 12, seg: 6 });
+  }
+  b.ext('leather', roundPoly([[-0.408, 0.138], [-0.436, 0.14], [-0.444, 0.012], [-0.416, 0.012]], 0.01, 3), { width: 0.042, bevel: 0.008, inset: true });
 
-  // ---------------------------------------------------------- rear fusion cell + skeletal stock
-  b.cyl('steelDark', { r: 0.042, len: 0.12, pos: [0, 0.092, 0.18], seg: 12 });
-  b.cyl('steelBlack', { r: 0.0445, len: 0.012, pos: [0, 0.092, 0.126], seg: 12 });
-  b.cyl('steelBlack', { r: 0.0445, len: 0.012, pos: [0, 0.092, 0.234], seg: 12 });
-  b.cube(cellGlow, [0.0016, 0.036, 0.085], [-0.0409, 0.092, 0.18]);
-  b.cube(cellGlow, [0.0016, 0.036, 0.085], [0.0409, 0.092, 0.18]);
-  const stock = [[-0.24, 0.13], [-0.30, 0.13], [-0.36, 0.142], [-0.42, 0.134], [-0.43, 0.03], [-0.37, 0.036], [-0.31, 0.05], [-0.24, 0.054]];
-  const hole = [[-0.29, 0.11], [-0.35, 0.114], [-0.395, 0.108], [-0.395, 0.07], [-0.34, 0.066], [-0.29, 0.076]];
-  b.ext('paintWhite', chamferPoly(stock, [0.004, 0.004, 0.006, 0.005, 0.005, 0.004, 0.005, 0.004]), { width: 0.042, bevel: 0.0028, holes: [hole] });
-  b.box('rubber', [0.046, 0.11, 0.016], [0, 0.084, 0.437], { bevel: 0.0022 });
-  b.box('paintOrange', [0.048, 0.11, 0.006], [0, 0.084, 0.425], { bevel: 0.0016 });
-  b.cube('glowAmber', [0.0012, 0.0035, 0.1], [-0.0214, 0.134, 0.33]);
-  b.cube('glowAmber', [0.0012, 0.0035, 0.1], [0.0214, 0.134, 0.33]);
+  // ---------------------------------------------------------- grip, trigger
+  pistolGrip(b, G, { t0: -0.066, t1: 0.077, halfDepth: 0.0215, width: 0.034, mat: 'wood', cap: 'brass' });
+  triggerGuard(b, 0.012, 0.064, 0.054, 0.024, 'brass');
+  trigger(b, 0.054, -0.038, 'steel');
 
-  // ---------------------------------------------------------- pistol grip + trigger
-  pistolGrip(b, G, { t0: -0.07, t1: 0.078, halfDepth: 0.0215, width: 0.034, mat: 'polyGrey', panel: 'grip' });
-  triggerGuard(b, 0.01, 0.062, 0.056, 0.026, 0.0065, 0.008, 'steelDark');
-  b.part('trigger', [0, 0.054, -0.038], null);
-  b.box('paintOrange', [0.0055, 0.03, 0.0075], [0, 0.038, -0.038], { bevel: 0.0014, rot: [0.22, 0, 0] });
-
-  // ---------------------------------------------------------- underslung slug magazine
-  b.part('mag', [0, 0.05, -0.09], null);
-  b.box('steelDark', [0.032, 0.09, 0.064], [0, 0.0, -0.09], { bevel: 0.0024 });
-  b.box('paintOrange', [0.036, 0.008, 0.07], [0, -0.049, -0.09], { bevel: 0.002 });
-  b.cube('glowAmber', [0.0012, 0.05, 0.008], [-0.0166, 0.0, -0.09]);
-  b.cube('glowAmber', [0.0012, 0.05, 0.008], [0.0166, 0.0, -0.09]);
-  if (hi) for (let i = 0; i < 3; i++) b.cube('void', [0.0326, 0.003, 0.05], [0, 0.026 - i * 0.022, -0.09]);
+  // ---------------------------------------------------------- slug magazine: brass box with bright slugs in the window
+  b.part('mag', [0, 0.02, -0.09], null);
+  b.box('brass', [0.03, 0.1, 0.056], [0, 0.006, -0.09], { bevel: 0.006 });
+  b.box('steelBlack', [0.034, 0.01, 0.06], [0, -0.045, -0.09], { bevel: 0.004 });
+  if (hi) for (let i = 0; i < 3; i++) b.cyl('steel', { r: 0.0068, len: 0.0325, axis: 'x', pos: [0, 0.028 - i * 0.022, -0.09], seg: 12 });
   b.use('body');
+
+  ringSight(b, { y: SIGHT_Y, z: RAIL.sight[2], r: 0.0195, base: 0.13 });
 
   b.marker('muzzle', RAIL.muzzle).marker('sight', RAIL.sight);
   if (view) addRailArms(b);

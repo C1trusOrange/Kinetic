@@ -20,7 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getMaterials } from './WeaponMaterials.js';
 
 /** Keys that read as bare / brushed metal; every other opaque key is paint, polymer, rubber or wood. */
-const METAL_KEYS = new Set(['steel', 'steelDark', 'steelBlack', 'rail', 'hazard', 'brass', 'frag']);
+const METAL_KEYS = new Set(['steel', 'steelDark', 'steelBlack', 'brass', 'copper', 'frag']);
 
 let bakedMat = null;
 

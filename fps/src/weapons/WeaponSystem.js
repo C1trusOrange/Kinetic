@@ -534,6 +534,8 @@ export class WeaponSystem {
     vm.gatePos = new THREE.Vector3().fromArray(cfg.gate || [0, -0.03, 0.02]);
     vm.fetchPos = new THREE.Vector3().fromArray(cfg.fetch || [-0.09, -0.15, 0.12]);
     vm.cant = model.cant || 0;
+    vm.wheel = vm.parts.wheel && model.wheel ? { ...model.wheel, speed: model.wheel.idle, ang: 0 } : null;
+    vm.index = vm.parts.index && model.index ? { step: model.index, ang: 0, want: 0 } : null;
     // Kestrel: the string is drawn live (tip -> nock -> tip) and the right hand rides the nock back with the draw
     const mk = model.markers;
     if (mk && mk.nock && mk.tipTop && mk.tipBot && model.draw) {
@@ -1733,6 +1735,9 @@ export class WeaponSystem {
     this._slideRecoil.kick(1);
     this._trigger = 1;
     this._fireAmt = 1;
+    const vm = this.vm[this.currentId];
+    if (vm && vm.wheel) vm.wheel.speed = Math.min(vm.wheel.speed + vm.wheel.kick, vm.wheel.kick * 2.5);
+    if (vm && vm.index) vm.index.want += vm.index.step;
     if (def.kind === 'arrow') return;   // a bow has no muzzle flash (or brass)
     // muzzle flash
     const fl = def.flash;
@@ -2467,6 +2472,7 @@ export class WeaponSystem {
 
     this._animateParts(vm, def, dt);
     this._animateSpecial(vm, def, dt);
+    this._animateMechanism(vm, dt);
     this._updateFlash(vm, dt);
     this._updateCasings(dt);
     this._updateThrowArm(dt);
@@ -2654,6 +2660,23 @@ export class WeaponSystem {
         this.flash.visible = true;
         this._chargeGlow = true;
       }
+    }
+  }
+
+  /** Exposed mechanisms: flywheels / fans coast down after every shot, the Thresher's drum clicks round to the next shell. */
+  _animateMechanism(vm, dt) {
+    const w = vm.wheel, ix = vm.index;
+    if (w) {
+      w.speed = w.idle + (w.speed - w.idle) * Math.exp(-w.drag * dt);
+      w.ang = (w.ang + w.speed * dt) % (Math.PI * 2);
+      const p = vm.parts.wheel;
+      p.obj.rotation[w.axis] = p.rot[w.axis] + w.ang;
+    }
+    if (ix) {
+      ix.ang += (ix.want - ix.ang) * damp(24, dt);
+      if (ix.want > Math.PI * 2 && ix.ang > Math.PI * 2) { ix.want -= Math.PI * 2; ix.ang -= Math.PI * 2; }
+      const p = vm.parts.index;
+      p.obj.rotation.x = p.rot.x - ix.ang;
     }
   }
 

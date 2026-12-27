@@ -104,6 +104,10 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
     cant: m.cant || 0,
     /** Kestrel: how far the nock (string, right hand, arrow) travels back at full draw */
     draw: m.draw || 0,
+    /** view only: part `wheel` spins freely about `axis`; every shot adds `kick` rad/s, `drag` (1/s) slows it, `idle` rad/s remains */
+    wheel: m.wheel || null,
+    /** view only: part `index` (the Thresher's drum) steps this many radians about X per shot */
+    index: m.index || 0,
     id,
     view,
     triangles: tpl.tris,

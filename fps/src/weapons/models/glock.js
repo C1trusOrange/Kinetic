@@ -1,32 +1,30 @@
 /**
- * P-9 "Hornet" - light striker-fired sidearm (Glock class) with a burst selector. Squared polymer frame with an
- * accessory rail, a boxy black slide with hornet-yellow accents, a burst switch on the slide's rear plate, slim
- * three-dot sights and an extended magazine.
+ * P-9 "Hornet" - pocket automatic with a burst cam. A mustard enamel slide shaped like a bar of soap, a fat nickel
+ * muzzle nut, a cream frame, bakelite grips and a finger-hook magazine.
  */
-import { chamferPoly } from './ModelKit.js';
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
 import { labelMaterial } from './WeaponMaterials.js';
-import { screws } from './parts.js';
+import { gripFrame, pistolGrip, triggerGuard, trigger, screws } from './parts.js';
 
 const RAKE = 0.2477; // grip rake, same as the Viper so the hands sit the same way
 const S = Math.sin(RAKE), C = Math.cos(RAKE);
 const GRIP_T = [0, -C, S];
 const GRIP_V = [0, S, C];
 const AX = [0, -0.04, 0.0015];
-const along = (t, x = 0, v = 0) => [x + GRIP_V[0] * v + GRIP_T[0] * t + AX[0], GRIP_V[1] * v + GRIP_T[1] * t + AX[1], GRIP_V[2] * v + GRIP_T[2] * t + AX[2]];
+const G = gripFrame(RAKE, [AX[1], AX[2]]);
 
-const SLIDE_TOP = 0.068;
-const SIGHT_Y = 0.0715;
-const REAR_Z = 0.05;
-const FRONT_Z = -0.112;
+const BORE = 0.048;
+const SIGHT_Y = 0.0735;
+const FRONT_Z = -0.1;
 
 export const GLOCK = {
   id: 'glock',
   hip: [0.095, -0.1, -0.3],
-  adsDistance: 0.349,
-  sight: [0, SIGHT_Y, FRONT_Z + 0.0027],
-  muzzle: [0, 0.048, -0.133],
-  ejectPort: [0.013, 0.061, -0.006],
+  adsDistance: 0.35,
+  sight: [0, SIGHT_Y, FRONT_Z + 0.003],
+  muzzle: [0, BORE, -0.142],
+  ejectPort: [0.013, 0.058, -0.012],
 };
 
 /**
@@ -35,73 +33,47 @@ export const GLOCK = {
  */
 export function buildGlock(b, view) {
   const hi = b.hi;
-
-  // ------------------------------------------------ polymer frame with an accessory rail and a squared guard
   b.use('body');
-  const frame = [[0.122, 0.031], [0.122, 0.012], [0.098, 0.005], [0.07, 0.002], [0.064, -0.03], [0.026, -0.033],
-    [0.0083, -0.1], [-0.0397, -0.1], [-0.0097, 0.024], [-0.046, 0.029], [-0.06, 0.031]];
-  const hole = [[0.058, -0.001], [0.054, -0.025], [0.027, -0.026], [0.033, -0.001]];
-  b.ext('poly', chamferPoly(frame, [0.005, 0.004, 0.005, 0.004, 0.006, 0, 0.004, 0.004, 0.003, 0.004, 0.004], [5]), { width: 0.026, bevel: 0.002, holes: [hole] });
-  // grip texture panels + hornet-yellow accents
-  const panel = [[0.0333, 0.012], [0.0072, -0.094], [-0.0367, -0.094], [-0.0107, 0.012]];
-  const panelP = chamferPoly(panel, [0.004, 0.005, 0.005, 0.004]);
-  b.ext('grip', panelP, { width: 0.003, cx: -0.0145, bevel: 0.0007 });
-  b.ext('grip', panelP, { width: 0.003, cx: 0.0145, bevel: 0.0007 });
-  b.box('paintYellow', [0.0016, 0.004, 0.04], [-0.0134, 0.019, -0.09], { bevel: 0.0005 });
-  b.box('paintYellow', [0.0016, 0.004, 0.04], [0.0134, 0.019, -0.09], { bevel: 0.0005 });
-  // beavertail
-  b.box('poly', [0.02, 0.006, 0.016], [0, 0.028, 0.062], { bevel: 0.0018 });
+
+  // ------------------------------------------------ frame (cream enamel) and bakelite grips
+  const frame = [[0.112, 0.03], [0.106, 0.012], [0.07, 0.004], [0.02, -0.002], [-0.014, -0.012], [-0.048, 0.018], [-0.056, 0.032]];
+  b.ext('paintWhite', roundPoly(frame, [0.006, 0.012, 0.01, 0.01, 0.006, 0.012, 0.004], 3), { width: 0.026, bevel: 0.005, soft: 2, inset: true });
+  pistolGrip(b, G, { t0: -0.05, t1: 0.062, halfDepth: 0.021, width: 0.03, mat: 'bakelite', cap: 'steel', medal: 'steel' });
+  if (hi) screws(b, [[-0.0132, 0.018, -0.088]], -1, 0.003, 'steel');
+
+  // ------------------------------------------------ slide (one rounded pressing) with finger scallops
+  b.part('slide', [0, 0.05, -0.02], null);
+  const slide = [[-0.062, 0.03], [-0.062, 0.069], [0.116, 0.069], [0.126, 0.03]];
+  b.ext('paintYellow', roundPoly(slide, [0.006, 0.017, 0.019, 0.006], 4), { width: 0.029, bevel: 0.0075, soft: 2, inset: true });
+  b.box('steelBlack', [0.0296, 0.003, 0.17], [0, 0.0325, -0.031], { bevel: 0.0008 });               // shadow line over the frame
+  for (let i = 0; i < 4; i++) b.cyl('steelBlack', { r: 0.0034, len: 0.0294, axis: 'x', pos: [0, 0.05, 0.044 - i * 0.0095], seg: 10, exact: true });
   if (hi) {
-    // rail slots + takedown lever + serial plate
-    for (let i = 0; i < 3; i++) b.cube('void', [0.0265, 0.0016, 0.0032], [0, 0.007, -0.088 - i * 0.011]);
-    b.box('steelBlack', [0.003, 0.004, 0.012], [-0.0132, 0.026, -0.03], { bevel: 0.001 });
-    screws(b, [[-0.013, 0.016, -0.11], [-0.0166, -0.02, 0.02]], -1, 0.0016);
-    b.decal(labelMaterial('glock-serial', 'P-9  //  SN 20918', { w: 256, h: 40, size: 20, color: '#c9d2da', weight: '600', spacing: 1 }), [0.03, 0.005], [-0.0131 - 0.0002, 0.0175, -0.012]);
+    b.box('steelDark', [0.0135, 0.013, 0.034], [0.0085, 0.0605, -0.014], { bevel: 0.003 });          // open breech
+    b.decal(labelMaterial('glock-name', 'Hornet', { w: 192, h: 64, size: 50, color: '#3a2413', weight: '700 italic', spacing: 1 }), [0.036, 0.012], [-0.0147, 0.05, -0.07]);
   }
+  // burst cam on the rear plate: a little brass pointer on a nickel dial
+  b.cyl('steel', { r: 0.0098, len: 0.004, pos: [0, 0.05, 0.0628], seg: 18, exact: true });
+  b.cube('paintRed', [0.0022, 0.0085, 0.0016], [0.0012, 0.053, 0.0654], { rot: [0, 0, -0.4] });
+  // sights: channel rear, bead front
+  for (const x of [-0.0046, 0.0046]) b.cube('steelBlack', [0.0046, 0.0068, 0.006], [x, SIGHT_Y - 0.0014, 0.042]);
+  b.cube('steelBlack', [0.0024, 0.0085, 0.006], [0, SIGHT_Y - 0.0025, FRONT_Z]);
+  b.sphere('glowAmber', 0.0012, [0, SIGHT_Y, FRONT_Z + 0.003], { ws: 8, hs: 6 });
+  b.use('body');
 
-  // ------------------------------------------------ slide (boxy, black) with the barrel tip in front
-  b.part('slide', [0, 0.05, -0.04], null);
-  const slide = chamferPoly([[-0.064, 0.030], [-0.062, 0.062], [-0.055, SLIDE_TOP], [0.118, SLIDE_TOP], [0.128, 0.058], [0.128, 0.030]], [0.003, 0.003, 0.003, 0.004, 0.003, 0.003]);
-  b.ext('steelBlack', slide, { width: 0.026, bevel: 0.0024 });
-  b.cyl('steelDark', { r: 0.0068, len: 0.006, pos: [0, 0.048, -0.130], seg: 10 });
-  b.cyl('void', { r: 0.0044, len: 0.0008, pos: [0, 0.048, -0.1334], seg: 8 });
-  // side stripe + name decal
-  b.cube('paintYellow', [0.0012, 0.0024, 0.05], [-0.0131, 0.058, -0.075]);
-  b.cube('paintYellow', [0.0012, 0.0024, 0.05], [0.0131, 0.058, -0.075]);
-  b.decal(labelMaterial('glock-name', 'P-9  HORNET', { w: 256, h: 48, size: 34, color: '#e8d48a', weight: '800', spacing: 3 }), [0.05, 0.0095], [-0.0133, 0.045, -0.02]);
-  // burst selector on the rear plate (yellow) + glowing "3"
-  b.box('paintYellow', [0.008, 0.007, 0.004], [-0.007, 0.05, 0.0655], { bevel: 0.0012 });
-  if (hi) b.cube('glowAmber', [0.003, 0.003, 0.0006], [0.005, 0.05, 0.0645]);
-  // slim sights: low rear base with two thin posts (4 mm notch), front blade; small dots on the sight line
-  b.cube('steelBlack', [0.014, 0.0015, 0.007], [0, SLIDE_TOP + 0.00075, REAR_Z]);
-  for (const x of [-0.0034, 0.0034]) {
-    b.cube('steelBlack', [0.0028, 0.005, 0.006], [x, SIGHT_Y + 0.0005, REAR_Z]);
-    b.cube('glowWhite', [0.0013, 0.0013, 0.0004], [x, SIGHT_Y, REAR_Z + 0.0032]);
-  }
-  b.cube('steelBlack', [0.0022, 0.0068, 0.005], [0, SIGHT_Y - 0.0004, FRONT_Z]);
-  b.cube('glowAmber', [0.0015, 0.0015, 0.0004], [0, SIGHT_Y, FRONT_Z + 0.0027]);
-  if (hi) {
-    // rear + front serrations, ejection port
-    for (let i = 0; i < 6; i++) b.cube('void', [0.0266, 0.026, 0.0018], [0, 0.049, 0.052 - i * 0.0056]);
-    for (let i = 0; i < 4; i++) b.cube('void', [0.0266, 0.022, 0.0018], [0, 0.047, -0.088 - i * 0.0056]);
-    b.cube('void', [0.009, 0.0006, 0.04], [0.0045, SLIDE_TOP - 0.0003, -0.032]);
-    b.cube('void', [0.0006, 0.012, 0.04], [0.0131, 0.06, -0.032]);
-  }
+  // ------------------------------------------------ fixed barrel and muzzle nut
+  b.lathe('steel', [[0.006, 0.022], [0.0115, 0.021], [0.0135, 0.017], [0.0135, 0.007], [0.0112, 0.004], [0.0112, 0]], { seg: 16, exact: true, axis: 'z', pos: [0, BORE, -0.12] });
+  b.cyl('void', { r: 0.0062, len: 0.001, pos: [0, BORE, -0.1418], seg: 12 });
 
-  // ------------------------------------------------------------- trigger (with the safety blade)
-  b.part('trigger', [0, 0.0, -0.05], null);
-  b.box('poly', [0.0055, 0.026, 0.007], [0, -0.0095, -0.0495], { bevel: 0.0013, rot: [0.18, 0, 0] });
-  b.cube('paintYellow', [0.0016, 0.012, 0.0014], [0, -0.012, -0.0538], { rot: [0.18, 0, 0] });
-
-  // ------------------------------------------------------------- extended magazine
-  const mc = along(0.012);
+  // ------------------------------------------------ trigger, extended magazine with a finger hook
+  triggerGuard(b, 0.02, 0.07, 0.002, -0.03, 'steel', 0.0028);
+  trigger(b, 0.002, -0.048, 'paintRed', 0.026);
+  const mc = G.at(0.008);
   b.part('mag', mc, null);
-  b.box('poly', [0.023, 0.142, 0.031], mc, { bevel: 0.002, rot: [-RAKE, 0, 0] });
-  b.box('paintYellow', [0.03, 0.009, 0.04], along(0.083), { bevel: 0.002, rot: [-RAKE, 0, 0] });
-  if (hi) for (let i = 0; i < 3; i++) b.cube('void', [0.0006, 0.004, 0.004], along(0.02 + i * 0.016, -0.0116), { rot: [-RAKE, 0, 0] });
+  b.box('steel', [0.02, 0.128, 0.029], mc, { bevel: 0.005, rot: [-RAKE, 0, 0] });
+  b.pipe('steel', [G.at(0.074, 0, 0.016), G.at(0.079, 0, -0.004), G.at(0.078, 0, -0.026), G.at(0.066, 0, -0.033)], 0.0042, { steps: 9 });
+  b.use('body');
 
   b.marker('muzzle', GLOCK.muzzle).marker('sight', GLOCK.sight).marker('ejectPort', GLOCK.ejectPort);
-
   if (view) addGlockArms(b);
 }
 

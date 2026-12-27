@@ -1,23 +1,26 @@
 /**
- * AR-7 "Pulse" - modular pulse-cell assault rifle: gunmetal receivers, pale composite handguard and stock,
- * top rail with a holographic sight, curved cell magazine and glowing cyan energy core.
+ * AR-7 "Pulse" - flywheel rifle. A bottle-green enamel body, a brass flywheel on each flank that every shot kicks round
+ * (part `wheel`), a recoil spring coiled round the bare barrel, plywood furniture and an anti-aircraft ring sight.
  */
-import { chamferPoly, rectProfile } from './ModelKit.js';
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
-import { gripFrame, pistolGrip, triggerGuard, holoSight, screws } from './parts.js';
+import { gripFrame, pistolGrip, triggerGuard, trigger, ringSight, spokedWheel, screws } from './parts.js';
 import { labelMaterial } from './WeaponMaterials.js';
 
 const BORE = 0.098;
 const RAKE = 0.384;
 const G = gripFrame(RAKE, [-0.04, 0.0]);
+const WHEEL = [0, 0.092, 0.075];
 
 export const RIFLE = {
   id: 'rifle',
   hip: [0.14, -0.19, -0.4],
-  adsDistance: 0.21,
-  sight: [0, 0.1565, -0.06],
+  adsDistance: 0.3,
+  sight: [0, 0.158, -0.15],
   muzzle: [0, BORE, -0.615],
-  ejectPort: [0.026, 0.103, -0.035],
+  ejectPort: [0.026, 0.112, -0.035],
+  /** flywheels: spun about X by every shot (WeaponSystem) */
+  wheel: { axis: 'x', kick: 26, drag: 2.2, idle: 0 },
 };
 
 /**
@@ -28,96 +31,60 @@ export function buildRifle(b, view) {
   const hi = b.hi;
   b.use('body');
 
-  // ---------------------------------------------------------- receivers
-  const lower = [[-0.108, 0.082], [-0.108, 0.046], [-0.080, 0.028], [0.046, 0.028], [0.046, 0.0], [0.104, 0.0], [0.106, 0.032], [0.132, 0.048], [0.20, 0.048], [0.20, 0.082]];
-  b.ext('steelDark', chamferPoly(lower, [0.004, 0.004, 0.004, 0, 0.003, 0.004, 0.003, 0.003, 0, 0]), { width: 0.046, bevel: 0.0024 });
-  const upper = [[-0.092, 0.078], [-0.092, 0.118], [-0.064, 0.125], [0.20, 0.125], [0.20, 0.078]];
-  b.ext('steel', chamferPoly(upper, [0.003, 0.006, 0.004, 0.003, 0]), { width: 0.05, bevel: 0.0024 });
-  // rail along the top
-  b.box('rail', [0.022, 0.009, 0.535], [0, 0.1295, -0.1755], { bevel: 0.0016 });
+  // ---------------------------------------------------------- body: a rounded casting, tall over the flywheel
+  const body = [[-0.122, 0.07], [-0.122, 0.125], [-0.02, 0.134], [0.19, 0.125], [0.2, 0.07], [0.105, 0.036], [0.04, 0.03], [-0.07, 0.034]];
+  b.ext('paintGreen', roundPoly(body, [0.02, 0.026, 0.05, 0.016, 0.02, 0.02, 0.02, 0.03], 4), { width: 0.05, bevel: 0.009, soft: 2, inset: true });
+  // nickel band and maker's plate
+  b.box('steel', [0.052, 0.012, 0.2], [0, 0.0555, -0.06], { bevel: 0.004 });
+  b.box('brass', [0.0022, 0.03, 0.07], [-0.0252, 0.1, -0.075], { bevel: 0.0008 });
+  b.decal(labelMaterial('rifle-name', 'AR-7\nPULSE', { w: 192, h: 84, size: 36, color: '#2b1c08', weight: '700', spacing: 3 }), [0.062, 0.027], [-0.0266, 0.1, -0.075]);
   if (hi) {
-    // forward assist + ejection port cover
-    b.box('steelBlack', [0.012, 0.014, 0.022], [0.031, 0.104, 0.10], { bevel: 0.002 });
-    b.box('steelBlack', [0.006, 0.02, 0.046], [0.026, 0.104, -0.012], { bevel: 0.0016 });
-    b.cube('void', [0.0012, 0.014, 0.034], [0.0258, 0.104, -0.036]);
-    // selector + mag release
-    b.box('steelBlack', [0.006, 0.008, 0.016], [-0.0245, 0.052, 0.016], { bevel: 0.0014 });
-    b.box('paintCyan', [0.004, 0.006, 0.01], [-0.0255, 0.056, 0.032], { bevel: 0.001 });
-    b.cube('glowCyan', [0.001, 0.0035, 0.008], [-0.0271, 0.056, 0.032]);
-  }
-  screws(b, [[-0.025, 0.118, -0.08], [-0.025, 0.118, 0.07], [-0.023, 0.03, -0.06], [-0.023, 0.03, 0.02], [-0.023, 0.07, 0.19], [-0.023, 0.052, 0.19]], -1);
-  // energy core window (left) + right mirror
-  b.cube('cellBody', [0.0012, 0.028, 0.105], [-0.0257, 0.100, 0.024]);
-  b.cube('cellBody', [0.0012, 0.028, 0.105], [0.0257, 0.100, 0.024]);
-  b.box('steelBlack', [0.0016, 0.034, 0.112], [-0.0253, 0.100, 0.024], { bevel: 0.0006 });
-  b.box('steelBlack', [0.0016, 0.034, 0.112], [0.0253, 0.100, 0.024], { bevel: 0.0006 });
-
-  // ---------------------------------------------------------- handguard + barrel
-  const hgRear = rectProfile(0.060, 0.066, 0.014, 0, BORE);
-  const hgFront = rectProfile(0.050, 0.056, 0.012, 0, BORE);
-  b.ext('polyGrey', hgRear, { axis: 'z', z0: -0.36, z1: -0.198, bevel: 0.0026 });
-  b.ext('polyGrey', hgFront, { axis: 'z', z0: -0.44, z1: -0.352, bevel: 0.0026 });
-  // handguard end cap + barrel
-  b.cyl('steelBlack', { r: 0.0175, len: 0.02, pos: [0, BORE, -0.445], seg: 10 });
-  b.cyl('steel', { r: 0.0105, len: 0.16, pos: [0, BORE, -0.5], seg: 10 });
-  // muzzle brake
-  b.cyl('steelBlack', { r: 0.0165, len: 0.07, pos: [0, BORE, -0.57], seg: 10 });
-  b.cyl('glowCyan', { r: 0.0172, len: 0.0045, pos: [0, BORE, -0.543], seg: 10 });
-  b.cyl('void', { r: 0.0068, len: 0.001, pos: [0, BORE, -0.6055], seg: 8 });
-  b.cube('void', [0.0355, 0.006, 0.014], [0, BORE, -0.576]);
-  // under-rail and cyan accent lines on the handguard
-  b.box('rail', [0.02, 0.008, 0.15], [0, BORE - 0.0365, -0.28], { bevel: 0.0014 });
-  b.cube('glowCyan', [0.0012, 0.0032, 0.14], [-0.0304, BORE + 0.01, -0.27]);
-  b.cube('glowCyan', [0.0012, 0.0032, 0.14], [0.0304, BORE + 0.01, -0.27]);
-  b.decal(labelMaterial('rifle-name', 'AR-7  PULSE', { w: 256, h: 40, size: 28, color: '#1a1d22', weight: '800', spacing: 3 }), [0.085, 0.0135], [-0.0304, BORE - 0.012, -0.262]);
-  if (hi) {
-    // vent slots
-    for (let i = 0; i < 4; i++) {
-      const z = -0.225 - i * 0.03;
-      b.cube('void', [0.0622, 0.011, 0.0135], [0, BORE + 0.006, z]);
-    }
-    // front sight tower + heat rings
-    b.box('steelBlack', [0.008, 0.026, 0.016], [0, BORE + 0.037, -0.418], { bevel: 0.0016 });
-    b.cube('glowCyan', [0.0025, 0.004, 0.0012], [0, BORE + 0.048, -0.4095]);
-    for (let i = 0; i < 3; i++) b.cyl('steelDark', { r: 0.0122, len: 0.005, pos: [0, BORE, -0.478 - i * 0.02], seg: 10 });
+    screws(b, [[-0.0252, 0.112, -0.105], [-0.0252, 0.088, -0.045], [-0.025, 0.112, 0.0], [-0.025, 0.076, -0.005]], -1);
+    b.box('steelBlack', [0.004, 0.018, 0.05], [0.0246, 0.108, -0.035], { bevel: 0.0014 });         // ejection port
   }
 
-  // ---------------------------------------------------------- pistol grip, guard, trigger
-  pistolGrip(b, G, { t0: -0.075, t1: 0.078, halfDepth: 0.0215, width: 0.032, mat: 'poly' });
-  triggerGuard(b, 0.004, 0.056, 0.03, 0.001, 0.0065, 0.008, 'steelDark');
-  b.part('trigger', [0, 0.028, -0.032], null);
-  b.box('paintCyan', [0.0055, 0.03, 0.0075], [0, 0.0125, -0.0325], { bevel: 0.0014, rot: [0.24, 0, 0] });
-
-  // ---------------------------------------------------------- stock
+  // ---------------------------------------------------------- flywheels (one axle through the body)
+  b.part('wheel', WHEEL, null);
+  for (const sx of [-1, 1]) spokedWheel(b, { pos: [sx * 0.0325, WHEEL[1], WHEEL[2]], r: 0.036, spokes: 5, tube: 0.0046 });
+  b.cyl('steel', { r: 0.005, len: 0.082, axis: 'x', pos: WHEEL, seg: 10 });
   b.use('body');
-  b.cyl('steelDark', { r: 0.0195, len: 0.115, pos: [0, BORE, 0.1555], seg: 10 });
-  const stock = [[-0.198, 0.128], [-0.262, 0.130], [-0.334, 0.118], [-0.352, 0.116], [-0.352, 0.016], [-0.322, 0.012], [-0.262, 0.044], [-0.198, 0.062]];
-  const stockHole = [[-0.226, 0.108], [-0.318, 0.100], [-0.318, 0.046], [-0.288, 0.05], [-0.226, 0.078]];
-  b.ext('polyGrey', chamferPoly(stock, [0.004, 0.004, 0.004, 0.003, 0.003, 0.004, 0.005, 0.004]), { width: 0.04, bevel: 0.0026, holes: [stockHole] });
-  b.box('grip', [0.042, 0.108, 0.012], [0, 0.066, 0.352], { bevel: 0.0018 });
-  b.cube('glowCyan', [0.0012, 0.0034, 0.07], [-0.0206, 0.122, 0.27]);
-  b.cube('glowCyan', [0.0012, 0.0034, 0.07], [0.0206, 0.122, 0.27]);
 
-  // ---------------------------------------------------------- magazine (curved cell magazine)
-  const magProfile = [[0.050, 0.036], [0.096, 0.036], [0.100, -0.03], [0.116, -0.103], [0.083, -0.105], [0.060, -0.03]];
-  b.part('mag', [0, -0.03, -0.078], null);
-  b.ext('poly', chamferPoly(magProfile, [0.004, 0.004, 0.004, 0.004, 0.004, 0.004]), { width: 0.028, bevel: 0.0022 });
-  b.box('paintCyan', [0.032, 0.008, 0.044], [0, -0.1055, -0.1000], { bevel: 0.0022 });
-  b.cube('cellBody', [0.0012, 0.058, 0.014], [-0.0146, -0.055, -0.0855], { rot: [0.17, 0, 0] });
-  b.cube('cellBody', [0.0012, 0.058, 0.014], [0.0146, -0.055, -0.0855], { rot: [0.17, 0, 0] });
-  if (hi) {
-    for (let i = 0; i < 3; i++) b.cube('steelDark', [0.0296, 0.0028, 0.036], [0, -0.024 - i * 0.02, -0.078 - i * 0.004], { rot: [0.17, 0, 0] });
-  }
+  // ---------------------------------------------------------- plywood fore-end, spring-wrapped barrel, copper bell
+  const fore = roundPoly([[-0.03, BORE - 0.031], [0.03, BORE - 0.031], [0.028, BORE + 0.026], [-0.028, BORE + 0.026]], [0.014, 0.014, 0.012, 0.012], 2);
+  b.ext('ply', fore, { axis: 'z', z0: -0.37, z1: -0.196, bevel: 0.005, soft: 2, inset: true });
+  if (hi) for (let i = 0; i < 3; i++) b.box('void', [0.0604, 0.006, 0.03], [0, BORE + 0.01, -0.235 - i * 0.045], { bevel: 0.002 });
+  b.cyl('steel', { r: 0.0215, len: 0.01, pos: [0, BORE, -0.374], seg: 16 });
+  b.cyl('steelBlack', { r: 0.0098, len: 0.22, pos: [0, BORE, -0.48], seg: 12 });
+  b.spring('steel', { y: BORE, z0: -0.49, z1: -0.379, r: 0.0158, wire: 0.0024, turns: 5 });
+  b.cyl('brass', { r: 0.0195, len: 0.009, pos: [0, BORE, -0.494], seg: 16 });
+  b.lathe('copper', [[0.0098, 0], [0.0125, 0.004], [0.0125, 0.05], [0.0155, 0.078], [0.0225, 0.0985], [0.012, 0.085]], { seg: 16, axis: 'z', pos: [0, BORE, -0.518] });
+  b.cyl('void', { r: 0.0125, len: 0.001, pos: [0, BORE, -0.6035], seg: 12 });
 
-  // ---------------------------------------------------------- bolt carrier (side charging knob + visible carrier in the port)
-  b.part('bolt', [0, 0.1, 0.0], null);
-  b.box('steelBlack', [0.009, 0.014, 0.03], [-0.029, 0.104, 0.052], { bevel: 0.0018 });
-  b.box('paintCyan', [0.0035, 0.008, 0.02], [-0.0355, 0.104, 0.052], { bevel: 0.001 });
-  b.box('steelDark', [0.004, 0.012, 0.03], [0.0225, 0.104, -0.036], { bevel: 0.001 });
+  // ---------------------------------------------------------- grip, trigger
+  pistolGrip(b, G, { t0: -0.062, t1: 0.076, halfDepth: 0.0215, width: 0.034, mat: 'ply', cap: 'steelBlack' });
+  triggerGuard(b, 0.006, 0.06, 0.032, 0.0, 'steel');
+  trigger(b, 0.03, -0.0315);
 
-  // ---------------------------------------------------------- holo sight
+  // ---------------------------------------------------------- plywood paddle stock with a leather butt
+  const stock = [[-0.11, 0.118], [-0.2, 0.108], [-0.345, 0.128], [-0.352, 0.012], [-0.27, 0.034], [-0.17, 0.07], [-0.11, 0.072]];
+  b.ext('ply', roundPoly(stock, [0.004, 0.05, 0.012, 0.014, 0.04, 0.04, 0.004], 3), { width: 0.036, bevel: 0.007, soft: 2, inset: true });
+  b.ext('leather', roundPoly([[-0.334, 0.129], [-0.358, 0.13], [-0.366, 0.01], [-0.342, 0.01]], 0.006, 2), { width: 0.041, bevel: 0.005, inset: true });
+
+  // ---------------------------------------------------------- magazine: a curved nickel tin
+  const mag = [[0.048, 0.036], [0.098, 0.036], [0.106, -0.04], [0.124, -0.1], [0.078, -0.112], [0.058, -0.04]];
+  b.part('mag', [0, -0.03, -0.08], null);
+  b.ext('steel', roundPoly(mag, [0, 0, 0.05, 0.006, 0.006, 0.05], 2), { width: 0.026, bevel: 0.005, soft: 2, inset: true });
+  b.box('paintWhite', [0.03, 0.01, 0.052], [0, -0.107, -0.1015], { bevel: 0.0035, rot: [-0.26, 0, 0] });
+  if (hi) for (let i = 0; i < 3; i++) b.box('steelDark', [0.0272, 0.004, 0.036], [0, -0.005 - i * 0.03, -0.08 - i * i * 0.004], { bevel: 0.0014, rot: [-0.08 - i * 0.07, 0, 0] });
+
+  // ---------------------------------------------------------- charging knob
+  b.part('bolt', [0, 0.112, 0.0], null);
+  b.cyl('steel', { r: 0.0042, len: 0.02, axis: 'x', pos: [-0.032, 0.116, 0.022], seg: 8 });
+  b.sphere('porcelain', 0.0085, [-0.045, 0.116, 0.022], { ws: 12, hs: 8 });
   b.use('body');
-  holoSight(b, { baseY: 0.1345, z: -0.06, depth: 0.05, w: 0.04, h: 0.036 });
+
+  // ---------------------------------------------------------- ring sight on the front of the body, low rear notch
+  ringSight(b, { y: RIFLE.sight[1], z: RIFLE.sight[2], r: 0.0205, base: 0.12 });
 
   b.marker('muzzle', RIFLE.muzzle).marker('sight', RIFLE.sight).marker('ejectPort', RIFLE.ejectPort);
   if (view) addRifleArms(b);

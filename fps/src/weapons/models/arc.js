@@ -1,29 +1,29 @@
 /**
- * Tempest - white-ceramic coil gun: chunky receiver with a dorsal ammo gauge, glass plasma tube wrapped in three
- * spinning Tesla coil rings, a forked emitter with a spark gap, a rear capacitor drum and a glowing energy-cell magazine.
- * Animated parts (view model): `coil` (rings + plasma core: spun about the bore and pulsed by WeaponSystem),
- * `gauge0..gauge7` (ammo cells), `trigger`, `mag`.
+ * Tempest - electrostatic machine. Two glass influence discs with copper sectors whirl round the bore (part `coil`), a
+ * porcelain insulator column carries a polished discharge sphere, a copper-wound transformer sits at the back and a
+ * Leyden jar hangs underneath. Animated parts (view model): `coil` (spun about the bore and pulsed by WeaponSystem),
+ * `gauge0..gauge7` (heat lamps), `trigger`, `mag`.
  */
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
-import { gripFrame, pistolGrip, triggerGuard, holoSight, screws } from './parts.js';
+import { gripFrame, pistolGrip, triggerGuard, trigger, ringSight } from './parts.js';
 import { labelMaterial } from './WeaponMaterials.js';
 
 const AX = 0.112;            // bore axis height
 const RAKE = 0.3;
 const G = gripFrame(RAKE, [-0.02, 0.0]);
-const COIL_Z = -0.34;        // pivot of the coil group
+const COIL_Z = -0.2;         // pivot of the disc group
 const FORE_Z = -0.27;        // vertical fore-grip
-const HOLO_BASE = 0.178;
-const HOLO_CY = HOLO_BASE + 0.004 + 0.036 / 2;
+const SIGHT_Y = 0.212;
 
 export const ARC = {
   id: 'arc',
   hip: [0.185, -0.225, -0.5],
-  adsDistance: 0.16,
-  sight: [0, HOLO_CY, -0.02],
+  adsDistance: 0.22,
+  sight: [0, SIGHT_Y, -0.07],
   muzzle: [0, AX, -0.69],
   ejectPort: null,
-  /** number of ammo-gauge cells (parts gauge0..gauge7; cells 0-1 are amber = low-ammo warning) */
+  /** number of heat lamps (parts gauge0..gauge7, front to rear; the last two are red) */
   gaugeCells: 8,
 };
 
@@ -32,103 +32,83 @@ export const ARC = {
  * @param {boolean} view
  */
 export function buildArc(b, view) {
-  const hi = b.hi;
+  const hi = b.hi, SEG = hi ? 14 : 8;
   b.use('body');
 
-  // ---------------------------------------------------------- receiver (white ceramic) + undercarriage
-  b.box('ceramic', [0.074, 0.088, 0.34], [0, AX - 0.004, 0.02], { bevel: 0.007 });
-  b.box('steelDark', [0.056, 0.034, 0.3], [0, 0.047, -0.005], { bevel: 0.004 });
-  // dorsal hump (gauge sits on it, the holo sight in front of the gauge)
-  b.box('ceramic', [0.05, 0.02, 0.3], [0, 0.161, 0.01], { bevel: 0.005 });
-  // cyan accent piping on the flanks
-  b.cube('glowCyan', [0.0012, 0.0034, 0.22], [-0.0376, AX + 0.03, 0.03]);
-  b.cube('glowCyan', [0.0012, 0.0034, 0.22], [0.0376, AX + 0.03, 0.03]);
-  b.decal(labelMaterial('arc-name', 'TEMPEST', { w: 320, h: 64, size: 46, color: '#24333f', weight: '900', spacing: 6, opacity: 0.95 }),
-    [0.13, 0.026], [-0.0374, AX - 0.012, 0.05], { face: 'left' });
-  b.decal(labelMaterial('arc-warn', 'HIGH VOLTAGE', { w: 320, h: 36, size: 22, color: '#c8951e', weight: '800', spacing: 3, opacity: 0.9 }),
-    [0.1, 0.011], [-0.0374, AX - 0.036, 0.09], { face: 'left' });
+  // ---------------------------------------------------------- bakelite body with brass hoops
+  b.lathe('bakelite', [[0.03, -0.17], [0.049, -0.15], [0.049, 0.095], [0.03, 0.12]], { seg: SEG, axis: 'z', pos: [0, AX, 0] });
+  for (const z of [0.1, -0.08]) b.cyl('brass', { r: 0.0508, len: 0.009, pos: [0, AX, z], seg: SEG });
+  b.box('brass', [0.0025, 0.03, 0.075], [-0.0488, AX, -0.03], { bevel: 0.001 });
+  b.decal(labelMaterial('arc-name', 'TEMPEST', { w: 256, h: 84, size: 56, color: '#2b1408', weight: '700', spacing: 5, opacity: 0.95 }), [0.066, 0.0217], [-0.0503, AX, -0.03], { face: 'left' });
+  // copper transformer windings at the back
   if (hi) {
-    for (let i = 0; i < 2; i++) b.cube('void', [0.0012, 0.02, 0.008], [0.0376, AX - 0.006, -0.06 + i * 0.03]);   // vents (right flank)
-    screws(b, [[-0.0375, AX + 0.036, -0.1], [-0.0375, AX + 0.036, 0.16], [-0.0375, AX - 0.04, -0.1], [-0.0375, AX - 0.04, 0.16]], -1);
-  }
+    b.cyl('steelBlack', { r: 0.034, len: 0.11, pos: [0, AX, 0.232], seg: 12, cap: false });
+    for (let i = 0; i < 5; i++) b.cyl('copper', { r: 0.0425, len: 0.0125, pos: [0, AX, 0.194 + i * 0.0185], seg: 12 });
+  } else b.cyl('copper', { r: 0.042, len: 0.1, pos: [0, AX, 0.23], seg: 8 });
+  b.cyl('porcelain', { r: 0.047, len: 0.01, pos: [0, AX, 0.175], seg: SEG });
+  b.lathe('porcelain', [[0.047, 0.012], [0.047, 0], [0.024, -0.015], [0, -0.016]], { seg: SEG, axis: 'z', pos: [0, AX, 0.289] });
+  b.sphere('brass', 0.0115, [0, AX, 0.31], { ws: 7, hs: 4 });
 
-  // ---------------------------------------------------------- ammo gauge (8 cells: gauge0..gauge7, rear to front)
-  const gz0 = 0.026;
+  // ---------------------------------------------------------- heat lamps along the top (gauge0..gauge7, front to rear)
+  b.box('steelBlack', [0.02, 0.008, 0.166], [0, AX + 0.0505, 0.079], { bevel: 0.002 });
   for (let i = 0; i < ARC.gaugeCells; i++) {
-    if (!hi && i % 2) continue;                       // world models: half the cells (parts are not animated there)
-    b.part('gauge' + i, [0, 0.1745, gz0 + i * 0.019], null);
-    b.cube(i < 2 ? 'glowAmber' : 'glowCyan', [0.014, 0.007, 0.0155], [0, 0.1745, gz0 + i * 0.019]);
+    if (!hi && i % 2) continue;                       // world models: half the lamps (parts are not animated there)
+    const z = 0.008 + i * 0.02;
+    b.use('body');
+    b.part('gauge' + i, [0, AX + 0.0585, z], null);
+    b.sphere(i > 5 ? 'glowRed' : 'glowAmber', 0.0056, [0, AX + 0.0585, z], { ws: 6, hs: 3 });
   }
   b.use('body');
 
-  // ---------------------------------------------------------- holo sight
-  holoSight(b, { baseY: HOLO_BASE, z: -0.02, depth: 0.05, w: 0.04, h: 0.036, accent: 'glowCyan' });
-  b.box('steelBlack', [0.052, 0.008, 0.078], [0, 0.174, -0.02], { bevel: 0.002 });
+  // ---------------------------------------------------------- axle, insulator column, discharge sphere
+  b.cyl('steel', { r: 0.0085, len: 0.2, pos: [0, AX, -0.23], seg: 12 });
+  b.lathe('porcelain', [[0.012, 0], [0.029, 0.02], [0.014, 0.046], [0.0265, 0.068], [0.013, 0.094], [0.024, 0.116], [0.012, 0.142], [0.021, 0.164], [0.01, 0.184]],
+    { seg: hi ? 11 : 6, axis: 'z', pos: [0, AX, -0.31] });
+  b.cyl('brass', { r: 0.0085, len: 0.075, pos: [0, AX, -0.525], seg: 12 });
+  b.cyl('brass', { r: 0.017, len: 0.007, pos: [0, AX, -0.498], seg: 14 });
+  b.sphere('steel', 0.041, [0, AX, -0.602], { ws: 12, hs: 8 });
+  b.cyl('brass', { r: 0.0055, r2: 0.0035, len: 0.05, pos: [0, AX, -0.66], seg: 8 });
+  b.sphere('glowViolet', 0.0065, [0, AX, -0.688], { ws: 6, hs: 4 });
 
-  // ---------------------------------------------------------- rear capacitor drum
-  b.cyl('steelDark', { r: 0.052, len: 0.15, pos: [0, AX, 0.27], seg: 12 });
-  b.cyl('hazard', { r: 0.0527, len: 0.024, pos: [0, AX, 0.235], seg: 12 });
-  b.cyl('glowCyan', { r: 0.0536, len: 0.006, pos: [0, AX, 0.298], seg: 12, cap: false });
-  b.cyl('steelBlack', { r: 0.0545, len: 0.012, pos: [0, AX, 0.196], seg: 12 });
-  b.cyl('glowViolet', { r: 0.034, len: 0.004, pos: [0, AX, 0.3465], seg: 12 });
-  if (hi) b.cyl('steelBlack', { r: 0.04, r2: 0.052, len: 0.014, pos: [0, AX, 0.338], seg: 12 });
-
-  // ---------------------------------------------------------- plasma tube (glass) + collars
-  b.cyl('steelBlack', { r: 0.042, len: 0.03, pos: [0, AX, -0.165], seg: 12 });
-  b.cyl('lens', { r: 0.03, len: 0.3, pos: [0, AX, -0.315], seg: 12 });
-  b.cyl('steelBlack', { r: 0.042, len: 0.03, pos: [0, AX, -0.475], seg: 12 });
-  // rail under the tube + struts carrying the fore-grip
-  b.box('steelDark', [0.03, 0.02, 0.26], [0, 0.048, FORE_Z - 0.02], { bevel: 0.003 });
-  b.cube('steelBlack', [0.02, 0.026, 0.03], [0, 0.07, -0.165]);
-  b.cube('steelBlack', [0.02, 0.026, 0.03], [0, 0.07, -0.475]);
-
-  // ---------------------------------------------------------- tesla coil group (spins about the bore, glow pulses)
+  // ---------------------------------------------------------- influence discs (spin about the bore, contacts pulse)
   b.part('coil', [0, AX, COIL_Z], null);
-  b.cyl('glowViolet', { r: 0.011, len: 0.3, pos: [0, AX, -0.315], seg: 8 });                         // plasma core
-  for (const dz of [-0.075, 0, 0.075]) {
+  const N = hi ? 6 : 4;
+  for (const [dz, off] of [[-0.012, 0], [0.012, 0.5]]) {
     const z = COIL_Z + dz;
-    b.torus('steelDark', 0.041, 0.0062, [0, AX, z], { rs: 12, ts: 4 });
-    if (b.lod >= 1) b.torus('glowCyan', 0.0468, 0.0024, [0, AX, z], { rs: 12, ts: 3 });
-    for (let k = 0; hi && k < 4; k++) {
-      const a = Math.PI / 4 + k * Math.PI / 2 + dz * 6;
-      b.cube('glowCyan', [0.011, 0.011, 0.011], [Math.cos(a) * 0.0435, AX + Math.sin(a) * 0.0435, z], { rot: [0, 0, a] });
+    b.cyl('lens', { r: 0.078, len: 0.003, pos: [0, AX, z], seg: hi ? 16 : 8, cap: true });
+    b.torus('brass', 0.078, 0.0024, [0, AX, z], { ts: 3, rs: 16 });
+    for (let i = 0; i < (hi || off ? N : 0); i++) {
+      const a = (i + off) / N * Math.PI * 2;
+      b.box('copper', [0.013, 0.031, 0.0045], [Math.cos(a) * 0.051, AX + Math.sin(a) * 0.051, z], { bevel: 0, rot: [0, 0, a - Math.PI / 2] });
+      if (i % 2 === 0 && hi) b.cube('glowViolet', [0.005, 0.005, 0.0055], [Math.cos(a) * 0.0725, AX + Math.sin(a) * 0.0725, z], { rot: [0, 0, a] });
     }
   }
+  b.cyl('brass', { r: 0.019, len: 0.04, pos: [0, AX, COIL_Z], seg: 14 });
   b.use('body');
 
-  // ---------------------------------------------------------- forked emitter with spark gap
-  for (const sx of [-1, 1]) {
-    b.beam('steelDark', [sx * 0.03, AX, -0.485], [sx * 0.05, AX, -0.585], { w: 0.016, h: 0.024, bevel: 0, ext1: 0.004 });
-    b.beam('steelDark', [sx * 0.05, AX, -0.585], [sx * 0.024, AX, -0.69], { w: 0.014, h: 0.02, bevel: 0, ext0: 0.004 });
-    if (hi) b.sphere('glowCyan', 0.0105, [sx * 0.0225, AX, -0.696], { ws: 8, hs: 6 });
-    else b.cube('glowCyan', [0.02, 0.02, 0.02], [sx * 0.0225, AX, -0.696]);
-  }
-  if (hi) b.cyl('glowViolet', { r: 0.0042, len: 0.036, axis: 'x', pos: [0, AX, -0.696], seg: 6 });
-  b.cube('glowViolet', [0.006, 0.02, 0.006], [0, AX, -0.696]);
-  b.box('steelBlack', [0.03, 0.012, 0.03], [0, AX - 0.028, -0.52], { bevel: 0.002 });
+  // ---------------------------------------------------------- under-frame: brass rail with pick-up brushes
+  b.pipe('brass', [[0, 0.056, -0.06], [0, 0.03, -0.12], [0, 0.022, -0.2], [0, 0.03, -0.29], [0, 0.07, -0.325], [0, AX - 0.012, -0.33]], 0.0075, { steps: 11, seg: 6 });
 
-  // ---------------------------------------------------------- pistol grip, guard, trigger
-  b.box('steelBlack', [0.04, 0.04, 0.14], [0, 0.05, 0.0], { bevel: 0.003 });
-  pistolGrip(b, G, { t0: -0.065, t1: 0.075, halfDepth: 0.0215, width: 0.034, mat: 'poly', panel: 'grip' });
-  triggerGuard(b, 0.012, 0.064, 0.036, 0.008, 0.0065, 0.008, 'steelDark');
-  b.part('trigger', [0, 0.034, -0.038], null);
-  b.box('paintCyan', [0.0055, 0.03, 0.0075], [0, 0.02, -0.038], { bevel: 0.0014, rot: [0.22, 0, 0] });
+  // ---------------------------------------------------------- grip housing, grip, trigger
+  b.ext('steelBlack', roundPoly([[-0.07, 0.07], [0.085, 0.07], [0.07, 0.034], [-0.05, 0.03]], [0, 0, 0.016, 0.016], 2), { width: 0.038, bevel: 0.005, inset: true });
+  pistolGrip(b, G, { t0: -0.058, t1: 0.074, halfDepth: 0.0215, width: 0.035, mat: 'wood', cap: 'brass' });
+  triggerGuard(b, 0.014, 0.066, 0.036, 0.006, 'brass');
+  trigger(b, 0.036, -0.038, 'steel');
 
-  // ---------------------------------------------------------- vertical fore-grip
-  b.use('body');
-  b.box('steelBlack', [0.036, 0.02, 0.06], [0, 0.048, FORE_Z], { bevel: 0.003 });
-  if (hi) b.cyl('poly', { r: 0.0195, len: 0.125, axis: 'y', pos: [0, -0.0205, FORE_Z], seg: 10 });
-  b.cyl('grip', { r: 0.0205, len: 0.1, axis: 'y', pos: [0, -0.0255, FORE_Z], seg: 10 });
-  b.cyl('steelDark', { r: 0.0225, len: 0.01, axis: 'y', pos: [0, -0.0855, FORE_Z], seg: 10 });
-  b.cube('glowCyan', [0.003, 0.003, 0.003], [0, -0.0915, FORE_Z]);
+  // ---------------------------------------------------------- porcelain and wood fore-grip
+  b.cyl('brass', { r: 0.012, len: 0.02, axis: 'y', pos: [0, 0.03, FORE_Z], seg: 12 });
+  b.lathe('wood', [[0.0145, 0.03], [0.0205, -0.012], [0.0205, -0.04], [0.018, -0.064], [0.0205, -0.08], [0, -0.095]], { seg: 16, axis: 'y', pos: [0, -0.006, FORE_Z] });
 
-  // ---------------------------------------------------------- energy cell magazine
+  // ---------------------------------------------------------- Leyden jar
   b.part('mag', [0, 0.02, -0.105], null);
-  b.box('steelDark', [0.038, 0.098, 0.054], [0, 0.012, -0.105], { bevel: 0.003 });
-  b.cube('cellBody', [0.0012, 0.07, 0.034], [-0.0196, 0.008, -0.105]);
-  b.cube('cellBody', [0.0012, 0.07, 0.034], [0.0196, 0.008, -0.105]);
-  b.box('paintCyan', [0.042, 0.008, 0.06], [0, -0.042, -0.105], { bevel: 0.002 });
+  b.cyl('copper', { r: 0.0225, len: 0.058, axis: 'y', pos: [0, -0.024, -0.105], seg: 10 });
+  b.cyl('lens', { r: 0.0225, len: 0.036, axis: 'y', pos: [0, 0.022, -0.105], seg: 10, cap: false });
+  b.cyl('brass', { r: 0.0035, len: 0.07, axis: 'y', pos: [0, 0.02, -0.105], seg: 8 });
+  b.cyl('wood', { r: 0.0235, len: 0.012, axis: 'y', pos: [0, 0.044, -0.105], seg: 10 });
   b.use('body');
+
+  // ---------------------------------------------------------- ring sight, tall enough to clear the discs
+  ringSight(b, { y: SIGHT_Y, z: ARC.sight[2], r: 0.0195, base: AX + 0.049 });
 
   b.marker('muzzle', ARC.muzzle).marker('sight', ARC.sight);
   if (view) addArcArms(b);

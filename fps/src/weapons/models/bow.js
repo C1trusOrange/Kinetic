@@ -1,15 +1,14 @@
 /**
- * Kestrel - near-future recurve bow. Black machined riser with an amber light line, laminated wood limbs with
- * recurved tips, an arrow shelf, a ring sight pin and a nocked arrow (carbon shaft, broadhead, orange vanes).
+ * Kestrel - recurve bow. A carved walnut riser with a brass sight window, pale-faced wooden limbs lashed on with red cord,
+ * a leather grip and feather-fletched arrows with a barber-pole shaft.
  *
  * Root = the grip (bots hold it in the right hand; the first-person view holds it in the LEFT hand and draws the string
  * with the right, like a right-handed archer); the arrow flies along -Z at ARROW_Y, just left of the riser. The view
  * model leaves the string out: WeaponSystem draws it between the `tipTop` / `tipBot` markers and the nock, which follows
  * the draw together with the right hand and the arrow. `cant` rolls the bow at the hip (none at full ADS).
  */
-import { chamferPoly } from './ModelKit.js';
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
-import { labelMaterial } from './WeaponMaterials.js';
 
 const ARROW_Y = 0.035;
 const ARROW_X = -0.016;
@@ -37,16 +36,16 @@ export const BOW = {
  */
 export function buildArrow(b, tip) {
   const [x, y, z] = tip;
-  b.cyl('steelBlack', { r: 0.011, r2: 0.0006, len: 0.05, pos: [x, y, z + 0.025], seg: 6 });       // broadhead
-  b.box('steelDark', [0.0016, 0.02, 0.035], [x, y, z + 0.03], { bevel: 0 });                      // blade fins
-  b.box('steelDark', [0.02, 0.0016, 0.035], [x, y, z + 0.03], { bevel: 0 });
-  b.cyl('glowAmber', { r: 0.0055, len: 0.012, pos: [x, y, z + 0.058], seg: 6 });
-  b.cyl('poly', { r: 0.0042, len: ARROW_LEN - 0.08, pos: [x, y, z + 0.064 + (ARROW_LEN - 0.08) / 2], seg: 6 });
+  b.cyl('steel', { r: 0.0072, r2: 0.0006, len: 0.05, pos: [x, y, z + 0.025], seg: 8 });           // bodkin point
+  b.cyl('brass', { r: 0.0058, len: 0.016, pos: [x, y, z + 0.056], seg: 8 });
+  b.cyl('ply', { r: 0.0042, len: ARROW_LEN - 0.08, pos: [x, y, z + 0.064 + (ARROW_LEN - 0.08) / 2], seg: 7 });
+  for (const d of [0.115, 0.135, 0.155]) b.cyl('paintRed', { r: 0.0046, len: 0.01, pos: [x, y, z + ARROW_LEN - 0.03 - d], seg: 7 });
+  // three cut feathers: two cream, one red cock feather
+  const vane = [[-(ARROW_LEN - 0.125), 0.003], [-(ARROW_LEN - 0.095), 0.0145], [-(ARROW_LEN - 0.03), 0.0185], [-(ARROW_LEN - 0.022), 0.003]];
   for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    b.box('paintOrange', [0.0012, 0.014, 0.085], [x + Math.cos(a) * 0.009, y + Math.sin(a) * 0.009, z + ARROW_LEN - 0.07], { bevel: 0, rot: [0, 0, a + Math.PI / 2] });
+    b.ext(i ? 'porcelain' : 'paintRed', vane, { width: 0.0012, bevel: 0, pos: [x, y, z], rot: [0, 0, (i / 3) * Math.PI * 2 + Math.PI / 2] });
   }
-  b.cyl('steelDark', { r: 0.0052, len: 0.018, pos: [x, y, z + ARROW_LEN - 0.009], seg: 6 });       // nock
+  b.cyl('bakelite', { r: 0.0052, len: 0.018, pos: [x, y, z + ARROW_LEN - 0.009], seg: 7 });        // nock
 }
 
 /** Flying / stuck arrow projectile: origin at the TIP, shaft toward +Z. */
@@ -63,34 +62,30 @@ export function buildBow(b, view) {
   b.use('body');
 
   // ---------------------------------------------------------- riser (side profile [forward, up], extruded along X)
-  const riser = [[-0.022, -0.17], [0.028, -0.17], [0.05, -0.085], [0.034, -0.045], [0.034, 0.028], [0.054, 0.085], [0.03, 0.17],
-    [-0.022, 0.17], [-0.032, 0.085], [-0.024, 0.052], [-0.024, -0.052], [-0.032, -0.085]];
-  b.ext('steelBlack', chamferPoly(riser, 0.006), { width: 0.026, bevel: 0.0024 });
-  b.cube('glowAmber', [0.004, 0.11, 0.0012], [0, 0.0, -0.0352]);
-  b.box('grip', [0.03, 0.09, 0.05], [0, -0.004, 0.004], { bevel: 0.006 });                             // grip wrap
-  b.box('steelDark', [0.018, 0.006, 0.034], [ARROW_X + 0.004, ARROW_Y - 0.007, -0.01], { bevel: 0.0016 }); // arrow shelf
-  b.decal(labelMaterial('bow-name', 'KESTREL', { w: 256, h: 40, size: 28, color: '#e7d6b0', weight: '800', spacing: 3 }), [0.06, 0.0094], [-0.0132, 0.12, 0.0], { rot: Math.PI / 2 });
-  // stabiliser rod forward and a ring sight pin on a bracket (the sight marker is the pin)
-  b.cyl('steelDark', { r: 0.006, len: 0.16, pos: [0, -0.06, -0.12], seg: 8 });
-  b.cyl('rubber', { r: 0.012, len: 0.03, pos: [0, -0.06, -0.21], seg: 8 });
-  b.box('steelDark', [0.006, 0.006, 0.05], [-0.022, 0.09, -0.055], { bevel: 0.0012 });
-  b.box('steelDark', [0.016, 0.004, 0.006], [-0.028, 0.09, -0.08], { bevel: 0 });
-  b.torus('steelBlack', 0.009, 0.0015, BOW.sight, { ts: 4, rs: 12 });
-  b.cube('glowAmber', [0.0018, 0.0018, 0.0008], BOW.sight);
+  const riser = [[-0.012, -0.19], [0.016, -0.19], [0.05, -0.115], [0.058, -0.075], [0.026, -0.05], [0.026, 0.04], [0.05, 0.075], [0.048, 0.12], [0.016, 0.19],
+    [-0.012, 0.19], [-0.016, 0.1], [-0.026, 0.045], [-0.03, 0.0], [-0.026, -0.05], [-0.016, -0.1]];
+  b.ext('wood', roundPoly(riser, 0.02, 4), { width: 0.03, bevel: 0.0085, soft: 2, inset: true });
+  b.box('leather', [0.0325, 0.088, 0.054], [0, -0.006, 0.001], { bevel: 0.011 });                      // grip wrap
+  if (hi) for (const y of [-0.05, 0.038]) b.box('leatherDark', [0.034, 0.005, 0.056], [0, y, 0.001], { bevel: 0.002 });
+  b.box('leatherDark', [0.018, 0.005, 0.034], [ARROW_X + 0.004, ARROW_Y - 0.007, -0.01], { bevel: 0.0016 }); // arrow shelf
+  // brass weight forward, and the sight ring on a brass arm (the sight marker is the pin)
+  b.cyl('brass', { r: 0.0042, len: 0.1, pos: [0, -0.085, -0.1], seg: 10 });
+  b.sphere('brass', 0.0135, [0, -0.085, -0.155], { ws: 12, hs: 8 });
+  b.pipe('brass', [[-0.012, 0.094, -0.04], [-0.022, 0.093, -0.06], [-0.024, 0.09, -0.08]], 0.0024, { steps: 6 });
+  b.torus('brass', 0.01, 0.0014, BOW.sight, { ts: 5, rs: 18 });
+  b.sphere('glowAmber', 0.0015, BOW.sight, { ws: 6, hs: 4 });
 
-  // ---------------------------------------------------------- limbs (laminated wood, recurved tips)
+  // ---------------------------------------------------------- limbs (walnut with a pale facing, lashed roots, horn tips)
   const limb = (sy) => {
-    const pts = [[0, 0.16, -0.004], [0, 0.29, 0.018], [0, 0.42, 0.024], [0, 0.52, 0.006], [0, 0.6 * (sy > 0 ? 1 : 0.967), -0.05]]
+    const pts = [[0, 0.155, 0.0], [0, 0.23, 0.012], [0, 0.31, 0.0235], [0, 0.39, 0.0275], [0, 0.465, 0.019], [0, 0.53, -0.004], [0, 0.6 * (sy > 0 ? 1 : 0.967), -0.05]]
       .map(p => [p[0], p[1] * sy, p[2]]);
-    const widths = [0.034, 0.03, 0.025, 0.019];
     for (let i = 0; i < pts.length - 1; i++) {
-      b.beam('wood', pts[i], pts[i + 1], { w: widths[i], h: 0.013 - i * 0.0016, up: [0, 0, 1], ext0: 0.004, ext1: 0.004 });
+      const w = 0.036 - i * 0.0032, h = 0.0105 - i * 0.0009, o = { up: [0, 0, 1], ext0: 0.002, ext1: 0.002 };
+      b.beam('wood', pts[i], pts[i + 1], { ...o, w, h, bevel: 0 });
+      b.beam('paintWhite', pts[i], pts[i + 1], { ...o, w: w * 0.62, h: h + 0.0028, bevel: 0 });         // pale facing, belly and back
     }
-    // limb bolt cap + tip guard
-    b.box('steelDark', [0.036, 0.022, 0.026], [0, 0.165 * sy, -0.004], { bevel: 0.003 });
-    const tip = pts[pts.length - 1];
-    b.box('paintOrange', [0.022, 0.018, 0.016], tip, { bevel: 0.003 });
-    if (hi) b.cube('glowAmber', [0.002, 0.04, 0.002], [0.0, 0.36 * sy, 0.0285]);
+    for (let i = 0; i < (hi ? 5 : 1); i++) b.box('paintRed', [0.0385, hi ? 0.0045 : 0.022, 0.03], [0, (0.158 + i * 0.0055) * sy, 0.001], { bevel: 0.0016 });   // lashing
+    b.limb('bakelite', pts[pts.length - 2], pts[pts.length - 1], 0.008, 0.0065, { seg: 8, ext1: 0.01 });
   };
   limb(1);
   limb(-1);

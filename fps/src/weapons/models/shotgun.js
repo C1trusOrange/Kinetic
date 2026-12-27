@@ -1,10 +1,10 @@
 /**
- * Breacher 12 - pump-action riot shotgun: walnut stock and pump, steel receiver with orange accent panels
- * and a glowing shell counter, heat-shielded barrel and a toothed breaching crown.
+ * Breacher 12 - pump shotgun with a brass receiver, an outside hammer, a turned beech pump, a straight walnut stock and
+ * four spare shells in a leather cuff where the player can see them.
  */
-import { chamferPoly } from './ModelKit.js';
+import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
-import { gripFrame, pistolGrip, triggerGuard, screws } from './parts.js';
+import { gripFrame, pistolGrip, triggerGuard, trigger, screws } from './parts.js';
 import { labelMaterial } from './WeaponMaterials.js';
 
 const BORE = 0.095;
@@ -30,89 +30,58 @@ export function buildShotgun(b, view) {
   const hi = b.hi;
   b.use('body');
 
-  // ---------------------------------------------------------- receiver
-  const rec = [[-0.09, 0.112], [-0.09, 0.056], [-0.05, 0.046], [0.10, 0.046], [0.16, 0.05], [0.16, 0.118], [-0.03, 0.118]];
-  b.ext('steel', chamferPoly(rec, [0.005, 0.004, 0.004, 0.003, 0.004, 0.006, 0.006]), { width: 0.044, bevel: 0.0024 });
-  // accent panels on the receiver flanks (painted, chipped) + top spine
-  b.box('paintOrange', [0.0016, 0.036, 0.13], [-0.0228, 0.088, 0.0], { bevel: 0.0006 });
-  b.box('paintOrange', [0.0016, 0.036, 0.13], [0.0228, 0.088, 0.0], { bevel: 0.0006 });
-  b.box('steelBlack', [0.026, 0.006, 0.20], [0, 0.119, -0.005], { bevel: 0.0018 });
-  // shell counter LEDs (left + right)
-  for (let i = 0; i < 6; i++) {
-    b.cube('glowOrange', [0.0012, 0.006, 0.0075], [-0.0242, 0.1, 0.05 - i * 0.0125]);
-    b.cube('glowOrange', [0.0012, 0.006, 0.0075], [0.0242, 0.1, 0.05 - i * 0.0125]);
-  }
-  b.decal(labelMaterial('sg-name', 'BREACHER 12', { w: 256, h: 40, size: 28, color: '#141414', weight: '800', spacing: 3 }), [0.075, 0.0125], [-0.0238, 0.072, -0.03]);
-  screws(b, [[-0.022, 0.108, -0.075], [-0.022, 0.108, 0.075], [-0.022, 0.058, -0.075], [-0.022, 0.058, 0.075]], -1);
+  // ---------------------------------------------------------- brass receiver: humped at the breech, swept to the tang
+  const rec = [[-0.115, 0.104], [-0.115, 0.066], [-0.05, 0.046], [0.1, 0.044], [0.168, 0.05], [0.172, 0.112], [0.12, 0.118], [-0.03, 0.12]];
+  b.ext('brass', roundPoly(rec, [0.006, 0.006, 0.03, 0.02, 0.008, 0.012, 0.03, 0.05], 4), { width: 0.042, bevel: 0.007, soft: 2, inset: true });
+  b.ext('steelDark', roundPoly([[-0.03, 0.104], [-0.03, 0.062], [0.1, 0.058], [0.13, 0.08], [0.1, 0.106]], 0.016, 4), { width: 0.0435, bevel: 0.0012, inset: true });   // lock plates
+  b.decal(labelMaterial('sg-name', 'Breacher 12', { w: 256, h: 64, size: 44, color: '#e9cf92', weight: '600 italic', spacing: 1 }), [0.08, 0.02], [-0.02195, 0.083, -0.042]);
   if (hi) {
-    // ejection port (right) + loading gate + slide release
-    b.cube('void', [0.0012, 0.016, 0.05], [0.0224, 0.104, -0.02]);
-    b.cube('void', [0.0446, 0.0016, 0.05], [0, 0.0462, -0.06]);
-    b.box('steelBlack', [0.006, 0.01, 0.018], [-0.0245, 0.058, -0.09 + 0.16 * 0.5], { bevel: 0.0014 });
-    b.box('paintOrange', [0.008, 0.005, 0.008], [0, 0.1235, 0.0], { bevel: 0.0012 });
-    b.decal(labelMaterial('sg-cal', '12 GA  //  3"', { w: 128, h: 32, size: 20, color: '#dfe3e8', weight: '700', spacing: 2 }), [0.034, 0.0085], [-0.0238, 0.048, -0.04]);
+    screws(b, [[-0.0212, 0.104, -0.14], [-0.0212, 0.06, -0.145], [-0.0218, 0.083, 0.016]], -1, 0.0036, 'steel');
+    b.box('steelBlack', [0.003, 0.016, 0.056], [0.0215, 0.1, -0.02], { bevel: 0.001 });
+    // outside hammer
+    b.ext('steelBlack', roundPoly([[-0.06, 0.106], [-0.08, 0.1], [-0.088, 0.112], [-0.104, 0.117], [-0.101, 0.1225], [-0.082, 0.1215], [-0.07, 0.116]], 0.004, 2), { width: 0.0085, cx: 0, bevel: 0.0018 });
   }
 
-  // ---------------------------------------------------------- barrel, tube, shield, sights
-  b.cyl('steel', { r: 0.0125, len: 0.5, pos: [0, BORE, -0.36], seg: 10 });
-  b.cyl('steelDark', { r: 0.0125, len: 0.34, pos: [0, MAG_Y, -0.31], seg: 10 });
-  b.cyl('paintOrange', { r: 0.0158, len: 0.022, pos: [0, MAG_Y, -0.487], seg: 10 });
-  // barrel clamp / bridge
-  b.box('steelBlack', [0.032, 0.05, 0.016], [0, (BORE + MAG_Y) / 2, -0.43], { bevel: 0.0022 });
-  // heat shield with vent slots
-  b.box('steelBlack', [0.032, 0.006, 0.3], [0, BORE + 0.0135, -0.31], { bevel: 0.0022 });
-  if (hi) {
-    for (let i = 0; i < 9; i++) b.cube('void', [0.0203, 0.0012, 0.0085], [0, BORE + 0.0168, -0.19 - i * 0.03]);
-  }
-  // crown with breaching teeth
-  b.cyl('steelBlack', { r: 0.0178, len: 0.034, pos: [0, BORE, -0.623], seg: 10 });
-  b.cyl('void', { r: 0.0098, len: 0.001, pos: [0, BORE, -0.6405], seg: 10 });
-  for (let i = 0; i < 6; i++) {
-    const a = i / 6 * Math.PI * 2;
-    b.cube('paintOrange', [0.0052, 0.0052, 0.012], [Math.cos(a) * 0.0186, BORE + Math.sin(a) * 0.0186, -0.6375]);
-  }
-  // front bead sight
-  b.box('steelBlack', [0.0046, 0.02, 0.007], [0, 0.1177, -0.588], { bevel: 0.0008 });
-  b.sphere('glowOrange', 0.0033, [0, 0.1277, -0.588], { ws: 6, hs: 4 });
-  // rear ghost-ring
-  b.box('steelBlack', [0.016, 0.0064, 0.014], [0, 0.1205, 0.05], { bevel: 0.0014 });
-  b.torus('steelBlack', 0.0072, 0.002, [0, SIGHT_Y, 0.05], { ts: 4, rs: 10 });
-  b.box('steelBlack', [0.0052, 0.008, 0.008], [-0.0082, 0.1235, 0.05], { bevel: 0.0008 });
-  b.box('steelBlack', [0.0052, 0.008, 0.008], [0.0082, 0.1235, 0.05], { bevel: 0.0008 });
+  // ---------------------------------------------------------- barrel with a flared mouth, magazine tube, brass hanger
+  b.cyl('steelBlack', { r: 0.0142, len: 0.45, pos: [0, BORE, -0.38], seg: 16 });
+  b.lathe('steelBlack', [[0.0142, 0], [0.0148, 0.012], [0.0205, 0.036], [0.0215, 0.04], [0.0185, 0.0405], [0.012, 0.02]], { seg: 18, axis: 'z', pos: [0, BORE, -0.6] });
+  b.torus('brass', 0.0205, 0.0022, [0, BORE, -0.638], { ts: 5, rs: 20 });
+  b.cyl('void', { r: 0.0125, len: 0.001, pos: [0, BORE, -0.6215], seg: 12 });
+  b.box('steelBlack', [0.0075, 0.007, 0.42], [0, BORE + 0.0165, -0.38], { bevel: 0.0012 });
+  b.cyl('steel', { r: 0.0118, len: 0.36, pos: [0, MAG_Y, -0.34], seg: 14 });
+  b.lathe('brass', [[0.0135, 0], [0.0155, 0.004], [0.0155, 0.02], [0.009, 0.026], [0, 0.027]], { seg: 14, axis: 'z', pos: [0, MAG_Y, -0.508] });
+  b.box('brass', [0.012, 0.03, 0.016], [0, (BORE + MAG_Y) / 2, -0.47], { bevel: 0.004 });
+  // bead on a ramp, ghost ring behind
+  b.ext('steelBlack', [[0.575, 0.112], [0.61, 0.112], [0.604, 0.126], [0.598, 0.126]], { width: 0.005, bevel: 0.0008 });
+  b.sphere('glowAmber', 0.0034, [0, SIGHT_Y - 0.0025, -0.6], { ws: 8, hs: 6 });
+  b.torus('brass', 0.0085, 0.0017, [0, SIGHT_Y, 0.05], { ts: 5, rs: 18 });
+  b.cyl('brass', { r: 0.003, len: 0.008, axis: 'y', pos: [0, 0.1185, 0.05], seg: 8 });
 
-  // ---------------------------------------------------------- pistol grip + trigger
-  pistolGrip(b, G, { t0: -0.065, t1: 0.078, halfDepth: 0.0215, width: 0.034, mat: 'poly', panel: 'wood' });
-  triggerGuard(b, 0.006, 0.06, 0.046, 0.014, 0.0065, 0.008, 'steelDark');
-  b.part('trigger', [0, 0.044, -0.034], null);
-  b.box('paintOrange', [0.0055, 0.03, 0.0075], [0, 0.028, -0.034], { bevel: 0.0014, rot: [0.22, 0, 0] });
-
-  // ---------------------------------------------------------- stock
-  b.use('body');
-  const stock = [[-0.085, 0.106], [-0.2, 0.102], [-0.29, 0.094], [-0.352, 0.09], [-0.362, 0.026], [-0.29, 0.03], [-0.2, 0.05], [-0.085, 0.06]];
-  b.ext('wood', chamferPoly(stock, [0.004, 0.005, 0.006, 0.004, 0.005, 0.006, 0.005, 0.004]), { width: 0.04, bevel: 0.0028 });
-  // butt pad + steel tang
-  b.box('rubber', [0.042, 0.078, 0.014], [0, 0.0625, 0.365], { bevel: 0.0026 });
-  b.box('steelDark', [0.018, 0.01, 0.09], [0, 0.108, 0.125], { bevel: 0.002 });
-  if (hi) {
-    b.torus('steelDark', 0.0085, 0.0018, [-0.021, 0.038, 0.31], { rot: [0, Math.PI / 2, 0], ts: 4, rs: 8 });
-    b.cube('paintOrange', [0.0014, 0.02, 0.05], [-0.0207, 0.088, 0.25], {});
-    b.cube('paintOrange', [0.0014, 0.02, 0.05], [0.0207, 0.088, 0.25], {});
+  // ---------------------------------------------------------- walnut stock (leather wrist wrap, shell cuff, brass butt)
+  const stock = [[-0.095, 0.107], [-0.2, 0.1], [-0.355, 0.098], [-0.362, 0.0], [-0.28, 0.022], [-0.17, 0.058], [-0.095, 0.063]];
+  b.ext('wood', roundPoly(stock, [0.003, 0.05, 0.01, 0.012, 0.05, 0.05, 0.003], 3), { width: 0.04, bevel: 0.0085, soft: 2, inset: true });
+  b.ext('brass', roundPoly([[-0.353, 0.1], [-0.364, 0.101], [-0.371, -0.002], [-0.36, -0.002]], 0.003, 2), { width: 0.043, bevel: 0.0025, inset: true });
+  b.ext('leather', roundPoly([[-0.182, 0.103], [-0.296, 0.1], [-0.296, 0.014], [-0.182, 0.052]], 0.006, 1), { width: 0.0435, bevel: 0.0035, inset: true });
+  for (let i = 0; i < 4; i++) {
+    const z = 0.2 + i * 0.0265;
+    b.cyl('paintRed', { r: 0.0098, len: 0.044, axis: 'y', pos: [-0.0275, 0.078, z], seg: 12 });
+    b.cyl('brass', { r: 0.0104, len: 0.011, axis: 'y', pos: [-0.0275, 0.052, z], seg: 12 });
+    if (hi) b.box('leatherDark', [0.0125, 0.012, 0.0268], [-0.0285, 0.078, z], { bevel: 0.003 });
   }
 
-  // ---------------------------------------------------------- pump (wood forend on the magazine tube)
+  // ---------------------------------------------------------- grip, trigger
+  pistolGrip(b, G, { t0: -0.055, t1: 0.076, halfDepth: 0.0215, width: 0.035, mat: 'wood', cap: 'brass' });
+  triggerGuard(b, 0.008, 0.062, 0.048, 0.014, 'brass');
+  trigger(b, 0.047, -0.034, 'steel');
+
+  // ---------------------------------------------------------- turned beech pump
   b.part('pump', [0, MAG_Y, -0.27], null);
-  b.box('wood', [0.054, 0.052, 0.155], [0, MAG_Y - 0.001, -0.27], { bevel: 0.0055 });
-  b.box('steelDark', [0.06, 0.058, 0.012], [0, MAG_Y - 0.001, -0.3475], { bevel: 0.0026 });
-  b.box('steelDark', [0.06, 0.058, 0.012], [0, MAG_Y - 0.001, -0.1925], { bevel: 0.0026 });
-  b.cube('glowOrange', [0.0012, 0.004, 0.06], [-0.0282, MAG_Y + 0.008, -0.27]);
-  b.cube('glowOrange', [0.0012, 0.004, 0.06], [0.0282, MAG_Y + 0.008, -0.27]);
-  // action bars running back into the receiver
-  b.box('steelDark', [0.006, 0.01, 0.1], [-0.024, MAG_Y + 0.012, -0.15], { bevel: 0.0012 });
-  b.box('steelDark', [0.006, 0.01, 0.1], [0.024, MAG_Y + 0.012, -0.15], { bevel: 0.0012 });
-  if (hi) {
-    for (let i = 0; i < 6; i++) b.cube('void', [0.0546, 0.0012, 0.006], [0, MAG_Y - 0.0272, -0.32 + i * 0.0215]);
-    for (let i = 0; i < 6; i++) b.cube('void', [0.0012, 0.03, 0.0032], [-0.0273, MAG_Y - 0.004, -0.325 + i * 0.0215]);
-  }
+  b.lathe('ply', [[0.012, 0.0], [0.0262, 0.004], [0.0262, 0.022], [0.0225, 0.028], [0.0262, 0.034], [0.0262, 0.056], [0.0225, 0.062], [0.0262, 0.068], [0.0262, 0.09],
+    [0.0225, 0.096], [0.0262, 0.102], [0.0262, 0.144], [0.012, 0.15]], { seg: 12, axis: 'z', pos: [0, MAG_Y, -0.195] });
+  b.cyl('brass', { r: 0.021, len: 0.007, pos: [0, MAG_Y, -0.1935], seg: 16 });
+  b.cyl('brass', { r: 0.021, len: 0.007, pos: [0, MAG_Y, -0.3475], seg: 16 });
+  for (const sx of [-1, 1]) b.box('steelDark', [0.004, 0.008, 0.09], [sx * 0.0165, MAG_Y + 0.006, -0.15], { bevel: 0.001 });
+  b.use('body');
 
   b.marker('muzzle', SHOTGUN.muzzle).marker('sight', SHOTGUN.sight).marker('ejectPort', SHOTGUN.ejectPort);
   if (view) addShotgunArms(b);

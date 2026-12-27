@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { ExtrudeGeometry } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getMaterials, UV_SCALE, DEFAULT_UV_SCALE } from './WeaponMaterials.js';
 
 const V0 = new THREE.Vector3();
@@ -23,8 +23,10 @@ const ONE = new THREE.Vector3(1, 1, 1);
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Brightness of flat (non-bevel) faces relative to bevel edges in the baked vertex colour. */
-const FACE_SHADE = 0.74;
-const CURVED_SHADE = 0.82;
+const FACE_SHADE = 0.84;
+const CURVED_SHADE = 0.88;
+/** Extruded profiles: faces meeting at less than this (radians) are shaded as one curved surface. */
+const CREASE = 0.62;
 
 // ------------------------------------------------------------------ raw geometry generators
 
@@ -94,6 +96,42 @@ export function chamferPoly(pts, c, keep = []) {
   return out;
 }
 
+/**
+ * Rounds the corners of a closed 2D polygon with short arcs (enamelled sheet, carved wood, cast metal).
+ * @param {number[][]} pts
+ * @param {number|number[]} r corner radius (or one per vertex; 0 keeps the corner)
+ * @param {number} [n] segments per corner
+ */
+export function roundPoly(pts, r, n = 3) {
+  const out = [];
+  const N = pts.length;
+  for (let i = 0; i < N; i++) {
+    const p = pts[i], a = pts[(i + N - 1) % N], b = pts[(i + 1) % N];
+    const ri = Array.isArray(r) ? r[i] : r;
+    if (!ri) { out.push(p); continue; }
+    const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const ka = Math.min(ri, la * 0.48) / la, kb = Math.min(ri, lb * 0.48) / lb;
+    const A = [p[0] + (a[0] - p[0]) * ka, p[1] + (a[1] - p[1]) * ka], B = [p[0] + (b[0] - p[0]) * kb, p[1] + (b[1] - p[1]) * kb];
+    // gentle corners need fewer segments than tight ones
+    const turn = Math.acos(Math.max(-1, Math.min(1, -((a[0] - p[0]) * (b[0] - p[0]) + (a[1] - p[1]) * (b[1] - p[1])) / (la * lb))));
+    const m = Math.max(1, Math.min(n, Math.round(turn / 0.55)));
+    for (let k = 0; k <= m; k++) {
+      const t = k / m, u = 1 - t;
+      out.push([u * u * A[0] + 2 * u * t * p[0] + t * t * B[0], u * u * A[1] + 2 * u * t * p[1] + t * t * B[1]]);
+    }
+  }
+  return out;
+}
+
+/** Helix along +Z (coil springs, windings). */
+class Helix extends THREE.Curve {
+  constructor(r, len, turns) { super(); this.r = r; this.len = len; this.turns = turns; }
+  getPoint(t, out = new THREE.Vector3()) {
+    const a = t * this.turns * Math.PI * 2;
+    return out.set(Math.cos(a) * this.r, Math.sin(a) * this.r, t * this.len);
+  }
+}
+
 /** Regular polygon profile (n sides, radius r) - handy for octagonal barrels and receivers. */
 export function ngon(n, r, rot = Math.PI / n, sx = 1, sy = 1) {
   const pts = [];
@@ -119,6 +157,24 @@ function edgeFromExtrude(geo) {
 
 function constEdge(geo, v) {
   geo.setAttribute('edge', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(v), 1));
+}
+
+/** Radial segments a round part of radius `r` deserves: `want`, unless it is too small for anybody to see them. */
+function roundSeg(want, r) { return Math.min(want, Math.max(5, Math.round(5 + r * 240))); }
+
+/** Drops profile points that sit within `tol` of the line between their neighbours (distant, low detail models).
+ * Closed outlines repeat their first point at the end. */
+function simplifyProfile(pts, tol) {
+  const keep = (i, j) => {
+    const [ax, ay] = pts[i], dx = pts[j][0] - ax, dy = pts[j][1] - ay, l = Math.hypot(dx, dy);
+    let best = 0, at = -1;
+    for (let k = i + 1; k < j; k++) {
+      const d = l < 1e-6 ? Math.hypot(pts[k][0] - ax, pts[k][1] - ay) : Math.abs((pts[k][0] - ax) * dy - (pts[k][1] - ay) * dx) / l;
+      if (d > best) { best = d; at = k; }
+    }
+    return best > tol ? [...keep(i, at), ...keep(at, j)] : [pts[i]];
+  };
+  return [...keep(0, pts.length - 1), pts[pts.length - 1]];
 }
 
 // ------------------------------------------------------------------ builder
@@ -266,19 +322,23 @@ export class ModelBuilder {
    * total `width` centred at `cx`. axis 'z': profile is [x, y] pairs extruded along Z from z0 to z1.
    * @param {string} mat
    * @param {number[][]} profile
-   * @param {{axis?:string,width?:number,cx?:number,z0?:number,z1?:number,bevel?:number,holes?:number[][][]}} o
+   * @param {{axis?:string,width?:number,cx?:number,z0?:number,z1?:number,bevel?:number,soft?:number,inset?:boolean,holes?:number[][][]}} o
+   *   soft = bevel segments on view models (2 = rounded edge); inset = the bevel eats into the profile instead of growing it
    */
   ext(mat, profile, o = {}) {
     const bevel = this.lod >= 1 ? (o.bevel ?? 0.0022) : 0;
     const axis = o.axis || 'x';
+    if (this.lod < 2 && profile.length > 8) profile = simplifyProfile([...profile, profile[0]], this.lod === 1 ? 0.0015 : 0.005).slice(0, -1);
     const shape = new THREE.Shape(profile.map(p => new THREE.Vector2(p[0], p[1])));
     for (const h of o.holes || []) shape.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(p[0], p[1]))));
     const total = axis === 'x' ? (o.width ?? 0.03) : (o.z1 - o.z0);
     const depth = Math.max(0.0005, total - 2 * bevel);
-    const g = new ExtrudeGeometry(shape, {
-      depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, steps: 1, curveSegments: 1,
+    let g = new ExtrudeGeometry(shape, {
+      depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: o.inset ? -bevel : 0,
+      bevelSegments: this.lod === 2 ? (o.soft ?? 1) : 1, steps: 1, curveSegments: 1,
     });
     edgeFromExtrude(g);
+    g = toCreasedNormals(g, CREASE);
     if (axis === 'x') {
       g.translate(0, 0, -depth / 2);
       g.rotateY(Math.PI / 2); // (sx, sy, sz) -> (sz, sy, -sx): forward = +sx becomes -Z
@@ -293,10 +353,11 @@ export class ModelBuilder {
   /**
    * Cylinder / cone along an axis. r = base (rear / bottom) radius, r2 = front / top radius.
    * axis 'z': front (r2) at -Z. axis 'y': r2 at +Y. axis 'x': r2 at +X.
+   * `exact` keeps `seg` however small the part is (round faces close to the player's eye).
    */
   cyl(mat, o) {
     const r = o.r, r2 = o.r2 ?? o.r, len = o.len;
-    const seg = this.lod === 2 ? (o.seg ?? 10) : Math.min(o.seg ?? 10, this.lod === 1 ? 10 : 8);
+    const seg = this.lod === 2 ? (o.exact ? o.seg : roundSeg(o.seg ?? 10, Math.max(r, r2))) : Math.min(o.seg ?? 10, this.lod === 1 ? 10 : 8);
     const g = new THREE.CylinderGeometry(r2, r, len, seg, 1, o.cap === false);
     const su = UV_SCALE[mat] || DEFAULT_UV_SCALE;
     const uv = g.attributes.uv, pos = g.attributes.position, nor = g.attributes.normal;
@@ -333,7 +394,7 @@ export class ModelBuilder {
       to = [to[0] + V0.x * e1, to[1] + V0.y * e1, to[2] + V0.z * e1];
       len += e0 + e1;
     }
-    const seg = o.seg ?? 6;
+    const seg = this.lod === 2 ? (o.seg ?? 6) : Math.min(o.seg ?? 6, this.lod === 1 ? 7 : 5);
     const rmax = Math.max(r0, r1);
     const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, false);
     if (o.capFrom === false || o.capTo === false) {
@@ -366,9 +427,14 @@ export class ModelBuilder {
     return this._push(mat, g, 'keep', CURVED_SHADE);
   }
 
-  /** Lathe (surface of revolution). profile = [radius, along] pairs with `along` measured on the axis. */
+  /**
+   * Lathe (surface of revolution). profile = [radius, along] pairs with `along` measured on the axis. The surface faces
+   * outwards whichever way the profile runs; `inner` makes it face the axis (the inside of a horn).
+   */
   lathe(mat, profile, o = {}) {
-    const seg = o.seg ?? 10;
+    const seg = this.lod === 2 ? (o.exact ? o.seg : roundSeg(o.seg ?? 10, Math.max(...profile.map(p => p[0])))) : Math.min(o.seg ?? 10, this.lod === 1 ? 10 : 7);
+    if ((profile[profile.length - 1][1] < profile[0][1]) !== !!o.inner) profile = [...profile].reverse();
+    if (this.lod < 2) profile = simplifyProfile(profile, this.lod === 1 ? 0.003 : 0.0045);
     const g = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(p[0], p[1])), seg);
     const su = UV_SCALE[mat] || DEFAULT_UV_SCALE;
     const uv = g.attributes.uv, pos = g.attributes.position;
@@ -383,9 +449,42 @@ export class ModelBuilder {
     return this._push(mat, g, 'keep', CURVED_SHADE);
   }
 
+  /**
+   * Bent tube through a list of points (trigger guards, tubular frames, wire stocks).
+   * @param {string} mat
+   * @param {number[][]} pts
+   * @param {number} r tube radius
+   * @param {{seg?:number, steps?:number, closed?:boolean, straight?:boolean}} [o] straight = polyline with sharp corners
+   */
+  pipe(mat, pts, r, o = {}) {
+    if (o.straight) {
+      for (let i = 0; i < pts.length - 1; i++) this.limb(mat, pts[i], pts[i + 1], r, r, { seg: this.lod === 2 ? (o.seg ?? 8) : 6, ext0: r * 0.35, ext1: r * 0.35 });
+      return this;
+    }
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])), !!o.closed, 'catmullrom', 0.5);
+    const steps = Math.max(3, Math.round((o.steps ?? pts.length * 3) * (this.lod === 2 ? 0.75 : 0.35)));
+    const g = new THREE.TubeGeometry(curve, steps, r, this.lod === 2 ? Math.min(o.seg ?? 6, r < 0.005 ? 5 : 6) : 3, !!o.closed);
+    constEdge(g, 0.35);
+    return this._push(mat, g, 'box', CURVED_SHADE);
+  }
+
+  /**
+   * Coil spring along Z. World models get a plain sleeve of the same size.
+   * @param {string} mat
+   * @param {{x?:number,y?:number,z0:number,z1:number,r:number,wire:number,turns:number}} o
+   */
+  spring(mat, o) {
+    const len = o.z1 - o.z0;
+    if (this.lod < 2) return this.cyl(mat, { r: o.r, len, pos: [o.x || 0, o.y || 0, (o.z0 + o.z1) / 2], seg: 8 });
+    const g = new THREE.TubeGeometry(new Helix(o.r, len, o.turns), Math.round(o.turns * 7), o.wire, 3, false);
+    g.translate(o.x || 0, o.y || 0, o.z0);
+    constEdge(g, 0.35);
+    return this._push(mat, g, 'box', CURVED_SHADE);
+  }
+
   /** UV sphere (optionally squashed via `scl`). */
   sphere(mat, r, pos, o = {}) {
-    const g = this.lod >= 1 ? new THREE.SphereGeometry(r, o.ws ?? 8, o.hs ?? 6) : new THREE.SphereGeometry(r, Math.min(o.ws ?? 8, 6), Math.min(o.hs ?? 6, 4));
+    const g = this.lod >= 2 ? new THREE.SphereGeometry(r, roundSeg(o.ws ?? 8, r), Math.min(o.hs ?? 6, Math.max(4, Math.round(3 + r * 260)))) : new THREE.SphereGeometry(r, Math.min(o.ws ?? 8, 6), Math.min(o.hs ?? 6, 4));
     const su = UV_SCALE[mat] || DEFAULT_UV_SCALE;
     const k = Math.PI * 2 * r / su;
     const uv = g.attributes.uv;
@@ -397,7 +496,7 @@ export class ModelBuilder {
 
   /** Torus ring. */
   torus(mat, r, tube, pos, o = {}) {
-    const g = this.lod >= 1 ? new THREE.TorusGeometry(r, tube, o.ts ?? 5, o.rs ?? 12) : new THREE.TorusGeometry(r, tube, 3, Math.min(o.rs ?? 12, 8));
+    const g = this.lod >= 2 ? new THREE.TorusGeometry(r, tube, Math.min(o.ts ?? 5, tube < 0.0035 ? 4 : 6), Math.min(o.rs ?? 12, Math.max(8, Math.round(9 + r * 300)))) : new THREE.TorusGeometry(r, tube, 3, Math.min(o.rs ?? 12, r > 0.03 ? 10 : 6));
     const su = UV_SCALE[mat] || DEFAULT_UV_SCALE;
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6.28 / su, uv.getY(i) * tube * 6.28 / su);

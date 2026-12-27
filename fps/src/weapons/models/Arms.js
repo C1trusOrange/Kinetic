@@ -1,5 +1,5 @@
 /**
- * First-person arms: sleeves, armoured gloves and fingers wrapped around a "pole" (grip / handguard /
+ * First-person arms: canvas sleeves, tan leather work gloves, a knitted wristband in the player's colour, and fingers wrapped around a "pole" (grip / handguard /
  * fore-grip). A hand is defined in a pole frame (origin, u, v, t): the pole runs along `t`, the cross
  * section (a rounded rectangle) lies in the (u, v) plane, the four fingers are stacked along `t` (index
  * first) and wrap around the perimeter starting at arc position `s0` in direction `dir`; the palm sits
@@ -98,30 +98,19 @@ export function addArm(b, c) {
   // ---------------- arm part (sleeve + cuff), pivot at the elbow
   b.part(armName, elbow, null);
   const sr0 = c.sleeveR0 ?? 0.026, sr1 = c.sleeveR1 ?? 0.037;
-  const cuffLen = 0.085;
-  const cuffStart = sub(wrist, mul(toElbow, 0.012));
-  const cuffEnd = add(wrist, mul(toElbow, cuffLen));
-  b.limb('armor', cuffStart, cuffEnd, 0.0295, 0.031, { seg: 8, capFrom: false });
-  b.limb('glowArm', add(wrist, mul(toElbow, cuffLen - 0.001)), add(wrist, mul(toElbow, cuffLen + 0.007)), 0.0314, 0.0314, { seg: 8, capFrom: false, capTo: false });
-  b.limb('sleeve', add(wrist, mul(toElbow, cuffLen + 0.004)), elbow, sr0, sr1, { seg: 8, capFrom: false });
-  // segmented forearm bracer (armour plates on the outer side, thin glow piping between them)
-  const upIn = c.armUp ?? [0, 1, 0];
-  const upDot = upIn[0] * toElbow[0] + upIn[1] * toElbow[1] + upIn[2] * toElbow[2];
-  const upDir = norm3([upIn[0] - toElbow[0] * upDot, upIn[1] - toElbow[1] * upDot, upIn[2] - toElbow[2] * upDot]);
-  const armLen = len3(sub(elbow, wrist));
-  const sleeveRadiusAt = d => sr0 + (sr1 - sr0) * Math.min(1, (d - cuffLen) / Math.max(0.1, armLen - cuffLen));
-  const plates = [[0.06, 0.05, 0.034], [0.125, 0.045, 0.03], [0.185, 0.04, 0.026]];
-  plates.forEach(([d0, len, w], i) => {
-    const pa = add(wrist, mul(toElbow, cuffLen + d0)), pb = add(wrist, mul(toElbow, cuffLen + d0 + len));
-    const la = sleeveRadiusAt(cuffLen + d0) + 0.0028, lb = sleeveRadiusAt(cuffLen + d0 + len) + 0.0028;
-    b.beam('armor', add(pa, mul(upDir, la)), add(pb, mul(upDir, lb)), { w, h: 0.0065, up: upDir, bevel: i === 0 ? 0.0018 : 0 });
-    b.beam('glowArm', add(pa, mul(upDir, la + 0.0036)), add(pb, mul(upDir, lb + 0.0036)), { w: 0.0035, h: 0.0012, up: upDir, bevel: 0 });
-  });
+  const cuffLen = 0.05;
+  const along = d => add(wrist, mul(toElbow, d));
+  // glove gauntlet, wristband (rolled edges) and the canvas sleeve with a turned-back cuff
+  b.limb('glove', along(-0.012), along(cuffLen), 0.0255, 0.0285, { seg: 8, capFrom: false });
+  b.limb('armBand', along(cuffLen + 0.006), along(cuffLen + 0.034), 0.0312, 0.0312, { seg: 8, capFrom: false, capTo: false });
+  b.limb('armBand', along(cuffLen + 0.034), along(cuffLen + 0.04), 0.0312, 0.0285, { seg: 8, capFrom: false, capTo: false });
+  b.limb('sleeve', along(cuffLen + 0.044), along(cuffLen + 0.088), sr0 + 0.0065, sr0 + 0.0085, { seg: 8, capTo: false });
+  b.limb('sleeve', along(cuffLen + 0.08), elbow, sr0 + 0.003, sr1 + 0.003, { seg: 8, capFrom: false });
 
   // ---------------- hand part (glove), pivot at the wrist
   b.part(handName, wrist, armName);
 
-  // palm chords with the back-of-hand armour plate on top
+  // palm chords (rounded pads) with a stitched strap across the back of the hand
   const palmLen = c.palmLen ?? 0.072;
   const chords = 2;
   for (let i = 0; i < chords; i++) {
@@ -132,12 +121,10 @@ export function addArm(b, c) {
     const w = (c.palmW ?? 0.08) * (1 - 0.26 * (i + 0.5) / chords);
     const A3 = P3(pa2.u, pa2.v, tShift), B3 = P3(pb2.u, pb2.v, tShift);
     const up3 = out3(mid);
-    b.beam('glove', A3, B3, { w, h: palmT, up: up3, bevel: 0.004, ext0: i === 0 ? 0.002 : 0.004, ext1: 0.004 });
-    const o = mul(up3, palmT / 2 + 0.0035);
-    b.beam('armor', add(A3, o), add(B3, o), { w: w * 0.66, h: 0.006, up: up3, bevel: i === 0 ? 0.0025 : 0, ext0: 0.004, ext1: 0.003 });
+    b.beam('glove', A3, B3, { w, h: palmT, up: up3, bevel: 0.0075, ext0: i === 0 ? 0.002 : 0.004, ext1: 0.004 });
+    const o = mul(up3, palmT / 2);
     if (i === 0) {
-      const o2 = mul(up3, palmT / 2 + 0.0072);
-      b.beam('glowArm', add(A3, o2), add(B3, o2), { w: 0.005, h: 0.0016, up: up3, bevel: 0, ext0: 0.008, ext1: 0.008 });
+      b.beam('leatherDark', lerp3(add(A3, o), add(B3, o), 0.55), lerp3(add(A3, o), add(B3, o), 0.95), { w: w * 0.94, h: 0.003, up: up3, bevel: 0 });
     }
   }
 
@@ -165,15 +152,10 @@ export function addArm(b, c) {
       }
     }
     const rr = [fr * 1.0, fr * 0.93, fr * 0.86, fr * 0.78];
-    b.limb('glove', pts[0], pts[1], rr[0], rr[1], { seg: 6, capFrom: false, capTo: false, ext0: 0.004, ext1: 0.004 });
-    b.limb('glove', pts[1], pts[2], rr[1], rr[2], { seg: 6, capFrom: false, capTo: false, ext0: 0.004, ext1: 0.004 });
-    b.limb('glove', pts[2], pts[3], rr[2], rr[3], { seg: 6, capFrom: false, ext0: 0.004, ext1: 0.001 });
-    // knuckle plate over the proximal segment
-    const pm = pathF.at(s0 + dir * lens[0] * sc * 0.5);
-    const up3 = out3(pm);
-    const o = mul(up3, fr * 0.93);
-    b.cube('armor', [0.0105, 0.0085, 0.0105], add(lerp3(pts[0], pts[1], 0.5), o), {});
-    if (k === 0 || k === 3) { /* keep triangle count low */ }
+    b.limb('glove', pts[0], pts[1], rr[0], rr[1], { seg: 6, capFrom: false, capTo: false, ext0: 0.005, ext1: 0.003 });
+    b.limb('glove', pts[1], pts[2], rr[1], rr[2], { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: 0.003 });
+    b.limb('glove', pts[2], pts[3], rr[2], rr[3], { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: 0 });
+    b.sphere('glove', rr[3], pts[3], { ws: 5, hs: 3 });                 // fingertip
   }
 
   // thumb
@@ -183,12 +165,9 @@ export function addArm(b, c) {
     const tr = c.thumbR ?? 0.0084;
     for (let i = 0; i < p.length - 1; i++) {
       const last = i === p.length - 2;
-      b.limb('glove', p[i], p[i + 1], tr * (1 - i * 0.1), tr * (1 - (i + 1) * 0.1), { seg: 6, capFrom: false, capTo: last, ext0: 0.004, ext1: last ? 0.001 : 0.004 });
+      b.limb('glove', p[i], p[i + 1], tr * (1 - i * 0.1), tr * (1 - (i + 1) * 0.1), { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: last ? 0 : 0.003 });
     }
-    if (th.length > 2) {
-      const m = lerp3(p[1], p[2], 0.35);
-      b.cube('armor', [0.011, 0.007, 0.02], add(m, mul(c.thumbUp ?? [0, 1, 0], 0.009)), {});
-    }
+    b.sphere('glove', tr * (1 - (p.length - 1) * 0.1), p[p.length - 1], { ws: 5, hs: 3 });
   }
   return { wrist, elbow };
 }
