@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SIPHON } from './constants.js';
 import { galeBlast, tagShove, updateShoves } from '../weapons/special/gale.js';
 
 const _v1 = new THREE.Vector3();
@@ -56,6 +57,7 @@ function rayCapsule(o, d, a, b, r) {
  *
  * Events emitted on game.events:
  *   'damage' {target, attacker, amount, weapon, headshot, point, direction}
+ *   'siphon' {entity, amount} a human healed from close-range damage
  *   'death'  {victim, attacker, weapon, headshot, point, direction}
  */
 export class Combat {
@@ -241,7 +243,7 @@ export class Combat {
       // a spawn-protected (or god) target shows its shots pinging off a shield, not a hit that silently does nothing;
       // only where damage is decided (offline / host): a client cannot know and keeps the plain hit spark
       const net = this.game.net, ent = hit.entity;
-      if ((!net || net.authority) && (ent.god || (ent.isProtected && ent.isProtected()))) this.game.effects.impact(hit.point, hit.normal, 'energy');
+      if (ent.untouchableUntil > this.game.time || ((!net || net.authority) && (ent.god || (ent.isProtected && ent.isProtected())))) this.game.effects.impact(hit.point, hit.normal, 'energy');
       else this.game.effects.hitSpark(hit.point, hit.normal, hit.entity);
       this.applyDamage(hit.entity, {
         amount: dmg, attacker: o.shooter ?? null, weapon: o.weapon, headshot,
@@ -271,6 +273,8 @@ export class Combat {
     const attacker = info.attacker ?? null;
     const friendly = attacker && attacker !== target && attacker.team === target.team;
     if (friendly) return 0;
+    // dashing: nothing hits (`rewound`: the online host already judged that at the moment the shooter saw)
+    if (target.untouchableUntil > this.game.time && attacker !== target && !info.rewound) return 0;
     // spawn-protected entities ignore knockback from anyone else (nobody can be shoved off a void map or rocket-launched
     // around while immune); self knockback (rocket jumps, Gale self push) is unaffected
     if (info.knockback && (attacker === target || !target.isProtected())) {
@@ -288,8 +292,18 @@ export class Combat {
       target, attacker, amount: dealt, weapon: info.weapon ?? 'unknown', headshot: !!info.headshot,
       point: info.point ?? null, direction: info.direction ?? null,
     });
+    if (attacker && attacker !== target && attacker.alive) this._siphon(attacker, target, dealt);
     if (target.health <= 0 && target.alive) this.kill(target, info);
     return dealt;
+  }
+
+  /** Fighting up close heals: give the attacker (players and bots alike) a share of the damage back, less with distance (constants.SIPHON). */
+  _siphon(attacker, target, dealt) {
+    const d = attacker.position.distanceTo(target.position);
+    const k = Math.min(1, (SIPHON.none - d) / (SIPHON.none - SIPHON.full));
+    if (k <= 0) return;
+    const amount = dealt * SIPHON.share * k;
+    if (attacker.heal(amount)) this.game.events.emit('siphon', { entity: attacker, amount });
   }
 
   /** Kill an entity immediately (also used for the kill plane). Emits 'death'. */

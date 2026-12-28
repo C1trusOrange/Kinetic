@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { Field, getNoise, noiseField, makeCanvas, canvasTexture, setMaxAnisotropy } from '../core/procgen.js';
 import { mulberry32, yieldHiddenSafe } from '../core/utils.js';
+import { patchSurface } from './SurfaceShader.js';
 
 // ------------------------------------------------------------------ math / colour helpers
 
@@ -264,11 +265,16 @@ let _glare = GLARE_DEFAULT;
  * Detail softening: after a material's albedo is generated, every pixel is pulled toward the texture's mean colour by
  * this fraction, so grime, blotches, speckle and grout read as calm surface variation instead of busy noise (the
  * structure stays, only its contrast drops). Emissive materials (signs, neon, lamps) are exempt automatically.
- * Normal maps are flattened by NORMAL_SCALE for the same reason (softer bumps, less shimmering highlights).
+ * Normal maps are flattened slightly by NORMAL_SCALE for the same reason (softer bumps, less shimmering highlights).
  */
 const SOFTEN_DEFAULT = 0.3;
 const SOFTEN_OVERRIDE = { hazard: 0, dev_grid: 0, gold: 0.1, crate: 0.2, cloud: 0, snow: 0.2 };
-const NORMAL_SCALE = 0.72;
+const NORMAL_SCALE = 0.86;
+/**
+ * Cavity occlusion baked from the height field into the R channel of the roughness map: how dark the deepest grooves get,
+ * and the size of the neighbourhood (fraction of the texture) a groove is measured against.
+ */
+const CAVITY = { depth: 0.34, radius: 0.022 };
 let _soften = SOFTEN_DEFAULT;
 
 /**
@@ -302,7 +308,24 @@ function runPass(S, fn, { emissive = false, alpha = false } = {}) {
   R.ctx.putImageData(ir, 0, 0);
   if (E) E.ctx.putImageData(ie, 0, 0);
   if (L) L.ctx.putImageData(il, 0, 0);
-  return { albedo: A.canvas, rm: R.canvas, emissive: E ? E.canvas : null, alpha: L ? L.canvas : null };
+  return { albedo: A.canvas, rm: R.canvas, rmCtx: R.ctx, rmData: ir, emissive: E ? E.canvas : null, alpha: L ? L.canvas : null };
+}
+
+/**
+ * Bake cavity occlusion into a finished pass: a texel lower than its surroundings gets less ambient light (R of the
+ * roughness map, 255 = open; read by SurfaceShader.js).
+ */
+function bakeCavity(H, px) {
+  if (!H || !px.rmData || H.w !== px.rmData.width) return;
+  const h = H.data, n = h.length, low = H.clone().blur(Math.max(2, H.w * CAVITY.radius), 1).data, r = px.rmData.data;
+  let v = 0;
+  for (let i = 0; i < n; i++) { const d = low[i] - h[i]; v += d * d; }
+  const k = 1 / (2.6 * Math.sqrt(v / n) + 1e-4);
+  for (let i = 0; i < n; i++) {
+    const d = (low[i] - h[i]) * k;
+    r[i << 2] = 255 * (1 - CAVITY.depth * (d <= 0 ? 0 : d >= 1 ? 1 : d));
+  }
+  px.rmCtx.putImageData(px.rmData, 0, 0);
 }
 
 /** Pull every albedo pixel (RGBA bytes, n pixels) toward the mean colour by fraction k (see SOFTEN_DEFAULT). */
@@ -320,6 +343,7 @@ function softenAlbedo(a, n, k) {
 
 /** Canvas textures for a finished pass. */
 function finish(H, px, o = {}) {
+  if (!o.rm) bakeCavity(H, px);
   const g = {
     map: canvasTexture(px.albedo, { srgb: true }),
     normalMap: o.normalMap || canvasTexture(H.toNormalCanvas(o.ns ?? 3), { srgb: false }),
@@ -1401,6 +1425,7 @@ function containerBase(S) {
     c[3] = 0.42 + 0.16 * (g(fine, x, y) - 0.5) + (0.3 * ch) + 0.2 * rr;
     c[4] = 0.08 + (0.75 - 0.08) * ch - 0.05 * rr;
   });
+  bakeCavity(H, rmPass);
   b = {
     prof, chip, rs, cav, sc, g, S,
     normalMap: canvasTexture(H.toNormalCanvas(2.2), { srgb: false }),
@@ -2625,6 +2650,7 @@ function buildMaterial(name) {
   mat.name = name;
   mat.userData.surface = d.surface;
   mat.userData.scale = d.scale;
+  if (!d.emissive) patchSurface(mat, name, d);
   return mat;
 }
 

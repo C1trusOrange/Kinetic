@@ -19,7 +19,7 @@ export const UV_SCALE = {
   steel: 0.12, steelDark: 0.12, steelBlack: 0.12, brass: 0.12, copper: 0.12, poly: 0.14, polyGrey: 0.14,
   paintGreen: 0.2, paintCyan: 0.2, paintOrange: 0.2, paintRed: 0.2, paintWhite: 0.2, paintViolet: 0.2, paintYellow: 0.2,
   paintBlue: 0.2, paintSky: 0.2, porcelain: 0.2,
-  frag: 0.03, wood: 0.32, ply: 0.05, bakelite: 0.12, leather: 0.06, leatherDark: 0.06, sleeve: 0.07, glove: 0.06, wool: 0.03,
+  frag: 0.03, wood: 0.32, ply: 0.05, bakelite: 0.12, leather: 0.06, leatherDark: 0.06, armShell: 0.2, armHand: 0.12, armFrame: 0.12, armBand: 0.2,
 };
 export const DEFAULT_UV_SCALE = 0.2;
 
@@ -407,10 +407,12 @@ function build() {
   M.bakelite = withSet(T.bakelite, { color: 0x6e2417 });
   M.leather = withSet(T.leather, { color: 0xb8703a });
   M.leatherDark = withSet(T.leather, { color: 0x4a2a1c });
-  // first-person arms: canvas jacket, tan work gloves, a knitted wristband in the player's colour
-  M.sleeve = withSet(T.fabric, { color: 0x4d5a4a });
-  M.glove = withSet(T.leather, { color: 0xc99a62 });
-  M.armBand = withSet(T.wool, { color: 0x3de0ff });
+  // first-person arms: the fighter's own (ai/BotBody.js), flat-shaded: player-colour plate, steel hand, dark frame
+  const plate = params => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.55, metalness: 0.2, ...params });
+  M.armBand = plate({ color: 0x3de0ff, roughness: 0.5 });
+  M.armShell = plate({ color: 0xcfc8b6 });
+  M.armHand = plate({ color: 0x8b8f96, metalness: 0.45 });
+  M.armFrame = plate({ color: 0x33363d, metalness: 0.35 });
   M.void = new THREE.MeshStandardMaterial({ color: 0x0b0908, roughness: 0.85, metalness: 0.1, vertexColors: true });
   M.rubber = new THREE.MeshStandardMaterial({ color: 0x1d1b1a, roughness: 0.9, metalness: 0, vertexColors: true });
 

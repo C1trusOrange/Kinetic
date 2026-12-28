@@ -25,8 +25,10 @@ export const XH_ADS_MODES = ['hide', 'fade', 'show'];
  */
 export const DEFAULT_XH_ADS = Object.freeze({
   pistol: 'hide', rifle: 'hide', shotgun: 'fade', sniper: 'hide', rocket: 'hide', smg: 'hide', arc: 'hide', rail: 'hide', gale: 'hide',
-  glock: 'hide', drum: 'fade', bow: 'fade', sword: 'show',
+  glock: 'hide', drum: 'fade', bow: 'show', sword: 'show',
 });
+/** Weapons without a sight: the crosshair is the only aim reference, so it never hides, whatever was saved for them. */
+export const XH_NO_SIGHT = new Set(['bow']);
 /** ADS behaviour of a weapon id that has no entry above (weapons added later: keep the old faint fade). */
 const ADS_FALLBACK = 'fade';
 
@@ -192,6 +194,7 @@ export function adsVisibility(mode, ads) {
 
 /** @returns {'hide'|'fade'|'show'} the configured ADS mode of a weapon (fallback: 'fade'). */
 export function adsModeOf(ads, id) {
+  if (XH_NO_SIGHT.has(id)) return 'show';
   const m = ads && ads[id];
   return m === 'hide' || m === 'fade' || m === 'show' ? m : (DEFAULT_XH_ADS[id] || ADS_FALLBACK);
 }

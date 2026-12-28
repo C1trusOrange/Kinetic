@@ -240,6 +240,12 @@ export class BotNav {
     this.nextPathAt = Math.min(this.nextPathAt, this.game.time + 0.15);
   }
 
+  /** True when the next waypoint is reached by leaving the ground on purpose (drop, jump, pad). */
+  leapAhead() {
+    const w = this.mode === 'path' && this.path ? this.path[this.index] : null;
+    return !!w && (w.type === 'drop' || w.type === 'jump' || !!w.pad);
+  }
+
   /** True while the bot is deliberately heading down a drop link (walking off a ledge is intended). */
   allowsDrop() {
     if (this.mode !== 'path' || !this.path || this.index >= this.path.length) return false;

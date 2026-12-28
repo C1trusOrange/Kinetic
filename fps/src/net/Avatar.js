@@ -13,6 +13,7 @@ import { createWeaponModel } from '../weapons/WeaponModels.js';
 import { WEAPONS } from '../weapons/WeaponDefs.js';
 import { clamp, wrapAngle, yawFromDirection } from '../core/utils.js';
 import { AvatarRope } from './AvatarRope.js';
+import { EF2 } from './NetCodec.js';
 
 /** Movement flags shared by CSTATE (NetCodec CF) and snapshot records (NetCodec EF): bits 1..11 mean the same in both. */
 export const MF = Object.freeze({
@@ -65,6 +66,7 @@ export class Avatar {
     this._state = {
       forwardSpeed: 0, strafeSpeed: 0, speed: 0, onGround: true, crouch: 0, aimPitch: 0, aimYawOffset: 0,
       firing: false, aiming: false, reloading: false, alive: true,
+      sliding: false, wall: 0, dashing: false, slamming: false, hook: null,
     };
     // derived sounds
     this._px = 0;
@@ -155,11 +157,9 @@ export class Avatar {
     return e.getEyePosition(out);
   }
 
-  /** World position of the free (left) hand on the weapon - where a grapple rope starts. */
+  /** World position of the left hand - where a grapple rope starts. */
   hand(e, out) {
-    const m = this.model;
-    m.weaponSocket.updateWorldMatrix(true, false);
-    return m.weaponSocket.localToWorld(out.copy(m._leftOff));
+    return this.model.getLeftHandWorldPosition(out);
   }
 
   /**
@@ -258,10 +258,14 @@ export class Avatar {
     s.forwardSpeed = -sinY * v.x - cosY * v.z;
     s.strafeSpeed = cosY * v.x - sinY * v.z;
     s.speed = speed;
-    // BotModel has no wall-run / slide / grapple / mantle poses: slide -> crouch, the others -> airborne
-    const airPose = (f & (MF.WALLRUN | MF.MANTLE)) !== 0 || ((e.netFlags2 | 0) & 3) === GRAPPLE.ATTACHED;
-    s.onGround = !!e.onGround && !airPose;
-    s.crouch = (f & MF.SLIDE) ? 1 : clamp((1.8 - e.height) / 0.65, 0, 1);
+    const f2 = e.netFlags2 | 0, wall = (f & MF.WALLRUN) !== 0;
+    s.sliding = (f & MF.SLIDE) !== 0;
+    s.wall = wall ? (e.isRemote ? e.wallRunSide : f2 & EF2.WALL_RIGHT ? 1 : -1) : 0;
+    s.dashing = (f2 & EF2.DASH) !== 0;
+    s.slamming = (f2 & EF2.SLAM) !== 0;
+    s.hook = (f2 & EF2.GRAPPLE_MASK) === GRAPPLE.ATTACHED ? e.grapplePoint : null;
+    s.onGround = wall || (!!e.onGround && (f & MF.MANTLE) === 0 && !s.hook);
+    s.crouch = clamp((1.8 - e.height) / 0.65, 0, 1);
     s.aimPitch = e.pitch;
     s.aimYawOffset = wrapAngle(e.yaw - this.bodyYaw);
     s.firing = firing;
@@ -307,7 +311,6 @@ export class Avatar {
     this._wasGround = ground;
     this._lastVy = vy;
 
-    if (!e.isHuman) return;
     const wall = (f & MF.WALLRUN) !== 0;
     const mantle = (f & MF.MANTLE) !== 0;
     if (slide !== this._wasSlide) {
@@ -325,7 +328,7 @@ export class Avatar {
     if (mantle && !this._wasMantle) this._near('mantle', 0.6, SOUND_RANGE.jump);
     this._wasMantle = mantle;
     const gs = (e.netFlags2 | 0) & 3;
-    if (gs !== this._grapple) {
+    if (gs !== this._grapple && e.isHuman) {   // a bot's grapple sounds come with the host's simulation
       const prev = this._grapple;
       this._grapple = gs;
       if (gs === GRAPPLE.FLYING) this._near('grapple_fire', 0.7, SOUND_RANGE.loop);
@@ -370,7 +373,7 @@ export class Avatar {
 
   _updateRope(e) {
     const gs = (e.netFlags2 | 0) & 3;
-    if (!e.isHuman || (gs !== GRAPPLE.FLYING && gs !== GRAPPLE.ATTACHED) || !e.grapplePoint) {
+    if ((gs !== GRAPPLE.FLYING && gs !== GRAPPLE.ATTACHED) || !e.grapplePoint) {
       if (this.rope) this.rope.hide();
       return;
     }

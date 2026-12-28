@@ -632,7 +632,7 @@ Pose state for `BotModel.update` (BotModel.js:1259, keys of DEFAULT_STATE 1005 +
 and `bodyYaw`, `speed` horizontal, `onGround`, `crouch = clamp((1.8 - e.height)/0.65, 0, 1)` (slide → 1), `aimPitch = e.pitch`,
 `aimYawOffset = wrapAngle(e.yaw - bodyYaw)`, `firing` (flag or fireFx window), `aiming` (flag), `reloading`, `alive`. Body-yaw rule
 as Bot. LOD: skip pose refresh 2 of 3 frames when > 40 m or behind the local camera (`net.camPos/camFwd/frame`, computed once per frame).
-No wall-run / slide / grapple poses (BotModel has none): slide → crouch pose, wall-run/grapple/mantle → airborne pose.
+Special moves: `sliding`, `wall`, `dashing`, `slamming`, `hook` from flags / flags2 (rope for bots too); mantle → airborne pose.
 
 Derived presentation inside `Avatar.update` (local, never captured; positional via `audio.play(name, {position})` / `playLoop`):
 
@@ -767,7 +767,7 @@ Inbound handling: callbacks only push `{from, u8|msg, recvMs}` to `net.inbox` (t
 | 30 | 2 | i16 | pitch | `packPitch` |
 | 32 | 1 | u8 | height | `Q.h` (0 → 1.15 m, 255 → 1.80 m) |
 | 33 | 2 | u16 | flags | b0 teleport (discontinuity; held for `TELEPORT_HOLD` = 3 packets), b1 onGround, b2 crouching, b3 sliding, b4 wallRunning, b5 mantling, b6 sprinting, b7 firing (`game.time - weapons.lastFireTime < 0.15`), b8 reloading, b9 beaming (`weapons.beamActive`), b10 charging, b11 aiming (`adsAmount > 0.5`), b12 switching, b13 throwing, b14 meleeing, b15 wallSideRight |
-| 35 | 1 | u8 | flags2 | b0-1 grappleState (0 idle, 1 flying, 2 attached, 3 retract), b2-7 reserved 0 |
+| 35 | 1 | u8 | flags2 | b0-1 grappleState (0 idle, 1 flying, 2 attached, 3 retract), b5 dashing, b6 slamming, others 0 (protocol 5) |
 | 36 | 1 | u8 | weapon | `WEAPON_INDEX[weapons.currentId]` |
 | 37 | 1 | u8 | ads | `packUnit(adsAmount)` |
 | 38 | 1 | u8 | charge | `packUnit(chargeAmount)` |
@@ -812,7 +812,7 @@ Entity record (22 bytes + optional parts):
 |---|---|---|---|
 | 1 | u8 | id | |
 | 2 | u16 | flags | b0 alive, b1 onGround, b2 crouch, b3 slide, b4 wallrun, b5 mantle, b6 sprint, b7 firing, b8 reloading, b9 beaming, b10 charging, b11 aiming, b12 shocked, b13 protected, b14 teleport (held for `TELEPORT_HOLD` snapshots after spawn / teleport / soft-drop restore), b15 lagging |
-| 1 | u8 | flags2 | b0-1 grappleState, b2 disconnected, b3 hasScore, b4 held (`netHold`), b5-7 0 |
+| 1 | u8 | flags2 | b0-1 grappleState, b2 disconnected, b3 hasScore, b4 held (`netHold`), b5 dashing = cannot be hit, b6 slamming, b7 wall on the right (protocol 5) |
 | 6 | i16×3 | position | cm (RemotePlayer: `netPos`) |
 | 6 | i16×3 | velocity | cm/s |
 | 2 | u16 | yaw | |
@@ -886,7 +886,7 @@ jitter p95 (`nq.j`) > `JITTER_FALLBACK_MS` (back after 10 s below `JITTER_RECOVE
 | `cl` | `ci` u16 claim id, `t` target id, `n` amount, `w` weapon, `h` 0/1, `p[3]`, `d[3]`, `kb[3]?`, `st` (target sample time shown), `ft` (net ms at the shot) | every `applyDamage` intercepted (§5.10) | validate + apply, or `clr` |
 | `fall` | — | fall backstop (§5.12) | kill plane for `rp` (credit `lastAttacker` within 6 s) |
 | `fx` | `t`, `r` records, `g?` groups | every frame with captured records | schedule replay (owner = rp) + relay `fx {o: rp.id, t, r, g}` in the broadcast batch |
-| `act` (ars) | `a` ∈ rocket\|nade\|cook\|gale, `s` seq u16, `t` net ms, `o[3]`, `d[3]` or `v[3]`, `f` fuse, `ty` type, `ads` 0/1, `ip[3]?` predicted self-knock impact, `drop` 0/1 | §5.11 | validate + execute, or `actx` |
+| `act` (ars) | `a` ∈ rocket\|nade\|cook\|gale\|arrow\|slam\|parry, `s` seq u16, `t` net ms, `o[3]`, `d[3]` or `v[3]`, `f` fuse, `ty` type, `ads` 0/1, `ip[3]?` predicted self-knock impact, `drop` 0/1 | §5.11 | validate + execute, or `actx` |
 
 ### 5.8 Messages host → client
 
@@ -970,6 +970,7 @@ Host (`NetHost.onClaim`), in order; any failure → drop, `clr {ci, why}` to the
 | rate | token bucket per (peer, w): refill/s = `fireRate × pellets × (arc ? 1 + beam.chainMax : 1) × (rail ? pierce.entities : 1) × 1.3 + 2`, capacity = refill (absorbs a head-of-line burst of ≤ 1 s); melee 2/s (`rate`) |
 | position | `s = sampleHistory(target, clamp(st, netNow - CLAIM_REWIND_MAX_MS, netNow))`; claim point within the target's hitbox volume inflated: horizontal ≤ `0.6 + CLAIM_POS_TOL_M + \|v_h(s)\| × I`, vertical in `[y - 0.4 - \|v_y\|·I, y + h + 0.4 + \|v_y\|·I]`, `I` = that peer's snapshot interval in s (`position`) |
 | range | `dist(rp eye at netPos, p) ≤ R(w)`: arc `def.range + def.beam.chainRadius + 1` (chain targets sit up to 6.5 m past a 26 m impact, WeaponDefs.js:286-287, arc.js:84-117); melee 4 m; others `def.range + 3` (`range`) |
+| dash | the target was dashing in the snapshot the shooter saw (`sampleHistory().un`) (`dash`); a hit on a target that was not dashing then counts even if it dashes now |
 | knockback | melee only, `\|kb\| ≤ 6` (`kb`) |
 
 Apply: `host._claimCtx = {rp, ci}`; `combat.applyDamage(target, {amount: n, attacker: rp, weapon: w, headshot: !!h, point, direction,
@@ -986,6 +987,8 @@ claimant's HUD takes the damage number from the echo and does not show a second 
 | `_throwGrenade` → `spawnGrenade` (1533), `_onDeath` drop (1564) | `net.client.act.nade(o, v, f, ty, drop)`: predicted grenade copy | `act {a:'nade', s, t, o, v, f, ty, drop}` |
 | `_grenadeCookOff` → `detonate` (1549) | `net.client.act.cook(o, ty)`: no local effect (the host's explosion arrives mirrored with origin 0) | `act {a:'cook', s, t, o, ty}` |
 | `_fireBlast` → `combat.blast` (1192) | `hooks.blast`: `galeSelfPush(game, player, origin, dir, b)` locally | `act {a:'gale', s, t, o, d, ads}` |
+| `Player._onSlamLand` → `slamWave` | `net.client.act.slam(pos)`; dust and sound locally | `act {a:'slam', s, t, o}` |
+| `WeaponSystem._updateMelee` → `parry` | `net.client.act.parry(o, d)` on every melee press | `act {a:'parry', s, t, o, d}` |
 | `Projectiles.explode`, `Projectiles.detonate`, `GrenadeSystem.detonate` | defensive: return immediately on clients (presentation methods such as `vortexAcquire` still run) | — |
 
 Predicted copies are marked `pred=true` and stepped by a visual-only integrator (rocket: `pos(t) = o + d·speed·(t − t0)`; grenade:
@@ -1041,6 +1044,24 @@ center.distanceTo(r.predIp) ≤ PRED_KNOCK_MATCH_M && typeof r.owner.muteForces 
 `fx.group(rp.id, r.ownerSeq, …)`; the owner drops that group when it predicted the explosion for `s`, else replays it on arrival
 (present timeline). Residual accepted edge case: the host rocket stops at an avatar that the client's copy missed (explosion not at
 `ip` → no mute → a possible second knock if the owner is also within that explosion's radius).
+
+#### 5.11.5 Dash, slam, parry (protocol 5)
+
+The client simulates the moves; everything that affects somebody else is decided by the host.
+
+* **Dash immunity.** The client sends DASH in `flags2`; the host spends a charge of its own count of that player's stamina
+  (`RemotePlayer._charges`) before it believes it, then sets `untouchableUntil`. Entities carry DASH in snapshots, so nobody claims hits on
+  a dashing target; a claim that comes anyway is refused (`dash`, §5.10).
+* **Slam.** `act slam` runs `slamWave` for the remote player if its state showed SLAM within `NET.SLAM_SEEN_MS`. Not lag-compensated:
+  enemies are where the host has them.
+* **Parry.** `act parry` opens `PARRY.window` on the host; while it is open each host frame tries `parry()` with the player's eye and aim, its
+  reach extended by the distance a projectile covers in the client's delay (`PARRY_LATE_MPS`, at most `PARRY_LATE_MAX_M`). A
+  success refills the stamina on both sides.
+* **Messages.** `parry {entity, count}` and `siphon {entity, amount}` (remote humans) are broadcast as events; feedback only.
+* **Hit stop** stays offline: a match with several people cannot freeze. Online it is a small FOV punch.
+* **Bots** use the same moves on the host; clients see them through flags / flags2 and the grapple point.
+
+Test: suite `dash` (`tools/mp/scenarios/dash.js`).
 
 ### 5.12 Forces on remote humans [B; Vortex ars]
 

@@ -79,6 +79,8 @@ export class Entity {
     this.lastAttacker = null;
     this.lastDamageTime = -999;
     this.lastLaunchTime = -999;
+    /** game.time until which nothing can hurt or push this entity (a dash, offline only). */
+    this.untouchableUntil = 0;
     /** game.time until which the entity is shocked (Static grenade): slowed, worse aim, cannot fire. */
     this.shockedUntil = 0;
 

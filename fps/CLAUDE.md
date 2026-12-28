@@ -26,7 +26,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 
 ## Conventions
 - Plain ES2022 modules and classes. **2-space indent, single quotes, semicolons.** JSDoc on public APIs. **No TypeScript.**
-- Relative imports with explicit `.js` extensions. `import * as THREE from 'three'`; addons via `three/addons/...`. **No other libraries, no network, no external assets** except `music/`, `sounds/` (CC0 recordings) and `fonts/` (Barlow).
+- Relative imports with explicit `.js` extensions. `import * as THREE from 'three'`; addons via `three/addons/...`. **No other libraries, no network, no external assets** except `music/`, `sounds/` (CC0 recordings), `skies/` (CC0 HDRIs) and `fonts/` (Barlow).
 - **Units:** meters, seconds, radians, m/s. **Y up; camera looks down -Z.** Yaw 0 looks toward -Z, positive yaw turns left. Euler order `'YXZ'`. Helpers in `src/core/utils.js`.
 - **Entity positions are FEET positions** (bottom of the collision capsule).
 - Tunables live in `constants.js`, `WeaponDefs.js`, `MoveConfig.js`, `BotConfig.js`, `AchievementDefs.js`, or a map definition.

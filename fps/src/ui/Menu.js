@@ -51,7 +51,11 @@ const arsShort = id => ARS_SHORT[id] || (ARS_EXTRA[id] && ARS_EXTRA[id].short) |
 const arsColor = id => ARS_COLOR[id] || (ARS_EXTRA[id] && ARS_EXTRA[id].color) || ARS_FALLBACK_COLORS[Math.max(0, ARSENAL_IDS.indexOf(id)) % ARS_FALLBACK_COLORS.length];
 
 const LOADING_TIPS = [
-  'Slide (C) while sprinting to keep your momentum — jump out of it to slide-hop.',
+  'Dash (Shift) has three charges. Jump out of a dash for a long, fast leap.',
+  'Low on health? Damage at close range heals you.',
+  'Slam (C in the air), then jump as you land to bounce back up.',
+  'Kill with different weapons, in the air, sliding or dashing to raise your style rank.',
+  'Slide (C) at full speed to keep your momentum — jump out of it to slide-hop.',
   'Wall-run needs speed and a tall wall: jump at it while holding W.',
   'Press Space during a wall-run to kick off the wall with your speed intact.',
   'Your grapple (E) recharges in 3.5 s — release it with a jump for an upward boost.',
@@ -66,7 +70,7 @@ const LOADING_TIPS = [
   'The number keys pick weapons in your loadout order; pad pickups get the next number.',
   'Spawn protection ends the moment you fire your weapon.',
   'Jump pads and double jumps refresh your wall-run and grapple.',
-  'Bots cannot grapple or wall-run — use the high ground.',
+  'Bots dash, slam, grapple and wall-run too: high ground will not keep you safe.',
 ];
 
 const SETTINGS_SPEC = [
@@ -74,17 +78,23 @@ const SETTINGS_SPEC = [
     { key: 'sensitivity', label: 'Mouse sensitivity', type: 'range', min: 0.1, max: 3, step: 0.05, fmt: v => v.toFixed(2) },
     { key: 'adsSensitivity', label: 'ADS sensitivity', hint: 'Multiplier while aiming', type: 'range', min: 0.2, max: 2, step: 0.05, fmt: v => v.toFixed(2) + '×' },
     { key: 'invertY', label: 'Invert Y axis', type: 'toggle' },
+    { key: 'autoRun', label: 'Always run', hint: 'Off: hold Sprint', type: 'toggle' },
     { key: 'fov', label: 'Field of view', hint: 'Horizontal', type: 'range', min: 70, max: 120, step: 1, fmt: v => Math.round(v) + '°' },
     { key: 'viewBob', label: 'View bob', type: 'toggle' },
+    { key: 'hitStop', label: 'Hit stop', hint: 'Freeze on kills', type: 'toggle' },
+    { key: 'styleMeter', label: 'Style meter', type: 'toggle' },
     { key: 'enemyOutline', label: 'Enemy outlines', hint: 'Not through walls', type: 'toggle' },
     { key: 'outlineColor', label: 'Outline colour', type: 'color' },
   ] },
   { group: 'Video', col: 1, items: [
     { key: 'quality', label: 'Graphics quality', type: 'seg', options: ['auto', 'low', 'medium', 'high', 'ultra'] },
+    { key: 'retro', label: 'Retro pixels', type: 'seg', options: ['off', 'light', 'medium', 'heavy'] },
     { key: 'renderScale', label: 'Render scale', hint: 'Resolution', type: 'range', min: 0.5, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'adaptiveRes', label: 'Adaptive resolution', hint: 'Fps over sharpness', type: 'toggle' },
     { key: 'lowLatency', label: 'Low latency mode', type: 'toggle' },
     { key: 'glow', label: 'Glow', hint: 'Bloom, Medium and up', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+    { key: 'motionBlur', label: 'Motion blur', hint: 'Medium and up', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => (v > 0 ? Math.round(v * 100) + '%' : 'Off') },
+    { key: 'colorGrade', label: 'Colour grading', hint: 'Map tint, contrast', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => (v > 0 ? Math.round(v * 100) + '%' : 'Off') },
     { key: 'brightness', label: 'Brightness', hint: 'Exposure', type: 'range', min: 0.7, max: 1.3, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle' },
   ] },
@@ -101,9 +111,9 @@ const SETTINGS_SPEC = [
 /** Rebindable actions on the Controls screen (every one of Input.DEFAULT_BINDINGS), grouped. */
 const BIND_GROUPS = [
   { name: 'Movement', rows: [['forward', 'Move forward'], ['back', 'Move back'], ['left', 'Strafe left'], ['right', 'Strafe right'],
-    ['jump', 'Jump / double jump'], ['sprint', 'Sprint'], ['crouch', 'Crouch / slide'], ['grapple', 'Grappling hook']] },
+    ['jump', 'Jump / double jump'], ['dash', 'Dash'], ['crouch', 'Crouch / slide / ground slam'], ['sprint', 'Sprint (Always run off)'], ['grapple', 'Grappling hook']] },
   { name: 'Combat', rows: [['fire', 'Fire'], ['ads', 'Aim down sights'], ['reload', 'Reload'], ['grenade', 'Throw grenade (hold to cook)'],
-    ['grenadeNext', 'Cycle grenade type'], ['melee', 'Melee'], ['lastWeapon', 'Last weapon']] },
+    ['grenadeNext', 'Cycle grenade type'], ['melee', 'Melee / parry'], ['lastWeapon', 'Last weapon']] },
   // the number keys select by inventory position: your loadout in pick order, then weapon-pad pickups
   { name: 'Weapon slots', rows: Array.from({ length: 9 }, (_, i) => ['weapon' + (i + 1), i < 3 ? `Loadout weapon ${i + 1}` : `Weapon ${i + 1}`]) },
   { name: 'Interface', rows: [['scoreboard', 'Scoreboard (hold)']] },
@@ -112,7 +122,11 @@ const BIND_GROUPS = [
 const BIND_LABEL = Object.fromEntries(BIND_GROUPS.flatMap(g => g.rows));
 
 const TIPS = [
-  { id: 'slide', title: 'Slide', keys: ['SHIFT', 'C'], text: 'Sprint, then crouch at speed for a burst of momentum. Slopes speed you up; jump out to slide-hop.' },
+  { id: 'dash', title: 'Dash', keys: ['SHIFT'], text: 'Burst in any direction, on the ground or in the air. Three charges, back in 1.4 s each. Nothing can hit you while it lasts; jump out of it for a long leap.' },
+  { id: 'slam', title: 'Ground slam', keys: ['C'], text: 'Crouch high in the air to drop straight down. Jump right after the impact to bounce back up, or keep C held to slide off. The shock wave throws enemies up.' },
+  { id: 'siphon', title: 'Siphon', keys: ['LMB'], text: 'Damage dealt within 9 m heals you, most of all under 4 m. Hurt? Get closer.' },
+  { id: 'parry', title: 'Parry', keys: ['V'], text: 'Melee a rocket or grenade as it arrives to throw it back, heal 40 and refill your dashes.' },
+  { id: 'slide', title: 'Slide', keys: ['C'], text: 'Crouch at speed for a burst of momentum. Slopes speed you up; jump out to slide-hop.' },
   { id: 'wallrun', title: 'Wall-run', keys: ['W', 'SPACE'], text: 'Jump at a tall wall while moving fast and holding forward. Run along it for about 1.7 s.' },
   { id: 'walljump', title: 'Wall-jump', keys: ['SPACE'], text: 'Jump while wall-running to kick off the wall, keeping your speed and gaining height.' },
   { id: 'doublejump', title: 'Double jump', keys: ['SPACE', 'SPACE'], text: 'Jump again in mid-air to redirect. Landing, wall-runs and grapples refresh it.' },
@@ -240,7 +254,7 @@ export class Menu {
       <div class="main-right">
         <div class="now-showing"><small>Now showing</small><b data-r="nowmap"></b><span data-r="nowsub"></span></div>
       </div>
-      <footer class="main-foot"><span><kbd>WASD</kbd> move</span><span><kbd>SPACE</kbd> jump</span><span><kbd>E</kbd> grapple</span><span><kbd>C</kbd> slide</span><span><kbd>ESC</kbd> pause</span></footer>
+      <footer class="main-foot"><span><kbd>WASD</kbd> move</span><span><kbd>SPACE</kbd> jump</span><span><kbd>E</kbd> grapple</span><span><kbd>SHIFT</kbd> dash</span><span><kbd>C</kbd> slide / slam</span><span><kbd>ESC</kbd> pause</span></footer>
     </section>`;
   }
 
@@ -839,10 +853,12 @@ export class Menu {
   _syncSettings() {
     if (!this.built) return;
     const s = this.game.settings;
-    // the Glow (bloom) slider has no effect on presets without bloom (Low, or what 'auto' picked)
-    const glowRow = this.root.querySelector('[data-set="glow"]');
-    const bloom = resolveQuality(s.get('quality'), this.game.gpu).bloom;
-    if (glowRow && glowRow.closest('.set-row')) glowRow.closest('.set-row').classList.toggle('dim', !bloom);
+    // the Glow (bloom) and Motion blur sliders have no effect on presets without them (Low, or what 'auto' picked)
+    const q = resolveQuality(s.get('quality'), this.game.gpu);
+    for (const [key, on] of [['glow', q.bloom], ['motionBlur', q.ao > 0 || q.volumetric > 0]]) {
+      const el = this.root.querySelector(`[data-set="${key}"]`), row = el && el.closest('.set-row');
+      if (row) row.classList.toggle('dim', !on);
+    }
     for (const gr of SETTINGS_SPEC) {
       for (const it of gr.items) {
         const el = this.root.querySelector(`[data-set="${it.key}"]`);

@@ -15,7 +15,7 @@ import { ICON, weaponIcon } from './Icons.js';
 import {
   XH_KEYS, XH_STYLES, XH_ADS_MODES, XH_ADS_PRESETS, XH_RANGES, XH_SWATCHES, WEAPON_XH_STYLE, DEFAULT_XH_ADS,
   readCrosshair, applyCrosshair, crosshairMarkup, encodeCrosshair, decodeCrosshair, defaultCrosshairValues,
-  adsModeOf, adsModesEqual,
+  adsModeOf, adsModesEqual, XH_NO_SIGHT,
 } from './Crosshair.js';
 
 const DEG = Math.PI / 180;
@@ -26,7 +26,7 @@ const COLOR_NAME = { '#ffffff': 'White', '#4dff6a': 'Green', '#ffe23d': 'Yellow'
 const SIGHT_INFO = {
   pistol: 'Iron sights · front dot', rifle: 'Holo sight', shotgun: 'Ghost ring · pellet ring', sniper: 'Scope',
   rocket: 'Holo sight', smg: 'Holo sight', arc: 'Holo sight', rail: 'Holo sight', gale: 'Notch sight',
-  glock: 'Iron sights · front dot', drum: 'Red dot · pellet ring', bow: 'Ring pin · arrows drop', sword: 'No sights · red = lunge',
+  glock: 'Iron sights · front dot', drum: 'Red dot · pellet ring', sword: 'No sights · red = lunge',
 };
 const SLIDERS = [
   { key: 'xhSize', label: 'Length' },
@@ -79,7 +79,7 @@ export class CrosshairScreen {
       + `<span class="xhs-c"><button class="k-toggle" data-xh="${t.key}" role="switch"><i></i></button></span></label>`).join('');
     const swatches = XH_SWATCHES.map(c => `<button class="xhs-sw" data-xh="swatch" data-v="${c}" style="--sw:${c}" title="${COLOR_NAME[c] || c}" aria-label="${COLOR_NAME[c] || c}"></button>`).join('');
     const presets = XH_ADS_PRESETS.map(p => `<button data-v="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.info)}</small></button>`).join('');
-    const rows = WEAPON_IDS.filter(id => WEAPONS[id]).map(id => `
+    const rows = WEAPON_IDS.filter(id => WEAPONS[id] && !XH_NO_SIGHT.has(id)).map(id => `
           <div class="xhs-arow" data-xw="${id}">
             <span class="xhs-aico">${weaponIcon(id)}</span>
             <span class="xhs-an"><b>${esc(weaponName(id))}</b><small>${esc(SIGHT_INFO[id] || 'Sights')}</small></span>

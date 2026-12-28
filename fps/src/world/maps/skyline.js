@@ -34,6 +34,7 @@ const deco = (x0, y0, z0, x1, y1, z1, o = {}) => box(x0, y0, z0, x1, y1, z1, { c
 const cyl = (x, y, z, r, h, o = {}) => add({ type: 'cylinder', pos: [x, y + h / 2, z], radius: r, height: h, ...o });
 const panel = (x, y, z, w, h, rot, mat, o = {}) => add({ type: 'panel', pos: [x, y, z], size: [w, h], rot, mat, ...o });
 const rail = (a, b, o = {}) => add({ type: 'railing', from: a, to: b, ...o });
+const door = (x, y, z, rot, o = {}) => add({ type: 'door', pos: [x, y, z], rot, ...o });
 const wallSeg = (x0, z0, x1, z1, y0, h, o = {}) => add({ type: 'wall', from: [x0, z0], to: [x1, z1], y0, height: h, ...o });
 
 /** World offset of a local (dx, dz) rotated by yaw `rot` (same convention as solid.rot). */
@@ -296,6 +297,17 @@ function facadeSign(b, side, t, y, kind) {
   if (side === 'w') sign(b.x0 - off, y, t, -PI / 2, w, h, mat);
 }
 
+/** Street door in the facade of `b` (side n/s/e/w, t = lateral centre). A 'glass' one is a shopfront: windows beside it. */
+function streetDoor(b, side, t, style = 'single', o = {}) {
+  const [x, z, rot] = side === 's' ? [t, b.z1, 0] : side === 'n' ? [t, b.z0, PI] : side === 'e' ? [b.x1, t, PI / 2] : [b.x0, t, -PI / 2];
+  door(x, 0, z, rot, { style, proud: 0.1, ...o });
+  if (style !== 'glass') return;
+  for (const u of [-2.2, 2.2]) {
+    const [wx, wz] = rel(x, z, rot, u, 0.03);
+    panel(wx, 1.65, wz, 1.7, 1.7, rot, 'glass_window');
+  }
+}
+
 // ---- rooftop props
 function ac(x, y, z, rot = 0, w = 2.2, d = 1.5) {
   add({ type: 'box', pos: [x, y + 0.6, z], size: [w, 1.2, d], rot, mat: 'metal_panel', top: 'metal_dark', bevel: 0.05 });
@@ -314,10 +326,10 @@ function skylight(x0, z0, x1, z1, y, m = 'light_panel') {
 function bulkhead(x0, z0, x1, z1, y, h, doorSide, mat = 'concrete') {
   box(x0, y, z0, x1, y + h, z1, { mat, top: 'metal_dark' });
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  if (doorSide === 's') panel(cx, y + 1.1, z1 + 0.03, 1.4, 2.2, 0, 'metal_corrugated');
-  if (doorSide === 'n') panel(cx, y + 1.1, z0 - 0.03, 1.4, 2.2, PI, 'metal_corrugated');
-  if (doorSide === 'e') panel(x1 + 0.03, y + 1.1, cz, 1.4, 2.2, PI / 2, 'metal_corrugated');
-  if (doorSide === 'w') panel(x0 - 0.03, y + 1.1, cz, 1.4, 2.2, -PI / 2, 'metal_corrugated');
+  if (doorSide === 's') door(cx, y, z1, 0);
+  if (doorSide === 'n') door(cx, y, z0, PI);
+  if (doorSide === 'e') door(x1, y, cz, PI / 2);
+  if (doorSide === 'w') door(x0, y, cz, -PI / 2);
   deco(x0 - 0.05, y + h - 0.35, z0 - 0.05, x1 + 0.05, y + h, z1 + 0.05, { mat: 'metal_dark' });
 }
 function tank(x, y, z) {
@@ -350,7 +362,11 @@ function billboard(x, y, z, rot, w, h, ad) {
   }
   add({ type: 'box', pos: [x, y + legH + h / 2, z], size: [w, h, 0.4], rot, mat: 'metal_dark', top: 'metal_panel' });
   sign(x + s * 0.21, y + legH + h / 2, z + c * 0.21, rot, fw, fh, ad);
-  panel(x + s * 0.45, y + legH + h + 0.08, z + c * 0.45, w * 0.8, 0.1, rot, 'neon_warm');
+  panel(x + s * 0.45, y + legH + h + 0.05, z + c * 0.45, w * 0.8, 0.1, rot, 'neon_warm');
+  for (const u of [-w * 0.32, w * 0.32]) {   // the lamp bar's arms
+    const [lx, lz] = rel(x, z, rot, u, 0.16);
+    add({ type: 'box', pos: [lx, y + legH + h + 0.04, lz], size: [0.08, 0.08, 0.54], rot, mat: 'metal_dark', collide: false });
+  }
   // back braces
   for (const u of [-w * 0.32, w * 0.32]) {
     const [lx, lz] = rel(x, z, rot, u, -0.9);
@@ -394,7 +410,11 @@ function car(x, z, rot, body = 'metal_painted_yellow', kind = 'car') {
     const [cx, cz] = rel(x, z, rot, 0, 0.1);
     add({ type: 'box', pos: [cx, 1.2, cz], size: [1.7, 0.6, 2.3], rot, mat: 'metal_dark', bevel: 0.12 });
   }
-  add({ type: 'box', pos: [x, 0.25, z], size: [1.9, 0.3, long - 0.5], rot, mat: 'rubber', collide: false });
+  add({ type: 'box', pos: [x, 0.25, z], size: [1.5, 0.3, long - 0.5], rot, mat: 'rubber', collide: false });
+  for (const dx of [-0.87, 0.87]) for (const dz of [-0.31, 0.31]) {
+    const [wx, wz] = rel(x, z, rot, dx, long * dz);
+    add({ type: 'cylinder', pos: [wx, 0.36, wz], radius: 0.36, height: 0.26, sides: 12, axis: 'x', rot, mat: 'rubber', bottom: 'metal_panel', top: 'metal_panel', collide: false });
+  }
   for (const dx of [-0.6, 0.6]) {
     const [hx, hz] = rel(x, z, rot, dx, -long / 2 - 0.02);
     panel(hx, 0.62, hz, 0.5, 0.16, rot + PI, 'light_panel');
@@ -427,6 +447,7 @@ function busShelter(x, z, rot) {
   P(1.6, 0, 0.12, 2.6, 0.12, 0, 'metal_dark');
   P(0, 0, 3.6, 0.14, 1.5, 2.6, 'metal_dark', { top: 'light_panel' });
   P(0, 0.62, 3.2, 0.1, 0.5, 0.45, 'wood_planks');
+  for (const dx of [-1.3, 1.3]) P(dx, 0.62, 0.1, 0.45, 0.4, 0, 'metal_dark', { collide: false });
   P(0, 0.62, 3.2, 1.9, 0.06, 0.7, 'glass_window', { collide: false });
 }
 function kiosk(x, z, rot, glow = 'neon_blue') {
@@ -440,28 +461,11 @@ function kiosk(x, z, rot, glow = 'neon_blue') {
 }
 
 // ---- bridges and escapes
-function catRail(x0, y0, z0, x1, y1, z1, w, mat, collide = false) {
-  const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
-  const lx = -dz / len, lz = dx / len;
-  const off = w / 2 - 0.05;
-  for (const s of [-1, 1]) rail([x0 + lx * s * off, y0, z0 + lz * s * off], [x1 + lx * s * off, y1, z1 + lz * s * off], { collide, mat });
-}
-/** Skybridge across a street. Flat ones use the catwalk's own colliding rails, sloped ones get visual rails + invisible side walls. */
+/** Skybridge across a street: a level walkway or a sloping gangway, railed on both sides. */
 function bridge(axis, c, a, b, yA, yB, glow, w = 3) {
   const from = axis === 'x' ? [a, yA, c] : [c, yA, a];
   const to = axis === 'x' ? [b, yB, c] : [c, yB, b];
-  if (Math.abs(yA - yB) < 0.01) {
-    add({ type: 'catwalk', from, to, width: w, railings: 'both', railMat: glow, thickness: 0.24 });
-  } else {
-    add({ type: 'catwalk', from, to, width: w, railings: 'none', thickness: 0.24 });
-    catRail(from[0], from[1], from[2], to[0], to[1], to[2], w, glow, false);
-    const off = w / 2 - 0.02;
-    const yLo = lo(yA, yB) - 0.3, hgt = Math.abs(yA - yB) + 1.5;
-    for (const s of [-1, 1]) {
-      if (axis === 'x') wallSeg(a, c + s * off, b, c + s * off, yLo, hgt, { visible: false, thickness: 0.16 });
-      else wallSeg(c + s * off, a, c + s * off, b, yLo, hgt, { visible: false, thickness: 0.16 });
-    }
-  }
+  add({ type: 'catwalk', from, to, width: w, railings: 'both', railMat: glow, thickness: 0.24 });
   // support brackets under each end, hidden in the facades
   const bw = w + 0.3;
   if (axis === 'x') {
@@ -484,8 +488,13 @@ function escapeZ(xc, zStart, dz, floors, outer, w = 2.7) {
   let top = null;
   for (let i = 0; i < floors; i++) {
     const z1 = z + dz * run;
-    add({ type: 'catwalk', from: [xc, y, z], to: [xc, y + FL, z1], width: w, railings: 'none', thickness: 0.22 });
-    catRail(xc, y, z, xc, y + FL, z1, w, 'metal_painted_yellow', false);
+    // the facade guards one side of the flight (the first one starts 3.5 m before it: railed there), a rail the other;
+    // the platforms' posts carry the upper flights
+    const out = outer * dz > 0 ? 'left' : 'right', wallSide = out === 'left' ? 'right' : 'left';
+    add({
+      type: 'stairs', pos: [xc, y + FL / 2, (z + z1) / 2], size: [w, FL, run], dir: dz > 0 ? '+z' : '-z',
+      mat: 'metal_dark', top: 'metal_grate', style: 'steel', rails: i ? out : 'both', railCut: { [wallSide]: [[3.4, run]] }, legs: false,
+    });
     y += FL;
     const z2 = z1 + dz * land;
     box(xc - w / 2, y - 0.25, lo(z1, z2), xc + w / 2, y, hi(z1, z2), { mat: 'metal_dark', top: 'metal_grate' });
@@ -514,6 +523,9 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   cornerStrip(b, 'ne', 'neon_pink');
   cornerStrip(b, 'sw', 'neon_pink');
   facadeSign(b, 'e', -28, 5.4, 'parking');
+  streetDoor(b, 'e', -28, 'roller', { size: [4.4, 2.9], mat: 'metal_panel' });
+  streetDoor(b, 'e', -24.2);
+  streetDoor(b, 's', -23, 'single');
   billboard(-22, 16, -36.4, 0, 8, 3.4, 'sign_ad_halcyon');
   helipad(-27, 16, -27, 4.4);
   bulkhead(-37.2, -22.6, -33.9, -19.4, 16, 3.1, 's');
@@ -538,6 +550,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   parapet(b, { s: [[-3.5, 3.5]], w: [[-32.7, -29.7]], e: gapC(-28) }, { mat: 'brick_dark', cap: 'concrete' });
   facadeSign(b, 's', -4.5, 4.9, 'lounge');
   awning(b, 's', 2, 8.5, 3.2, 2.0);
+  streetDoor(b, 's', 5.25, 'glass');
+  streetDoor(b, 'e', -22);
   facadeSign(b, 'w', -24, 4.8, 'meridian');
   cornerStrip(b, 'se', 'neon_pink', 0.5, 6.0);
   // roof garden
@@ -566,6 +580,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   parapet(b, { w: gapC(-28), s: gapC(28), e: [[-30, -26]] }, { mat: 'concrete_dark', cap: 'concrete' });
   cornerStrip(b, 'sw', 'neon_orange', 0.5, 9.0);
   tank(33, 9.6, -33);
+  streetDoor(b, 'w', -31, 'double');
+  streetDoor(b, 's', 22.5, 'glass');
   billboard(26, 9.6, -36.6, 0, 7.4, 3.0, 'sign_ad_nova');
   ac(22, 9.6, -33, 0);
   ac(22, 9.6, -30.4, 0);
@@ -583,12 +599,16 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   bands(b, [1, 2, 3]);
   parapet(b, { s: gapC(-28), n: gapC(-28), e: [[-7.4, -0.6]] }, { mat: 'brick', cap: 'concrete_dark' });
   facadeSign(b, 'e', 5.5, 5.2, 'noodle');
+  streetDoor(b, 'e', 5.5, 'glass');
+  streetDoor(b, 's', -33, 'roller', { size: [3.6, 2.8] });
+  streetDoor(b, 'n', -22);
   cornerStrip(b, 'ne', 'neon_blue', 0.5, 12.2);
   cornerStrip(b, 'se', 'neon_pink', 0.5, 12.2);
   // central penthouse the two bridges walk around
   box(-31.5, 12.8, -2.5, -24.5, 15.8, 2.5, { mat: 'concrete', top: 'metal_dark' });
   deco(-31.6, 14.9, -2.6, -24.4, 15.1, 2.6, { mat: 'neon_blue' });
-  panel(-28, 14.0, 2.53, 1.6, 2.2, 0, 'metal_corrugated');
+  door(-28, 12.8, 2.5, 0);
+  door(-28, 12.8, -2.5, PI);
   tank(-34.6, 12.8, 6.4);
   ac(-21, 12.8, 5.5, 0);
   ac(-21, 12.8, 3.2, 0);
@@ -606,6 +626,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   cornerStrip(b, 'nw', 'neon_blue', 0.5, 9.0);
   cornerStrip(b, 'sw', 'neon_pink', 0.5, 9.0);
   facadeSign(b, 'w', 0, 3.9, 'market');
+  streetDoor(b, 'w', 0, 'glass');
+  streetDoor(b, 'n', 34, 'double');
   // pavilion: four posts, glowing roof
   for (const [px, pz] of [[31, -5], [37, -5], [31, 5], [37, 5]]) box(px - 0.2, 9.6, pz - 0.2, px + 0.2, 13.0, pz + 0.2, { mat: 'metal_dark' });
   box(30.4, 13.0, -5.6, 37.6, 13.3, 5.6, { mat: 'metal_dark', top: 'metal_panel', bottom: 'light_panel' });
@@ -627,6 +649,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   bands(b, [1, 2]);
   parapet(b, { e: gapC(28), n: gapC(-28), s: [[-33, -29]] }, { mat: 'concrete_dark', cap: 'metal_dark' });
   facadeSign(b, 'e', 34, 5.6, 'hotel');
+  streetDoor(b, 'e', 34, 'glass');
+  streetDoor(b, 'n', -24, 'roller', { size: [3.6, 2.8], mat: 'container_orange' });
   cornerStrip(b, 'ne', 'neon_orange', 0.5, 9.0);
   skylight(-36, 30, -31, 33, 9.6);
   skylight(-36, 22, -31, 24.5, 9.6);
@@ -649,6 +673,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   parapet(b, { n: [[-3.5, 3.5]], e: [[29.7, 32.7]], w: gapC(28) }, { mat: 'concrete', cap: 'concrete_dark' });
   facadeSign(b, 'n', 4.5, 4.9, 'lounge');
   awning(b, 'n', -8.5, -2, 3.2, 2.0, 'metal_dark', 'neon_blue');
+  streetDoor(b, 'n', -5.25, 'glass');
+  streetDoor(b, 'w', 22);
   cornerStrip(b, 'nw', 'neon_blue', 0.5, 6.0);
   // beer garden: containers, tables, planters
   add({ type: 'container', pos: [-3.2, 7.7, 25], rot: PI / 2, color: 'orange' });
@@ -673,6 +699,8 @@ const gapC = (c, half = 1.6) => [[c - half, c + half]];   // gap for a 3 m skybr
   cornerStrip(b, 'ne', 'neon_blue');
   cornerStrip(b, 'sw', 'neon_blue');
   facadeSign(b, 'n', 33, 6.0, 'hotel');
+  streetDoor(b, 'n', 33, 'glass');
+  streetDoor(b, 'w', 31, 'double');
   // lounge: sunken-look bar with a glowing counter, planters, mast
   box(30.5, 12.8, 31, 36.5, 13.9, 33, { mat: 'metal_dark', top: 'wood_planks' });
   deco(30.5, 13.9, 31, 36.5, 14.0, 31.1, { mat: 'neon_pink' });
@@ -790,7 +818,7 @@ export default {
   theme: {
     // blue hour: deep navy overhead, a warm amber band on the horizon, cool steel haze; the warm signage and windows
     // carry the colour (it used to be a hot pink sky, magenta fog and a lavender ambient that tinted every surface)
-    sky: { top: '#070d1f', horizon: '#56638a', bottom: '#151826', sunColor: '#ffb27a', sunSize: 1.5, stars: 0.35, clouds: 0.35 },
+    sky: { hdri: { image: 'skyline', gain: 0.07, tint: '#b9b4ff' }, top: '#070d1f', horizon: '#56638a', bottom: '#151826', sunColor: '#ffb27a', sunSize: 1.5, stars: 0.35, clouds: 0.35 },
     sun: { dir: [-0.78, 0.24, 0.42], color: '#ffc49c', intensity: 2.0 },
     hemi: { sky: '#5669a0', ground: '#2c2724', intensity: 0.66 },
     fog: { color: '#3d4962', near: 70, far: 300 },
@@ -798,6 +826,11 @@ export default {
     envIntensity: 0.45,
     // bloom (see Game._setupComposer): strength = the value at 100 % Glow (default setting 65 %); wide radius = diffuse halos, not hard flares
     bloom: { strength: 1.5, radius: 0.75, threshold: 0.72, knee: 0.3 },
+    wet: 0.68,
+    reflection: { y: 0, brightness: 1.3 },
+    air: { density: 0.00054, falloff: 0.035, noise: 0.6, focus: 0.62, halo: 1.6 },
+    ambient: { count: 150, color: '#9fb4e0', color2: '#ffd2a0', size: 0.016, velocity: [0.35, -0.12, 0.15], sway: 0.35, shade: 0.45, opacity: 0.5 },
+    grade: { contrast: 0.06, gain: [1.05, 1.04, 1.06], gamma: [1.1, 1.1, 1.12], lift: [0.006, 0.01, 0.02], shadows: '#4a78b0', highlights: '#ffb06a', split: 0.16, vignette: 0.3 },
   },
   solids,
   lights: [
@@ -808,10 +841,10 @@ export default {
   ],
   spawns: [
     // street level
-    { pos: [-28, 0, -14], lookAt: [0, 0, -14] },
-    { pos: [34, 0, -14], lookAt: [0, 0, -14] },
-    { pos: [-34, 0, 14], lookAt: [0, 0, 14] },
-    { pos: [28, 0, 14], lookAt: [0, 0, 14] },
+    { pos: [-30.5, 0, -13.4], lookAt: [0, 0, -14] },
+    { pos: [37.6, 0, -14], lookAt: [0, 0, -14] },
+    { pos: [-36.5, 0, 14], lookAt: [0, 0, 14] },
+    { pos: [30.5, 0, 14], lookAt: [0, 0, 14] },
     { pos: [-14, 0, -30], lookAt: [-14, 0, 0] },
     { pos: [14, 0, -28], lookAt: [14, 0, 0] },
     { pos: [-14, 0, 30], lookAt: [-14, 0, 0] },
@@ -843,7 +876,7 @@ export default {
     { type: 'health', pos: [-28, 0, 14], amount: 25 },
     { type: 'health', pos: [41, 0, 12], amount: 25 },
     { type: 'ammo', pos: [22, 9.6, -20] },
-    { type: 'ammo', pos: [33, 12.8, 24] },
+    { type: 'ammo', pos: [33, 13.15, 23] },
     { type: 'ammo', pos: [-14, 0, 12] },
     { type: 'ammo', pos: [14, 0, -12] },
     { type: 'grenades', pos: [-21, 12.8, 8], amount: 2 },

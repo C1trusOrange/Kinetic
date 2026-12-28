@@ -100,10 +100,12 @@ export function createWeaponModel(id, { view = false, batched = false } = {}) {
     parts,
     /** every named marker (muzzle, sight, ejectPort, the Kestrel's tipTop / tipBot / nock ...) */
     markers,
-    /** view only: roll of the gun at the hip (radians, gone at full ADS) - the Kestrel is canted */
+    /** view only: roll of the weapon in the view (radians) - the Kestrel is held on its side */
     cant: m.cant || 0,
     /** Kestrel: how far the nock (string, right hand, arrow) travels back at full draw */
     draw: m.draw || 0,
+    /** Kestrel, view only: how far the limbs (parts limbTop / limbBot) bend at full draw (radians) */
+    flex: m.flex || 0,
     /** view only: part `wheel` spins freely about `axis`; every shot adds `kick` rad/s, `drag` (1/s) slows it, `idle` rad/s remains */
     wheel: m.wheel || null,
     /** view only: part `index` (the Thresher's drum) steps this many radians about X per shot */

@@ -102,7 +102,7 @@ Paste this into the description and adjust as the game changes.
 **KINETIC** is a fast first-person arena shooter that runs in your browser. No account, no install, no
 engine — it is WebGL and about 3 MB.
 
-**Move like you mean it.** Sprint, slide, double jump, wall-run, wall-jump, mantle, grapple and rocket
+**Move like you mean it.** Dash, ground slam, slide, double jump, wall-run, wall-jump, mantle, grapple and rocket
 jump. Speed is the whole game: the arenas are built to be read at a run and the weapons are built to be
 fired mid-air.
 
@@ -125,7 +125,7 @@ matches, teams the host sets in the lobby.
 
 ### Controls
 
-WASD move · Shift sprint · C crouch, or slide when you are already moving · Space jump (twice) · Mouse
+WASD move · Shift dash · C slide, or ground slam in the air · Space jump (twice) · Mouse
 look and fire · Right mouse aim · R reload · E grapple · G grenade · V melee · 1-9 weapons · Q last
 weapon · Tab scoreboard · Esc menu. All rebindable under Controls.
 

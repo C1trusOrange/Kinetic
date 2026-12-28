@@ -5,7 +5,7 @@
  * mouse buttons navigate back / forward), and a folder with KINETIC.exe is easier to hand to friends than
  * "install Python, run play.bat".
  *
- * The game files (index.html, style.css, src/, vendor/, music/, sounds/, fonts/) are served from the app folder over a private `kinetic://game/` scheme (no HTTP server, no port,
+ * The game files (index.html, style.css, src/, vendor/, music/, sounds/, skies/, fonts/) are served from the app folder over a private `kinetic://game/` scheme (no HTTP server, no port,
  * no firewall prompt). It is registered as a secure, standard origin, so ES modules, fetch and pointer lock behave
  * as on http://localhost, and the origin never changes between runs (localStorage settings persist).
  *
@@ -41,7 +41,7 @@ if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'kinetic-se
 
 /** Only these may be served (the rest of the folder holds tools, docs and test output). */
 const PUBLIC_FILES = new Set(['index.html', 'style.css']);
-const PUBLIC_DIRS = new Set(['src', 'vendor', 'music', 'sounds', 'fonts']);
+const PUBLIC_DIRS = new Set(['src', 'vendor', 'music', 'sounds', 'skies', 'fonts']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

@@ -415,6 +415,28 @@ kbd {
 .spd-bar i { position: absolute; inset: 0; background: linear-gradient(90deg, #17b8e8, #63eeff); transform-origin: 0 50%; transform: scaleX(0); }
 .spd-bar s { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0, 0, 0, 0.6); }
 .spd-bar s:nth-of-type(1) { left: 20%; } .spd-bar s:nth-of-type(2) { left: 40%; } .spd-bar s:nth-of-type(3) { left: 60%; } .spd-bar s:nth-of-type(4) { left: 80%; }
+.stam { display: flex; gap: 0.3em; margin-top: 0.35em; }
+.stam i { flex: 1; height: 0.42em; background: rgba(255, 255, 255, 0.14); transform: skewX(-20deg); overflow: hidden; }
+.stam u { display: block; height: 100%; background: #7f93a6; transform-origin: 0 50%; transform: scaleX(0); }
+.stam u.full { background: var(--k-orange); }
+.stam.empty { animation: stam-empty 0.3s linear; }
+@keyframes stam-empty { 25%, 75% { transform: translateX(-0.35em); filter: brightness(2); } 50% { transform: translateX(0.35em); } }
+.hud-vitals.siphon .v-num[data-r="hp"] { animation: siphon 0.35s ease-out; }
+@keyframes siphon { from { color: #6bff9e; text-shadow: 0 0 0.5em #3dff86; transform: scale(1.18); } }
+
+/* style meter (right, below the kill feed) */
+.hud-style { --sc: #7fb4ff; right: 1.6em; top: 15em; width: 13em; opacity: 0; transition: opacity 0.25s; text-align: right; }
+.hud-style.on { opacity: 1; }
+.st-rank { display: flex; justify-content: flex-end; align-items: baseline; gap: 0.4em; min-height: 3.2em; color: var(--sc); transform-origin: 100% 60%; }
+.st-rank b { font: italic 900 3.4em/0.95 var(--k-cond); text-shadow: 0.05em 0.05em 0 rgba(0, 0, 0, 0.85); }
+.st-rank span { order: -1; font: italic 800 1.25em var(--k-cond); letter-spacing: 0.06em; text-shadow: 0.08em 0.08em 0 rgba(0, 0, 0, 0.85); }
+.hud-style.up .st-rank { animation: st-up 0.28s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes st-up { from { transform: scale(1.7) rotate(-4deg); filter: brightness(2); } }
+.st-bar { height: 0.45em; background: rgba(4, 8, 14, 0.6); overflow: hidden; }
+.st-bar i { display: block; height: 100%; background: var(--sc); transform-origin: 100% 50%; transform: scaleX(0); }
+.st-list { margin-top: 0.4em; font: 700 0.95em/1.35 var(--k-cond); letter-spacing: 0.05em; color: #fff; text-shadow: 0.08em 0.08em 0 rgba(0, 0, 0, 0.85); }
+.st-list div { animation: st-row 0.14s ease-out; }
+@keyframes st-row { from { opacity: 0; transform: translateX(1.5em); } }
 .spd.fast .spd-bar i { background: linear-gradient(90deg, #17b8e8, #ffd23d); }
 .spd.fast .spd-num b { color: #ffe9a3; }
 .spd.blaze .spd-bar i { background: linear-gradient(90deg, #ffb020, #ff4a2a); }
@@ -826,7 +848,7 @@ kbd {
    instead of in the first frames of play / at the first scope-in.
    ========================================================================================== */
 .k-hud.hud-prewarm { opacity: 0.01; z-index: 5; }
-.k-hud.hud-prewarm .hud-fx, .k-hud.hud-prewarm .hud-scope, .k-hud.hud-prewarm .di, .k-hud.hud-prewarm .hud-hit,
+.k-hud.hud-prewarm .hud-style, .k-hud.hud-prewarm .hud-fx, .k-hud.hud-prewarm .hud-scope, .k-hud.hud-prewarm .di, .k-hud.hud-prewarm .hud-hit,
 .k-hud.hud-prewarm .hud-prog, .k-hud.hud-prewarm .hud-prompt, .k-hud.hud-prewarm .hud-killtext, .k-hud.hud-prewarm .hud-nums span,
 .k-hud.hud-prewarm .hud-death, .k-hud.hud-prewarm .hud-board, .k-hud.hud-prewarm .hud-hint, .k-hud.hud-prewarm .hud-shield {
   opacity: 1 !important;

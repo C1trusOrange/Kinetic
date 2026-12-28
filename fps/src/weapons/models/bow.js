@@ -3,9 +3,11 @@
  * a leather grip and feather-fletched arrows with a barber-pole shaft.
  *
  * Root = the grip (bots hold it in the right hand; the first-person view holds it in the LEFT hand and draws the string
- * with the right, like a right-handed archer); the arrow flies along -Z at ARROW_Y, just left of the riser. The view
- * model leaves the string out: WeaponSystem draws it between the `tipTop` / `tipBot` markers and the nock, which follows
- * the draw together with the right hand and the arrow. `cant` rolls the bow at the hip (none at full ADS).
+ * with the right, like a right-handed archer); the arrow flies along -Z at ARROW_Y, just left of the riser. In first
+ * person the bow lies on its side (`cant`) below the crosshair and stays there through the draw and at ADS: nothing on it
+ * is a sight, the shaft points at the crosshair and only the string, the limb tips, the arrow and the right hand move. The
+ * view model leaves the string out: WeaponSystem draws it between the `tipTop` / `tipBot` markers and the nock, and bends
+ * the `limbTop` / `limbBot` parts by `flex`.
  */
 import { roundPoly } from './ModelKit.js';
 import { addArm } from './Arms.js';
@@ -16,16 +18,21 @@ const NOCK_Z = 0.13;          // string / nock at rest (brace height)
 const ARROW_LEN = 0.73;
 const TIP_TOP = [0, 0.6, -0.05];
 const TIP_BOT = [0, -0.58, -0.05];
+const LIMB_ROOT = 0.155;      // where the limbs leave the riser: they bend about this point
+const ADS_DISTANCE = 0.68;
 
 export const BOW = {
   id: 'bow',
-  hip: [-0.14, -0.16, -0.66],
-  adsDistance: 0.6,
-  sight: [-0.034, 0.09, -0.08],
+  hip: [-0.02, -0.175, -0.74],
+  adsDistance: ADS_DISTANCE,
+  sight: [0.005, 0.18, 0.03],  // no real sight: this only sets how far below the crosshair the bow is held at ADS
   muzzle: [ARROW_X, ARROW_Y, NOCK_Z - ARROW_LEN],
-  cant: -0.32,
+  /** roll of the bow in the view (radians): on its side, top limb to the right, the arrow resting on top */
+  cant: -1.45,
   /** how far the nock travels back at full draw (m, root space +Z) */
   draw: 0.2,
+  /** how far each limb bends back at full draw (radians) */
+  flex: 0.17,
   nock: [ARROW_X, ARROW_Y, NOCK_Z],
 };
 
@@ -68,16 +75,14 @@ export function buildBow(b, view) {
   b.box('leather', [0.0325, 0.088, 0.054], [0, -0.006, 0.001], { bevel: 0.011 });                      // grip wrap
   if (hi) for (const y of [-0.05, 0.038]) b.box('leatherDark', [0.034, 0.005, 0.056], [0, y, 0.001], { bevel: 0.002 });
   b.box('leatherDark', [0.018, 0.005, 0.034], [ARROW_X + 0.004, ARROW_Y - 0.007, -0.01], { bevel: 0.0016 }); // arrow shelf
-  // brass weight forward, and the sight ring on a brass arm (the sight marker is the pin)
+  // brass weight forward
   b.cyl('brass', { r: 0.0042, len: 0.1, pos: [0, -0.085, -0.1], seg: 10 });
   b.sphere('brass', 0.0135, [0, -0.085, -0.155], { ws: 12, hs: 8 });
-  b.pipe('brass', [[-0.012, 0.094, -0.04], [-0.022, 0.093, -0.06], [-0.024, 0.09, -0.08]], 0.0024, { steps: 6 });
-  b.torus('brass', 0.01, 0.0014, BOW.sight, { ts: 5, rs: 18 });
-  b.sphere('glowAmber', 0.0015, BOW.sight, { ws: 6, hs: 4 });
 
   // ---------------------------------------------------------- limbs (walnut with a pale facing, lashed roots, horn tips)
   const limb = (sy) => {
-    const pts = [[0, 0.155, 0.0], [0, 0.23, 0.012], [0, 0.31, 0.0235], [0, 0.39, 0.0275], [0, 0.465, 0.019], [0, 0.53, -0.004], [0, 0.6 * (sy > 0 ? 1 : 0.967), -0.05]]
+    if (view) b.part(sy > 0 ? 'limbTop' : 'limbBot', [0, LIMB_ROOT * sy, 0], null);
+    const pts = [[0, LIMB_ROOT, 0.0], [0, 0.23, 0.012], [0, 0.31, 0.0235], [0, 0.39, 0.0275], [0, 0.465, 0.019], [0, 0.53, -0.004], [0, 0.6 * (sy > 0 ? 1 : 0.967), -0.05]]
       .map(p => [p[0], p[1] * sy, p[2]]);
     for (let i = 0; i < pts.length - 1; i++) {
       const w = 0.036 - i * 0.0032, h = 0.0105 - i * 0.0009, o = { up: [0, 0, 1], ext0: 0.002, ext1: 0.002 };
@@ -89,6 +94,7 @@ export function buildBow(b, view) {
   };
   limb(1);
   limb(-1);
+  b.use('body');
 
   // ---------------------------------------------------------- string (world / bot models only; the view model draws it live)
   if (!view) {
@@ -111,12 +117,12 @@ function addBowArms(b) {
     side: 'left', origin: [0, -0.004, 0.004], u: [-1, 0, 0], v: [0, 0, 1], t: [0, -1, 0], hu: 0.016, hv: 0.026, rr: 0.008, dir: 1,
     startUV: [0.0, -0.03], palmLen: 0.07, spacing: 0.019,
     thumb: [[-0.016, -0.026, -0.034], [0.008, -0.034, -0.05], [0.022, -0.036, -0.048]], thumbUp: [0, 0, -1],
-    elbow: [-0.2, -0.4, 0.46], armUp: [-0.3, 1, 0],
+    elbow: [0.32, -0.3, 0.46], armUp: [-1, 0.2, 0],
   });
   addArm(b, {
     side: 'right', origin: [BOW.nock[0], BOW.nock[1], BOW.nock[2] + 0.006], u: [1, 0, 0], v: [0, 0, 1], t: [0, -1, 0], hu: 0.006, hv: 0.008, rr: 0.004, dir: 1,
-    startUV: [0.006, 0.0], palmLen: 0.06, spacing: 0.0175, tShift: 0.006,
-    thumb: [[0.012, 0.03, 0.03], [0.014, 0.044, 0.05], [0.01, 0.05, 0.068]], thumbUp: [1, 0, 0],
-    elbow: [0.46, -0.3, 0.5], armUp: [0.4, 1, 0],
+    startUV: [0.006, 0.0], palmLen: 0.06, spacing: 0.0175, tShift: -0.03,
+    thumb: [[0.012, 0.03, 0.0], [0.016, 0.034, 0.018], [0.014, 0.03, 0.036]], thumbUp: [1, 0, 0],
+    elbow: [0.25, 0.4, 0.46], armUp: [-1, 0.2, 0],
   });
 }

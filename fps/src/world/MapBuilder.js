@@ -50,7 +50,7 @@ const F_BOTTOM = 3;
 const CORNER_SIGNS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
 const CONTAINER_COLORS = ['red', 'blue', 'green', 'yellow', 'white', 'orange'];
-const SOLID_TYPES = ['box', 'wall', 'ramp', 'stairs', 'cylinder', 'pillar', 'arch', 'container', 'crate', 'railing', 'catwalk', 'panel'];
+const SOLID_TYPES = ['box', 'wall', 'ramp', 'stairs', 'cylinder', 'pillar', 'arch', 'container', 'crate', 'railing', 'catwalk', 'panel', 'door'];
 
 // scratch
 const W = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -403,6 +403,21 @@ export class MapBuilder {
     }
   }
 
+  /**
+   * Sheared box in solid-local space: x0..x1 long, z0..z1 wide, with a bottom and a top that slope along x (heights at
+   * x0 and x1). Stair flights, their side walls and sloped railings are made of these.
+   * o: as _face, plus top (material of the upper face)
+   */
+  _prism(S, x0, x1, bot0, bot1, top0, top1, z0, z1, o = {}) {
+    const f = { ...o, centroid: V((x0 + x1) / 2, (bot0 + bot1 + top0 + top1) / 4, (z0 + z1) / 2) };
+    const P = (x, y, z) => V(x, y, z);
+    this._face(S, [P(x0, top0, z0), P(x1, top1, z0), P(x1, top1, z1), P(x0, top0, z1)], { ...f, mat: o.top ?? o.mat });
+    this._face(S, [P(x0, bot0, z0), P(x1, bot1, z0), P(x1, bot1, z1), P(x0, bot0, z1)], f);
+    for (const z of [z0, z1]) this._face(S, [P(x0, bot0, z), P(x1, bot1, z), P(x1, top1, z), P(x0, top0, z)], f);
+    this._face(S, [P(x0, bot0, z0), P(x0, bot0, z1), P(x0, top0, z1), P(x0, top0, z0)], f);
+    this._face(S, [P(x1, bot1, z0), P(x1, bot1, z1), P(x1, top1, z1), P(x1, top1, z0)], f);
+  }
+
   /** Oriented box along the segment p0->p1 (world space). width/depth are the cross-section. */
   _beam(S, p0, p1, width, depth, o = {}) {
     const len = p0.distanceTo(p1);
@@ -500,6 +515,7 @@ export class MapBuilder {
       case 'railing': return this._sRailing(s, i);
       case 'catwalk': return this._sCatwalk(s, i);
       case 'panel': return this._sPanel(s, i);
+      case 'door': return this._sDoor(s, i);
       default: return undefined;
     }
   }
@@ -583,12 +599,22 @@ export class MapBuilder {
       this._face(S, [A0, A1, C1, C0], { centroid, mat: surfMat });
       this._face(S, [A0, B0, C0], { centroid });
       this._face(S, [A1, C1, B1], { centroid });
+      this._stairGuards(S, s, hx, hy, hz, -hy);
       return;
     }
 
     const n = Math.max(2, Math.round(s.steps ?? h / 0.22));
     const d = run / n;
     const stepH = h / n;
+    this._stairGuards(S, s, hx, hy, hz, -hy + stepH * 0.5);
+    if (s.style === 'steel') { this._steelFlight(S, s, hx, hy, hz, n, d, stepH, surfMat); return; }
+    // nosings: the edge strip of a real tread, proud of the riser, so each step casts its own line of shadow
+    const nose = s.nosing === undefined ? (surfMat === 'metal_grate' ? 'metal_painted_yellow' : null) : s.nosing;
+    if (nose) {
+      for (let k = 0; k < n; k++) {
+        this._box(S, -hx + k * d + 0.015, -hy + stepH * (k + 1) - 0.014, 0, 0.09, 0.064, wid - 0.02, { mat: nose, collide: false, skip: [0, F_BOTTOM, 4, 5] });
+      }
+    }
     const bottomMat = S.bottom ?? S.mat;
     // visuals: treads, risers, side walls, back, bottom
     for (let k = 0; k < n; k++) {
@@ -618,6 +644,64 @@ export class MapBuilder {
     this._face(S, [P[0], P[3], P[7], P[4]], cf);                 // front
     this._face(S, [P[0], P[1], P[2], P[3]], cf);                 // side -z
     this._face(S, [P[4], P[5], P[6], P[7]], cf);                 // side +z
+  }
+
+  /**
+   * Guards along the open sides of a stair or ramp: `rails` 'left' | 'right' | 'both' (as seen walking up).
+   * railStyle 'bar' (default): posts and rails just inside the edge; 'stone': a solid sloping side wall with a coping,
+   * standing outside the flight. railCut { left: [[from, to]], right: ... } = openings, metres along the run from the foot.
+   */
+  _stairGuards(S, s, hx, hy, hz, lowY) {
+    const rails = s.rails ?? 'none';
+    if (rails === 'none') return;
+    const lineY = x => lowY + (hy - lowY) * (x + hx) / (2 * hx);
+    const noFloor = this._curNoFloor;
+    this._curNoFloor = true;   // nobody walks on a side wall
+    for (const [name, sg] of [['left', -1], ['right', 1]]) {
+      if (rails !== 'both' && rails !== name) continue;
+      const cuts = ((s.railCut && s.railCut[name]) || []).slice().sort((a, b) => a[0] - b[0]);
+      const spans = [];
+      let cur = -hx;
+      for (const [a, b] of cuts) { if (a - hx - cur > 0.3) spans.push([cur, a - hx]); cur = Math.max(cur, b - hx); }
+      if (hx - cur > 0.3) spans.push([cur, hx]);
+      for (const [x0, x1] of spans) {
+        if (s.railStyle === 'stone') {
+          const w = s.railWidth ?? 0.4, up = s.railHeight ?? 0.85, z0 = sg > 0 ? hz : -hz - w, z1 = z0 + w;
+          const mat = s.railMat ?? S.mat, cap = s.railCap ?? S.top ?? mat;
+          this._prism(S, x0, x1, -hy, -hy, lineY(x0) + up, lineY(x1) + up, z0, z1, { mat });
+          this._prism(S, x0 - 0.06, x1, lineY(x0) + up, lineY(x1) + up, lineY(x0) + up + 0.13, lineY(x1) + up + 0.13, z0 - 0.06, z1 + 0.06, { mat: cap });
+        } else {
+          const z = sg * (hz - 0.07), a = V(x0 + 0.06, lineY(x0 + 0.06), z), b = V(x1 - 0.04, lineY(x1 - 0.04), z);
+          this._railingAt({ ...S, mat: s.railMat ?? 'metal_painted_yellow' }, a.applyMatrix4(S.M), b.applyMatrix4(S.M), s.railHeight ?? 1.05, S.collide);
+        }
+      }
+    }
+    this._curNoFloor = noFloor;
+  }
+
+  /**
+   * Open steel flight: plate treads between two channel stringers, no risers, legs under the upper half (`legs: false`
+   * for flights that hang between two floors). Bodies and shots meet a thin sloping slab, so the space below is open.
+   */
+  _steelFlight(S, s, hx, hy, hz, n, d, stepH, surfMat) {
+    const dark = S.mat, det = { mat: dark, collide: false }, lowY = -hy + stepH * 0.5;
+    for (let k = 0; k < n; k++) {
+      const x = -hx + (k + 0.5) * d, y = -hy + stepH * (k + 1);
+      this._box(S, x - 0.01, y - 0.03, 0, d + 0.02, 0.06, hz * 2 - 0.12, { mat: dark, top: surfMat, collide: false, skip: [4, 5] });   // ends sit in the stringers
+      this._box(S, x - d / 2 + 0.02, y - 0.014, 0, 0.07, 0.064, hz * 2 - 0.12, { mat: s.nosing ?? 'metal_painted_yellow', collide: false, skip: [0, F_BOTTOM, 4, 5] });
+    }
+    for (const sg of [-1, 1]) {
+      const z = sg * (hz - 0.045);
+      this._prism(S, -hx, hx, -hy - 0.02, hy - 0.34, lowY + 0.12, hy + 0.02, Math.min(z - 0.045, z + 0.045), Math.max(z - 0.045, z + 0.045), det);
+    }
+    if (s.legs !== false && hy > 0.9) {
+      for (const f of hy > 2 ? [0.5, 0.94] : [0.94]) {
+        const x = -hx + f * hx * 2, top = -hy + f * hy * 2 - 0.2, hgt = top + hy;
+        for (const sg of [-1, 1]) this._box(S, x, -hy + hgt / 2, sg * (hz - 0.09), 0.16, hgt, 0.16, det);
+        this._box(S, x, top - 0.06, 0, 0.12, 0.14, hz * 2 - 0.2, det);
+      }
+    }
+    this._prism(S, -hx, hx, -hy, hy - 0.3, lowY, hy, -hz, hz, { visual: false, mat: surfMat });
   }
 
   _sCylinder(s, i) {
@@ -775,14 +859,18 @@ export class MapBuilder {
     const top0 = a.clone().add(V(0, height - 0.04, 0)), top1 = b.clone().add(V(0, height - 0.04, 0));
     this._beam(S, top0, top1, 0.075, 0.06, { ...rail, skip: [0, 1] });
     this._beam(S, a.clone().add(V(0, height * 0.52, 0)), b.clone().add(V(0, height * 0.52, 0)), 0.045, 0.04, { ...rail, skip: [0, 1] });
-    this._beam(S, a.clone().add(V(0, 0.08, 0)), b.clone().add(V(0, 0.08, 0)), 0.03, 0.14, { ...rail, skip: [0, 1] });
+    const sloped = Math.abs(a.y - b.y) > 0.05;
+    if (!sloped) this._beam(S, a.clone().add(V(0, 0.08, 0)), b.clone().add(V(0, 0.08, 0)), 0.03, 0.14, { ...rail, skip: [0, 1] });
     if (collide) {
       // thin movement wall along the rail (also blocks the top rail height)
       this._curBlocks = BLOCK_MOVE;
       const mid = a.clone().add(b).multiplyScalar(0.5).add(V(0, height / 2, 0));
       const M = new THREE.Matrix4().makeRotationY(Math.atan2(-dir.z, dir.x));
       M.setPosition(mid.x, mid.y, mid.z);
-      this._box(this._withMatrix(S, M), 0, 0, 0, len, height, 0.12, { visual: false, collide: true });
+      if (sloped) {   // the wall follows the slope: a level box hung in the air at the foot and left the head open
+        const hl = Math.hypot(b.x - a.x, b.z - a.z) / 2, dy = (b.y - a.y) / 2, h2 = height / 2;
+        this._prism(this._withMatrix(S, M), -hl, hl, -h2 - dy, -h2 + dy, h2 - dy, h2 + dy, -0.06, 0.06, { visual: false });
+      } else this._box(this._withMatrix(S, M), 0, 0, 0, len, height, 0.12, { visual: false, collide: true });
     }
     this._curBlocks = blocks;
   }
@@ -809,7 +897,13 @@ export class MapBuilder {
     const M = new THREE.Matrix4().makeBasis(dir, new THREE.Vector3().crossVectors(side, dir).normalize(), side);
     M.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2 - th / 2, (a.z + b.z) / 2);
     const SD = this._withMatrix(S, M);
-    this._box(SD, 0, 0, 0, len, th, width, { mat: dark, top: S.mat, bottom: dark, collide });
+    if (Math.abs(a.y - b.y) > 0.05) {
+      // a sloping deck ends in vertical faces: a tilted box left a notch at its upper end, where it meets a floor
+      const hl = Math.hypot(b.x - a.x, b.z - a.z) / 2, dy = (b.y - a.y) / 2;
+      const Y = new THREE.Matrix4().makeRotationY(Math.atan2(a.z - b.z, b.x - a.x));
+      Y.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      this._prism(this._withMatrix(S, Y), -hl, hl, -dy - th, dy - th, -dy, dy, -width / 2, width / 2, { mat: dark, top: S.mat, collide });
+    } else this._box(SD, 0, 0, 0, len, th, width, { mat: dark, top: S.mat, bottom: dark, collide });
 
     const det = { mat: dark, collide: false };
     // stringers (I-beam look) under both edges + cross beams
@@ -855,6 +949,52 @@ export class MapBuilder {
     // fit: the material spans the face exactly once (signs); otherwise it tiles in world space like every face
     const uvs = s.fit ? [[0, 0], [1, 0], [1, 1], [0, 1]] : null;
     this._face(S, [V(-hw, -hh, t / 2), V(hw, -hh, t / 2), V(hw, hh, t / 2), V(-hw, hh, t / 2)], { mat: S.mat, centroid: V(0, 0, 0), collide: S.collide, uvs });
+  }
+
+  /**
+   * A closed door on a wall: `pos` = middle of the threshold on the wall's face, facing +Z before `rot`, `size` = [w, h]
+   * of the leaf. Frame, threshold, handles, and a lamp over it (`light: false` for none). style: 'single' | 'double' |
+   * 'glass' (double, glazed) | 'roller' (shutter). It stands 4-12 cm proud of the wall, plus `proud` metres where a plinth
+   * runs along the wall, and never collides.
+   */
+  _sDoor(s, i) {
+    const pos = this._pos(s, i);
+    if (!pos) return;
+    const style = s.style ?? 'single';
+    const [w, h] = isVec(s.size, 2) ? s.size : style === 'single' ? [1.2, 2.2] : style === 'roller' ? [3.2, 2.8] : [2.0, 2.3];
+    const proud = s.proud ?? 0, yaw = this._rot(s);
+    pos.x += Math.sin(yaw) * proud; pos.z += Math.cos(yaw) * proud;
+    const S = this._ctx(s, pos, yaw, { mat: 'metal_panel', collide: false });
+    this._curCast = S.cast;
+    const frame = s.frame ?? 'metal_dark', F = 0.14, det = m => ({ mat: m, collide: false, skip: [5] });
+    for (const sg of [-1, 1]) this._box(S, sg * (w + F) / 2, (h + F) / 2, 0.06 - proud / 2, F, h + F, 0.12 + proud, { ...det(frame), bevel: 0.015 });
+    this._box(S, 0, h + F / 2, 0.055 - proud / 2, w, F, 0.11 + proud, det(frame));
+    this._box(S, 0, 0.03, 0.16, w + F * 2, 0.06, 0.32, det(s.sill ?? 'concrete_dark'));
+    if (style === 'roller') {
+      const n = Math.round((h - 0.06) / 0.24), sh = (h - 0.06) / n;
+      for (let k = 0; k < n; k++) this._box(S, 0, 0.06 + (k + 0.5) * sh, 0.035, w, sh - 0.03, 0.07, det(S.mat));
+      this._box(S, 0, h / 2, 0.012, w, h, 0.024, det(frame));
+      this._box(S, 0, 0.12, 0.05, w - 0.04, 0.12, 0.1, det('hazard'));
+      this._box(S, 0, h + F + 0.16, 0.15 - proud / 2, w + F * 2, 0.36, 0.3 + proud, det(frame));      // the roll's housing
+    } else {
+      const leaves = style === 'single' ? 1 : 2, lw = w / leaves;
+      for (let k = 0; k < leaves; k++) {
+        const cx = -w / 2 + (k + 0.5) * lw, in_ = leaves === 1 ? 1 : (k ? -1 : 1);
+        this._box(S, cx, h / 2 + 0.03, 0.02, lw - 0.02, h - 0.06, 0.04, det(S.mat));
+        const pw = lw - 0.32;
+        if (style === 'glass') {
+          this._box(S, cx, h / 2 + 0.1, 0.052, pw + 0.12, h - 0.62, 0.02, det('glass_window'));
+        } else {
+          this._box(S, cx, h * 0.72, 0.05, pw, h * 0.36, 0.02, { ...det(S.mat), bevel: 0.008 });
+          this._box(S, cx, h * 0.27, 0.05, pw, h * 0.34, 0.02, { ...det(S.mat), bevel: 0.008 });
+        }
+        this._box(S, cx + in_ * (lw / 2 - 0.1), 1.05, 0.085, 0.035, style === 'glass' ? 0.6 : 0.2, 0.05, det('metal_painted_yellow'));
+        this._box(S, cx, 0.2, 0.05, lw - 0.1, 0.22, 0.03, det(frame));          // kick plate
+      }
+    }
+    if (s.light !== false && style !== 'roller') {
+      this._box(S, 0, h + F + 0.2, 0.1 - proud / 2, Math.min(w, 1.1), 0.12, 0.2 + proud, { ...det(frame), bottom: 'light_panel' });
+    }
   }
 
   // ------------------------------------------------------------------ phase 2: meshes

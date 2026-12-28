@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every multiplayer suite and checks each one (from fps/; ~10 minutes; exit code = number of failed suites).
-# Suites: move smoke hostloop session duel latejoin arsenal weapons2 mapban koth escalation menu (menu always uses the
+# Suites: move dash smoke hostloop session duel latejoin arsenal weapons2 mapban koth escalation menu (menu always uses the
 # Node relay).
 #   bash tools/mp/run_all.sh                 the Python relay (tools/serve.py, as in the browser version)
 #   bash tools/mp/run_all.sh --node-relay    the desktop app's Node relay (desktop/relay.js)
@@ -24,6 +24,9 @@ run move \
   --page "index.html?$C/move.js&net=host&room={room}&players=3&map=sandbox&bots=2&mode=ffa&duration=30&godall=1" \
   --page "index.html?$C/move.js&net=join&room={room}&name=C1&duration=30" \
   --page "index.html?$C/move.js&net=join&room={room}&name=C2&duration=30"
+run dash \
+  --page "index.html?$C/dash.js&net=host&room={room}&players=2&map=sandbox&bots=1&mode=ffa&time=5&duration=28" \
+  --page "index.html?$C/dash.js&net=join&room={room}&name=C1&duration=28"
 run smoke \
   --page "index.html?$C/smoke.js&net=host&room={room}&players=3&map=sandbox&bots=2&mode=ffa&time=0.5&duration=120&godall=1" \
   --page "index.html?$C/smoke.js&net=join&room={room}&name=C1&duration=120" \

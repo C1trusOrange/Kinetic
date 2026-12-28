@@ -51,7 +51,7 @@ const box = (x0, y0, z0, x1, y1, z1, mat = 'concrete', o) => add({
 /** Box standing on y, centred on x / z, yawed by rot. */
 const obox = (x, y, z, w, h, d, rot, mat, o) => add({ type: 'box', pos: [x, y + h / 2, z], size: [w, h, d], rot, mat, ...o });
 const stairs = (x0, z0, x1, z1, y0, y1, dir, mat = 'concrete', top = 'concrete_dark', o) => add({
-  type: 'stairs', pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)], dir, mat, top, ...o,
+  type: 'stairs', pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)], dir, mat, top, nosing: 'metal_painted_yellow', ...o,
 });
 const ramp = (x0, z0, x1, z1, y0, y1, dir, mat = 'concrete', top = 'concrete_dark', o) => add({
   type: 'ramp', pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)], dir, mat, top, ...o,
@@ -59,8 +59,7 @@ const ramp = (x0, z0, x1, z1, y0, y1, dir, mat = 'concrete', top = 'concrete_dar
 const cyl = (x, y0, z, r, h, mat, o) => add({ type: 'cylinder', pos: [x, y0 + h / 2, z], radius: r, height: h, mat, ...o });
 const pipe = (axis, x, y, z, len, r, mat = 'metal_rust', o) => add({ type: 'cylinder', pos: [x, y, z], radius: r, height: len, sides: 10, axis, mat, ...o });
 const rail = (x0, y0, z0, x1, y1, z1, o) => add({ type: 'railing', from: [x0, y0, z0], to: [x1, y1, z1], ...o });
-/** Sloped railing beside a flight of stairs: visual only (railing collision is a level slab). */
-const stairRail = (x0, y0, z0, x1, y1, z1) => rail(x0, y0, z0, x1, y1, z1, { collide: false });
+const door = (x, y, z, nx, nz, o) => add({ type: 'door', pos: [x, y, z], rot: Math.atan2(nx, nz), ...o });
 const deck = (a, b, w = 2.6, railings = 'both', o) => add({ type: 'catwalk', from: a, to: b, width: w, railings, ...o });
 const crate = (x, y, z, s = 1.2, rot = 0) => add({ type: 'crate', pos: [x, y + (Array.isArray(s) ? s[1] : s) / 2, z], size: s, rot });
 const barrel = (x, z, y = 0, mat = 'container_orange') => add({ type: 'cylinder', pos: [x, y + 0.55, z], radius: 0.42, height: 1.1, sides: 10, mat, top: 'metal_dark' });
@@ -184,6 +183,7 @@ cyl(-5, T1, -34.25, 1.05, 3.1, 'metal_rust', { sides: 14 });
 cyl(-5, 5.4, -34.25, 1.2, 0.3, 'metal_dark', { sides: 14 });
 cyl(-5, 6.9, -34.25, 1.2, 0.3, 'metal_dark', { sides: 14 });
 pipe('z', -5, 6.0, -36.1, 0.3, 0.55, 'metal_painted_yellow', { sides: 12, collide: false });   // hand wheel
+pipe('z', -5, 6.0, -35.65, 0.9, 0.09, 'metal_dark', { collide: false });                       // and its spindle
 pipe('x', -22, 7.05, -33.7, 28, 0.2, 'metal_rust', { collide: false });
 pipe('x', 12, 7.05, -37.2, 28, 0.2, 'metal_rust', { collide: false });
 for (const x of [-32, -24, -16]) ceilLight(x, 7.6, -32.5, 1.8, 0.4);
@@ -191,6 +191,7 @@ for (const x of [2, 10, 18, 24]) ceilLight(x, 7.6, -36, 1.8, 0.4);
 ceilLight(-5, 7.6, -31.8, 1.8, 0.4);
 glow(-8.05, 6.4, -32.5, 1.2, 0.3, -1, 0, 'neon_amber');      // chamber signs
 glow(-1.95, 6.4, -36, 1.2, 0.3, 1, 0, 'neon_amber');
+for (const [x, z] of [[-8.05, -32.5], [-1.95, -36]]) for (const d of [-0.45, 0.45]) cyl(x, 6.54, z + d, 0.02, 1.06, 'metal_dark', { sides: 4, collide: false });   // hung from the ceiling
 
 // spillway section (x 26..40): sill at T1, three piers carrying the crest bridge, radial gates
 box(26, -6, -40, 40, T1, -30, 'concrete', { top: 'concrete_dark' });
@@ -210,8 +211,9 @@ wall('x', -39.8, 40, 44, T2, 12.6, 0.4, 'concrete');
 wall('z', 43.8, -39.6, -33.4, T2, 12.6, 0.4, 'concrete');
 wall('x', -33.2, 40, 44, T2, 12.6, 0.4, 'concrete', [[42.1, 1.8, 10.3, 11.7]]);
 wall('z', 40.2, -39.6, -33.4, T2, 12.6, 0.4, 'concrete', [[-36.4, 2.0, T2, 11.7]]);
+frame('z', 40.2, 0.4, -36.4, 2.0, T2, 11.7);
 box(39.7, 12.6, -40.3, 44.3, 13.0, -32.7, 'concrete', { top: 'roof_gravel' });
-glow(40.6, 12.1, -36.4, 1.6, 0.36, -1, 0, 'neon_amber');
+glow(39.96, 12.2, -36.4, 1.6, 0.36, -1, 0, 'neon_amber');
 box(42.3, T2, -39.2, 43.4, 10.2, -37, 'metal_panel', { top: 'metal_dark' });  // gate control desk
 
 // crest road: north parapet, lamp posts, gate hoists, gantry crane, truck, barriers
@@ -249,6 +251,10 @@ wall('x', -12.3, -24, 16, 0, 12.4, 0.6, 'brick', [
 ]);
 wall('z', -23.7, -30, -12.6, 0, 12.4, 0.6, 'brick', [[-15, 3.0, 0, 3.4], [-28.1, 2.4, T1, 7.3], [-21, 3.0, 9, 11.4]]);
 wall('z', 15.7, -30, -12.6, 0, 12.4, 0.6, 'brick', [[-16, 3.0, 0, 3.4], [-28.4, 2.4, T1, 7.3], [-21, 3.0, 9, 11.4]]);
+for (const x of [-23.7, 15.7]) {
+  frame('z', x, 0.6, x < 0 ? -15 : -16, 3, 0, 3.4);
+  frame('z', x, 0.6, x < 0 ? -28.1 : -28.4, 2.4, T1, 7.3);
+}
 frame('x', -12.3, 0.6, -17, 3.2, 0, 3.4);
 frame('x', -12.3, 0.6, 7, 3.2, 0, 3.4);
 frame('x', -12.3, 0.6, -9, 2.4, T1, 7.3);
@@ -276,7 +282,7 @@ for (const x of [-14, -4, 6]) {
   cyl(x, 0.5, -21, 2.8, 2.1, 'ceramic_teal', { sides: 20, top: 'metal_dark' });
   cyl(x, 2.6, -21, 1.9, 0.6, 'metal_dark', { sides: 16 });
   cyl(x, 3.2, -21, 0.95, 1.1, 'ceramic_teal', { sides: 14, top: 'metal_painted_yellow' });
-  box(x - 2.9, 0.5, -24.8, x + 2.9, 0.52, -24.5, 'hazard', { collide: false });   // walkway markings
+  box(x - 2.9, 0, -24.9, x + 2.9, 0.02, -24.6, 'hazard', { collide: false, shadow: false });   // walkway markings
 }
 // T1: concrete gallery along the dam face and along the windows, steel cross bridges
 box(-23.4, 4.1, -30, 15.4, T1, -27.4, 'concrete', { top: 'concrete_floor' });
@@ -287,10 +293,8 @@ for (const [x0, x1] of [[-20.8, -10.3], [-7.7, -0.3], [2.3, 12.8]]) rail(x0, T1,
 for (const [x0, x1] of [[-23.4, -10.3], [-7.7, -0.3], [2.3, 15.4]]) rail(x0, T1, -15.15, x1, T1, -15.15);
 for (const x of [-20, -6, 8]) for (const z of [-27.7, -14.9]) box(x - 0.3, 3.3, z - 0.3, x + 0.3, 4.1, z + 0.3, 'concrete_dark', { collide: false });   // corbels
 // stairs from the floor up onto the north gallery at both ends
-stairs(-23.4, -27.4, -20.8, -19.4, 0, T1, '-z');
-stairs(12.8, -27.4, 15.4, -19.4, 0, T1, '-z');
-stairRail(-20.75, 0, -19.4, -20.75, T1, -27.4);
-stairRail(12.85, 0, -19.4, 12.85, T1, -27.4);
+stairs(-23.4, -27.4, -20.8, -19.4, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'right' });
+stairs(12.8, -27.4, 15.4, -19.4, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'left' });
 // overhead crane: runway girders on the walls, the bridge girder across the hall, trolley and hook
 box(-23.4, 9.6, -30, 15.4, 10.2, -29.4, 'metal_dark');
 box(-23.4, 9.6, -13.2, 15.4, 10.2, -12.6, 'metal_dark');
@@ -310,19 +314,18 @@ crate(-6.6, 1.2, -28.5, 0.9, 0.3);
 // ================================================================== 3. WEST COURT, SWITCHBACK STAIRS, VALVE HOUSE
 box(-42, 0, -30, -39.4, T2, -27, 'concrete', { top: 'concrete_dark' });     // buttress: the crest's west landing
 box(-39.4, 0, -30, -31.4, T1, -27);                                          // under flight A
-stairs(-39.4, -30, -31.4, -27, T1, T2, '-x');                                // flight A: crest -> terrace
+stairs(-39.4, -30, -31.4, -27, T1, T2, '-x', 'concrete', 'concrete_dark', { rails: 'left' });                                // flight A: crest -> terrace
 box(-31.4, 4.0, -30, -24, T1, -26, 'concrete', { top: 'concrete_floor' });  // terrace (T1)
 box(-31.4, 0, -26.8, -30.6, 4.0, -26, 'concrete_dark');                      // terrace columns
 box(-28.2, 0, -26.8, -27.4, 4.0, -26, 'concrete_dark');
-stairs(-27, -26, -24, -18, 0, T1, '-z');                                     // flight B: terrace -> court
+stairs(-27, -26, -24, -18, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'left' });                                     // flight B: terrace -> court
 rail(-42, T2, -27.05, -39.4, T2, -27.05);
-stairRail(-39.4, T2, -27.05, -31.4, T1, -27.05);
 rail(-31.4, T1, -26.05, -27.4, T1, -26.05);
-stairRail(-27.05, T1, -26, -27.05, 0, -18);
 // valve house (closed block) + spare penstock sections + crates
 box(-40.5, 0, -22, -35, 3.4, -16, 'brick', { top: 'roof_gravel' });
 box(-40.7, 3.4, -22.2, -34.8, 3.7, -15.8, 'concrete_dark', { top: 'roof_gravel' });
-glow(-37.75, 2.6, -15.97, 1.4, 0.35, 0, 1, 'neon_amber');
+door(-37.75, 0, -16, 0, 1, { style: 'double', light: false });
+glow(-37.75, 2.75, -15.97, 1.4, 0.3, 0, 1, 'neon_amber');
 pipe('z', -32, 0.9, -11.5, 4.5, 0.9);
 pipe('z', -30.1, 0.9, -11.5, 4.5, 0.9);
 pipe('z', -31.05, 2.5, -11.5, 4.5, 0.9);
@@ -333,15 +336,13 @@ crate(-40.6, 0, -9, 1.2, 0.4);
 // ================================================================== 4. ALLEY, SPILLWAY CHUTE, ACCESS ROAD
 box(22, -4, -30, 26, T1, 14, 'concrete', { top: 'concrete_floor' });         // west bank: the walkway
 box(19, 0, -24, 22, T1, -22, 'concrete', { top: 'concrete_floor' });          // alley stair landing
-stairs(19, -22, 22, -14, 0, T1, '-z');                                         // alley -> walkway
-stairRail(19.05, 0, -14, 19.05, T1, -22);
+stairs(19, -22, 22, -14, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'left' });                                         // alley -> walkway
 rail(19, T1, -23.95, 22, T1, -23.95);
 box(16, 4.1, -30, 22, T1, -26.8, 'concrete', { top: 'concrete_floor' });      // alley bridge
 rail(16, T1, -26.85, 22, T1, -26.85);
 rail(22.15, T1, -26.8, 22.15, T1, -24);
 rail(22.15, T1, -22, 22.15, T1, 14);
-stairs(22, 14, 28, 22, 0, T1, '-z');                                          // walkway -> loading yard
-stairRail(27.95, T1, 14, 27.95, 0, 22);
+stairs(22, 14, 27.4, 22, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'both' });                                          // walkway -> loading yard
 // the chute: base, floor (8.4 deg), a sheet of water down the middle, walls
 box(28, -6, -30, 38, RIVER, 14);
 ramp(28, -30, 38, 18, RIVER, T1, '-z', 'concrete', 'concrete_dark');
@@ -358,14 +359,12 @@ for (const z of [-6, 10]) {
   box(32.5, RIVER, z - 0.6, 33.5, 4.0, z + 0.6, 'concrete_dark');             // pier
 }
 // access road: stairs up to the crest's east end and down into the basin
-stairs(40, -30, 44, -22, T1, T2, '-z');
-stairRail(40.05, T1, -22, 40.05, T2, -30);
-stairs(39.5, 14, 44, 26.5, RIVER, T1, '-z');
-stairRail(39.55, T1, 14, 39.55, RIVER, 26.5);
+stairs(40, -30, 44, -22, T1, T2, '-z', 'concrete', 'concrete_dark', { rails: 'left' });
+stairs(39.5, 14, 44, 26.5, RIVER, T1, '-z', 'concrete', 'concrete_dark', { rails: 'left' });
 // stilling basin: baffle blocks, stairs up to the loading yard
 for (const x of [29.6, 32.2, 34.8, 37.4]) box(x - 0.6, RIVER, 19.4, x + 0.6, RIVER + 1.1, 20.6, 'concrete_dark');
 for (const x of [30.9, 33.5, 36.1]) box(x - 0.6, RIVER, 22.9, x + 0.6, RIVER + 1.1, 24.1, 'concrete_dark');
-stairs(28, 25.4, 33, 28.9, RIVER, 0, '-x');
+stairs(28, 25.4, 33, 28.9, RIVER, 0, '-x', 'concrete', 'concrete_dark', { rails: 'both' });
 // access road dressing: cable reel, barrier, lamp
 pipe('z', 42.6, 1.0 + T1, -12, 1.2, 1.0, 'wood_planks', { sides: 12 });
 krail(41.2, T1, 2, Math.PI / 2, 2.6);
@@ -378,6 +377,7 @@ function transformer(x, z) {
   box(x - 1.8, 0.7, z - 2.0, x + 1.8, 3.0, z - 1.3, 'metal_corrugated');
   box(x - 1.8, 0.7, z + 1.3, x + 1.8, 3.0, z + 2.0, 'metal_corrugated');
   pipe('x', x, 4.05, z + 0.5, 3.2, 0.45, 'metal_panel', { sides: 12 });
+  for (const dx of [-1.1, 1.1]) box(x + dx - 0.12, 3.5, z + 0.15, x + dx + 0.12, 3.85, z + 0.85, 'metal_dark', { collide: false });   // saddles
   for (const dx of [-1.2, 0, 1.2]) cyl(x + dx, 3.5, z - 0.5, 0.16, 1.5, 'ceramic_white', { sides: 8, collide: false });
 }
 for (const x of [-16, -4, 8]) transformer(x, 5);
@@ -413,10 +413,13 @@ wall('x', -5.75, -42, -24, 0, 8.6, 0.5, 'concrete', [[-33, 2.4, 0, 3], [-38.5, 2
 wall('x', 17.75, -42, -24, 0, 8.6, 0.5, 'concrete', [[-30, 2.4, 0, 3], [-34, 3, 5.4, 7.4], [-27.5, 2, 5.4, 7.4]]);
 wall('z', -24.25, -5.5, 17.5, 0, 8.6, 0.5, 'concrete', [[0, 2.4, 0, 3], [-2, 2.4, T1, 7.3], [5.5, 9, 5.4, 7.8], [13, 2.4, 0, 3], [14.5, 3, 5.4, 7.6]]);
 wall('z', -41.75, -5.5, 17.5, 0, 8.6, 0.5, 'concrete');
+frame('x', -5.75, 0.5, -33, 2.4, 0, 3);
+frame('x', 17.75, 0.5, -30, 2.4, 0, 3);
+frame('z', -24.25, 0.5, 13, 2.4, 0, 3);
 frame('z', -24.25, 0.5, 0, 2.4, 0, 3);
 frame('z', -24.25, 0.5, -2, 2.4, T1, 7.3);
 glow(-24.3, 8.0, 5.5, 5, 0.5, 1, 0, 'neon_steel');          // name band over the control room windows
-// floors: T1 slab round the stairwell (x -41.5..-38.7, z 0..8); roof slab round the roof stair (z 9.5..17.5)
+// floors: T1 slab round the stairwell (x -41.5..-38.7, z 0..8); roof slab round the roof stair (z 9.5..16.4)
 const slab = { top: 'stone_tiles', bottom: 'plaster' };
 box(-41.5, 4.1, -5.5, -24.5, T1, 0, 'concrete', slab);
 box(-38.7, 4.1, 0, -24.5, T1, 8, 'concrete', slab);
@@ -424,26 +427,26 @@ box(-41.5, 4.1, 8, -24.5, T1, 17.5, 'concrete', slab);
 const roofSlab = { top: 'roof_gravel', bottom: 'plaster' };
 box(-42.2, 8.6, -6.2, -23.8, T2, 9.5, 'concrete', roofSlab);
 box(-38.7, 8.6, 9.5, -23.8, T2, 18.2, 'concrete', roofSlab);
-box(-42.2, 8.6, 17.5, -38.7, T2, 18.2, 'concrete', roofSlab);
-box(-42.2, 8.6, 9.5, -41.5, T2, 17.5, 'concrete', roofSlab);
+box(-42.2, 8.6, 16.4, -38.7, T2, 18.2, 'concrete', roofSlab);
+box(-42.2, 8.6, 9.5, -41.5, T2, 16.4, 'concrete', roofSlab);
 parapet(-42.2, T2, -6.2, -23.8, 10, -5.8, 'concrete');
 parapet(-38.3, T2, 17.8, -23.8, 10, 18.2, 'concrete');
 parapet(-24.2, T2, -5.8, -23.8, 10, 17.8, 'concrete');
 parapet(-42.2, T2, -5.8, -41.8, 10, 9.1, 'concrete');
 // stairs: ground -> T1 (rises north), T1 -> roof (rises south) under a bulkhead
-stairs(-41.5, 0, -38.7, 8, 0, T1, '-z');
-stairs(-41.5, 9.5, -38.7, 17.5, T1, T2, '+z');
+stairs(-41.5, 0, -38.7, 8, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'right' });
+// 1.4 m of landing at the top, inside the bulkhead; the guard starts past the plaster wall (z 9.85 .. 10.15)
+stairs(-41.5, 8.9, -38.7, 16.4, T1, T2, '+z', 'concrete', 'concrete_dark', { rails: 'left', railCut: { left: [[0, 1.35]] } });
 rail(-38.65, T1, 0, -38.65, T1, 8);
 rail(-41.5, T1, 8.05, -38.7, T1, 8.05);
-// starts past the plaster wall at z 9.85..10.15 (from z 9.5 its first 65 cm ran through the wall and out the far side)
-stairRail(-38.65, T1 + (T2 - T1) * (10.2 - 9.5) / 8, 10.2, -38.65, T2, 17.5);
 box(-42.2, T2, 9.1, -38.3, 12, 9.5);                                        // bulkhead: north wall
-wall('z', -38.5, 9.5, 18.2, T2, 12, 0.4, 'concrete', [[16, 2.6, T2, 11.4]]); // east wall with the exit
+wall('z', -38.5, 9.5, 18.2, T2, 12, 0.4, 'concrete', [[16.75, 2.1, T2, 11.4]]); // east wall with the exit onto the landing
 box(-42.2, T2, 9.5, -41.8, 12, 18.2);                                       // west wall
 box(-41.8, T2, 17.8, -38.7, 12, 18.2);                                      // south wall
 box(-42.4, 12, 8.9, -38.1, 12.4, 18.4, 'concrete', { top: 'roof_gravel' }); // bulkhead roof
 // ground floor: lobby / switchgear hall partition, cabinets, desk
 wall('x', 4, -38.7, -24.5, 0, 4.1, 0.3, 'plaster', [[-31, 2.4, 0, 3]]);
+frame('x', 4, 0.3, -31, 2.4, 0, 3);
 for (const z of [7.5, 11.5, 15]) box(-36.5, 0, z - 0.4, -30.5, 2.2, z + 0.4, 'metal_panel', { top: 'metal_dark' });
 box(-33, 0, -1.5, -29.5, 1.1, -0.6, 'wood_planks', { top: 'metal_dark' });
 box(-38.4, 0, -5.5, -35.4, 2.1, -4.95, 'metal_panel', { top: 'metal_dark' });                    // lockers
@@ -453,6 +456,7 @@ for (const x of [-36, -29]) ceilLight(x, 4.1, -1, 1.6, 0.4);
 for (const z of [9.5, 13.3]) ceilLight(-33.5, 4.1, z, 1.6, 0.4);
 // T1: control room / office partition, consoles, mimic board
 wall('x', 10, -38.7, -24.5, T1, 8.6, 0.3, 'plaster', [[-31, 2.2, T1, 7.2]]);
+frame('x', 10, 0.3, -31, 2.2, T1, 7.2);
 box(-35.2, T1, -3.6, -27.6, T1 + 1.05, -2.7, 'metal_panel', { top: 'metal_dark' });
 box(-35.2, T1, -2.7, -34.3, T1 + 1.05, 2.6, 'metal_panel', { top: 'metal_dark' });
 box(-28.5, T1, 2.4, -25.6, T1 + 1.05, 3.3, 'metal_panel', { top: 'metal_dark' });
@@ -474,13 +478,19 @@ wall('z', -15.8, 16.4, 25.6, 0, 4.1, 0.4, WM);
 wall('z', 9.8, 16.4, 25.6, 0, 4.1, 0.4, WM, [[21, 3, 0, 3.4]]);
 frame('x', 16.2, 0.4, -10, 3.2, 0, 3.4, 'hazard');
 frame('x', 16.2, 0.4, 4, 3.2, 0, 3.4, 'hazard');
+frame('x', 25.8, 0.4, -4, 5, 0, 3.6, 'hazard');
+frame('x', 25.8, 0.4, 6, 2.4, 0, 3);
+frame('z', 9.8, 0.4, 21, 3, 0, 3.4, 'hazard');
 box(-16.2, 4.1, 15.8, 10.2, T1, 26.2, 'metal_dark', { top: 'roof_gravel' });
 parapet(-16.2, T1, 15.8, 10.2, 5.1, 16.2, 'metal_dark');
 parapet(-16.2, T1, 25.8, 10.2, 5.1, 26.2, 'metal_dark');
 parapet(9.8, T1, 16.2, 10.2, 5.1, 25.8, 'metal_dark');
 parapet(-16.2, T1, 19.6, -15.8, 5.1, 25.8, 'metal_dark');      // west: gap where the stair arrives
-stairs(-19, 17, -16, 25, 0, T1, '-z');
-stairRail(-18.95, 0, 25, -18.95, T1, 17);
+stairs(-19, 17, -16, 25, 0, T1, '-z', 'concrete', 'concrete_dark', { rails: 'left' });
+box(-19, 4.1, 15.6, -16.2, T1, 17, 'concrete', { top: 'concrete_dark' });    // landing: turn left onto the roof
+box(-18.9, 0, 15.7, -18.5, 4.1, 16.1, 'concrete_dark');
+rail(-18.93, T1, 15.6, -18.93, T1, 17);
+rail(-19, T1, 15.67, -16.2, T1, 15.67);
 // roof: skylight humps, AC unit, water tank (cover)
 box(-11, T1, 19, -8, 5.2, 23, 'metal_corrugated', { top: 'metal_dark' });
 box(1, T1, 19, 4, 5.2, 23, 'metal_corrugated', { top: 'metal_dark' });
@@ -526,8 +536,8 @@ for (const wz of [21.6, 24.8]) for (const wx of [-36.65, -34.35]) pipe('x', wx, 
 box(-30, 0, 21, -26, 0.8, 23, 'concrete_dark', { top: 'grass' });
 
 // ================================================================== 9. RIVER (lane 3)
-stairs(-38, 30, -35, 34.6, RIVER, 0, '-z');
-stairs(8, 30, 11, 34.6, RIVER, 0, '-z');
+stairs(-38, 30, -35, 34.6, RIVER, 0, '-z', 'concrete', 'concrete_dark', { rails: 'both' });
+stairs(8, 30, 11, 34.6, RIVER, 0, '-z', 'concrete', 'concrete_dark', { rails: 'both' });
 obox(-2, RIVER - 0.4, 33.3, 11, 2.2, 3.6, 0.06, 'metal_rust', { top: 'metal_dark' });    // half-sunk barge
 obox(-5.5, -0.8, 33.4, 2.6, 1.6, 2.4, 0.06, 'metal_panel', { top: 'metal_dark' });       // its wheelhouse
 box(-14, RIVER, 31.6, -10, -1.9, 34.6, 'concrete_dark', { top: 'concrete_dark' });       // pad platform
@@ -587,13 +597,18 @@ export default {
   killY: -16,
   previewCamera: { pos: [44, 24, 30], lookAt: [-2, 3, -14] },
   theme: {
-    sky: { top: '#3a6db5', horizon: '#f2c79b', bottom: '#6b6a72', sunColor: '#ffd49a', sunSize: 1.5, stars: false, clouds: 0.3 },
+    sky: { hdri: { image: 'spillway', gain: 0.4, tint: '#ffe2c4' }, top: '#3a6db5', horizon: '#f2c79b', bottom: '#6b6a72', sunColor: '#ffd49a', sunSize: 1.5, stars: false, clouds: 0.3 },
     sun: { dir: [-0.56, 0.42, 0.71], color: '#ffc98a', intensity: 2.8 },
     hemi: { sky: '#b4bfd0', ground: '#6b5236', intensity: 0.66 },
     fog: { color: '#aab3c2', near: 70, far: 330 },
     exposure: 0.95,
     envIntensity: 0.55,
     bloom: { strength: 2.4, radius: 0.8, threshold: 0.7, knee: 0.3 },
+    wet: 0.42,
+    reflection: { y: -2.1, areas: [[-42, 30, 44, 36.6], [28, 14, 44, 30]], brightness: 1.1 },   // the river (WATER)
+    air: { density: 0.000315, falloff: 0.05, noise: 0.8, focus: 0.58, halo: 1.2 },
+    ambient: { count: 230, color: '#fff2dc', color2: '#d8e6f2', size: 0.015, velocity: [0.45, 0.06, -0.2], sway: 0.5, shade: 0.2, twinkle: 0.25, opacity: 0.7 },
+    grade: { contrast: 0.2, gamma: [1.13, 1.13, 1.13], gain: [1.03, 1.0, 0.97], shadows: '#4f7390', highlights: '#ffc880', split: 0.14, vignette: 0.26 },
   },
   solids,
   lights: [

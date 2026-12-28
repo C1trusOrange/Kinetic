@@ -52,8 +52,13 @@ export const EF = Object.freeze({
   TELEPORT: 1 << 14, LAGGING: 1 << 15,
 });
 
-/** Snapshot entity flags2 (u8): b0-1 grapple state (0 idle, 1 flying, 2 attached, 3 retract). */
-export const EF2 = Object.freeze({ GRAPPLE_MASK: 0x03, DISCONNECTED: 1 << 2, HAS_SCORE: 1 << 3, HELD: 1 << 4 });
+/**
+ * Entity flags2 (u8), snapshots and CSTATE (which only uses the grapple, DASH and SLAM bits): b0-1 grapple state (0 idle,
+ * 1 flying, 2 attached, 3 retract). DASH: CSTATE "I am dashing", snapshot "the host lets nothing hit it now".
+ */
+export const EF2 = Object.freeze({
+  GRAPPLE_MASK: 0x03, DISCONNECTED: 1 << 2, HAS_SCORE: 1 << 3, HELD: 1 << 4, DASH: 1 << 5, SLAM: 1 << 6, WALL_RIGHT: 1 << 7,
+});
 
 /** Snapshot own-block flags. */
 export const OWN = Object.freeze({ ALIVE: 1 << 0, PROTECTED: 1 << 1, SHOCKED: 1 << 2, HELD: 1 << 3 });

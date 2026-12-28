@@ -17,7 +17,7 @@
  */
 
 /** Game protocol version: sent with host/join; the relay refuses joins whose version differs from the host's. */
-export const PROTOCOL_VERSION = 4;   // 2: new weapons, arrows, Tempest ramp + heat; 3: map ban vote; 4: modes online (hill state, Escalation events), team assignment
+export const PROTOCOL_VERSION = 5;   // 5: dash / slam / wall-side bits, slam and parry actions, bot grapple; 2: new weapons, arrows, Tempest ramp + heat; 3: map ban vote; 4: modes online (hill state, Escalation events), team assignment
 /** WebSocket endpoint of the relay (same host and port as the page). */
 export const RELAY_PATH = '/ws';
 export const HOST_PEER = 0;

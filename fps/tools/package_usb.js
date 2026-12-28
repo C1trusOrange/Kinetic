@@ -15,7 +15,7 @@
  *   - the music as data: URLs, re-encoded to MUSIC_KBPS Opus first (the tracks are most of the file; --music-kbps 0
  *     keeps the originals). src/core/Audio.js fetches its tracks by URL, and fetch() reads a data: URL fine from a
  *     file:// page where it cannot read a file next to it, so only the three URLs change, at bundle time,
- *   - the sound effects (sounds/sfx.ogg) as a data: URL too, untouched.
+ *   - the sound effects (sounds/sfx.ogg) and the skies (skies/*.webp) as data: URLs too, untouched.
  *
  * It plays against bots only: there is no relay on a USB stick, so the page carries the same empty
  * <meta name="kinetic-relay"> as the web build and the Multiplayer screen says so (src/net/NetSession.js).
@@ -107,7 +107,10 @@ const threeResolver = {
   },
 };
 
-/** esbuild plugin: the music URLs in Audio.js and the sound effects URL in SoundBank.js become data: URLs. */
+/** The sky pictures src/world/SkyImages.js loads. */
+const skyFiles = () => fs.readdirSync(path.join(ROOT, 'skies')).filter(f => f.endsWith('.webp')).map(f => `skies/${f}`);
+
+/** esbuild plugin: the music URLs in Audio.js, the sound effects URL in SoundBank.js and the skies in SkyImages.js become data: URLs. */
 function audioInliner(urls, soundUrl) {
   return {
     name: 'audio',
@@ -121,6 +124,14 @@ function audioInliner(urls, soundUrl) {
         contents: replaceOnce(fs.readFileSync(args.path, 'utf8'), `'${SOUND_FILE}'`, JSON.stringify(soundUrl), 'SoundBank.js sound URL'),
         loader: 'js',
       }));
+      build.onLoad({ filter: /[\\/]src[\\/]world[\\/]SkyImages\.js$/ }, args => {
+        let src = fs.readFileSync(args.path, 'utf8');
+        for (const rel of skyFiles()) {
+          const url = 'data:image/webp;base64,' + fs.readFileSync(path.join(ROOT, rel)).toString('base64');
+          src = replaceOnce(src, `'${rel}'`, JSON.stringify(url), `SkyImages.js file ${rel}`);
+        }
+        return { contents: src, loader: 'js' };
+      });
     },
   };
 }

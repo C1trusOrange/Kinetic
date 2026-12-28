@@ -21,7 +21,7 @@ add({ type: 'box', min: [-32, -5, 26], max: [32, 0, 32], ...FLOOR });
 add({ type: 'box', min: [-14, -5, 8], max: [32, 0, 26], ...FLOOR });
 add({ type: 'box', min: [-32, -5, 8], max: [-28, 0, 26], ...FLOOR });
 add({ type: 'box', min: [-28, -6, 8], max: [-14, -4, 26], mat: 'concrete_dark', top: 'concrete_floor' });
-add({ type: 'ramp', pos: [-18, -2, 17], size: [8, 4, 3.6], dir: '+x', mat: 'concrete_dark', top: 'concrete_floor' });
+add({ type: 'ramp', pos: [-18, -2, 17], size: [8, 4, 3.6], dir: '+x', mat: 'concrete_dark', top: 'concrete_floor', rails: 'both' });
 
 // ---------------------------------------------------------------- boundary (visible walls + invisible extension)
 add({ type: 'wall', from: [-32, -31.5], to: [32, -31.5], y0: -5, height: 15, thickness: 1, mat: 'concrete' });
@@ -49,8 +49,8 @@ for (const sx of [-1, 1]) {
   add({ type: 'box', min: [-8.15, 3.55, sx * 8 - 0.15], max: [8.15, 3.9, sx * 8 + 0.15], mat: 'metal_dark' });
   for (const sz of [-1, 1]) add({ type: 'pillar', pos: [sx * 6.5, 1.95, sz * 6.5], radius: 0.7, height: 3.9, sides: 10, mat: 'concrete' });
 }
-add({ type: 'stairs', pos: [0, 2.25, 12], size: [4, 4.5, 8], dir: '-z', mat: 'concrete', top: 'metal_grate' });
-add({ type: 'ramp', pos: [12, 2.25, 0], size: [8, 4.5, 4], dir: '-x', mat: 'concrete_dark', top: 'metal_grate' });
+add({ type: 'stairs', pos: [0, 2.25, 12], size: [4, 4.5, 8], dir: '-z', mat: 'concrete', top: 'metal_grate', rails: 'both' });
+add({ type: 'ramp', pos: [12, 2.25, 0], size: [8, 4.5, 4], dir: '-x', mat: 'concrete_dark', top: 'metal_grate', rails: 'both' });
 // deck railings (gaps for the stairs, ramp and the bridge)
 add({ type: 'railing', from: [-8, 4.5, -8], to: [-1.25, 4.5, -8] });
 add({ type: 'railing', from: [1.25, 4.5, -8], to: [8, 4.5, -8] });
@@ -72,12 +72,13 @@ add({ type: 'panel', pos: [0, 3.72, -8.18], size: [12, 0.16], mat: 'neon_orange'
 add({ type: 'catwalk', from: [0, 4.5, -8], to: [0, 4.5, -23.8], width: 2.6, railings: 'both' });
 add({ type: 'box', min: [-10, 0, -31], max: [10, 4.5, -24], mat: 'concrete', top: 'concrete_floor' });
 add({ type: 'box', min: [-10.2, 4.25, -31], max: [10.2, 4.5, -23.8], mat: 'metal_dark', top: 'concrete_floor' });
-add({ type: 'stairs', pos: [14, 2.25, -27.5], size: [8, 4.5, 3.2], dir: '-x', mat: 'concrete', top: 'metal_grate' });
+add({ type: 'stairs', pos: [14, 2.25, -27.5], size: [8, 4.5, 3.2], dir: '-x', mat: 'concrete', top: 'metal_grate', rails: 'both' });
 add({ type: 'container', pos: [-5.2, 5.8, -28], rot: Math.PI / 2, color: 'red' });
 add({ type: 'container', pos: [6.5, 5.8, -27.4], rot: 0.15, color: 'white' });
 add({ type: 'railing', from: [-10, 4.5, -24], to: [-1.25, 4.5, -24] });
 add({ type: 'railing', from: [1.25, 4.5, -24], to: [10, 4.5, -24] });
-add({ type: 'railing', from: [10, 4.5, -24], to: [10, 4.5, -27.9] });
+add({ type: 'railing', from: [10, 4.5, -24], to: [10, 4.5, -25.9] });
+add({ type: 'railing', from: [10, 4.5, -29.1], to: [10, 4.5, -31] });
 add({ type: 'railing', from: [-10, 4.5, -24], to: [-10, 4.5, -31] });
 
 // ---------------------------------------------------------------- wall-run corridor (NW)
@@ -142,6 +143,7 @@ for (const [x, z] of [[27, -4], [28, -2.6], [27.4, -1.2], [-12, -27], [-13.2, -2
   add({ type: 'cylinder', pos: [x, 0.55, z], radius: 0.42, height: 1.1, sides: 12, mat: 'container_orange' });
 }
 add({ type: 'cylinder', pos: [29.6, 3.2, 8], radius: 0.28, height: 12, sides: 8, axis: 'z', mat: 'metal_rust' });
+for (const z of [3, 8, 13]) add({ type: 'box', min: [29.3, 2.8, z - 0.08], max: [31, 2.94, z + 0.08], mat: 'metal_dark' });   // its wall brackets
 add({ type: 'arch', pos: [12, 2.75, 7], size: [6, 5.5, 1.2], thickness: 1.2, lintel: 1, mat: 'stone_blocks' });
 
 // ---------------------------------------------------------------- lights
@@ -162,7 +164,7 @@ export default {
   killY: -20,
   previewCamera: { pos: [30, 38, 46], lookAt: [0, 3, -2] },
   theme: {
-    sky: { top: '#2f6fd0', horizon: '#c2dbf2', bottom: '#59606a', sunColor: '#fff0d0', sunSize: 1.1, stars: false, clouds: 0.4 },
+    sky: { hdri: { image: 'sandbox', gain: 0.42 }, top: '#2f6fd0', horizon: '#c2dbf2', bottom: '#59606a', sunColor: '#fff0d0', sunSize: 1.1, stars: false, clouds: 0.4 },
     sun: { dir: [-0.38, 0.8, 0.46], color: '#fff0dc', intensity: 2.25 },
     hemi: { sky: '#d6e2f2', ground: '#5c5040', intensity: 0.66 },
     fog: { color: '#c7dcf0', near: 90, far: 330 },
@@ -170,6 +172,9 @@ export default {
     envIntensity: 0.5,
     // bloom (see Game._setupComposer): strength = the value at 100 % Glow (default setting 65 %)
     bloom: { strength: 2.4, radius: 0.8, threshold: 0.7, knee: 0.3 },
+    air: { density: 0.00015, falloff: 0.06, noise: 0.5, focus: 0.5, halo: 0.6 },
+    ambient: { count: 110, color: '#ffffff', size: 0.012, velocity: [0.2, 0.02, 0.1], sway: 0.4, shade: 0.15, opacity: 0.6 },
+    grade: { contrast: 0.12, vignette: 0.16 },
   },
   solids,
   lights,
@@ -188,8 +193,8 @@ export default {
     { pos: [-20, 0, -17.25], lookAt: [-10, 0, -17.25] },
     { pos: [-2, 4.5, -3], lookAt: [0, 4.5, 8] },
     { pos: [5, 4.5, 5], lookAt: [0, 4.5, -8] },
-    { pos: [-7, 4.5, -27], lookAt: [0, 4.5, 0] },
-    { pos: [7, 4.5, -29], lookAt: [0, 4.5, 0] },
+    { pos: [-7, 4.5, -25.4], lookAt: [0, 4.5, 0] },
+    { pos: [2.6, 4.5, -28], lookAt: [0, 4.5, 0] },
   ],
   pickups: [
     { type: 'health', pos: [0, 4.5, 4], amount: 50 },

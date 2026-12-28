@@ -82,6 +82,21 @@ export const RESPAWN_DELAY = { player: 3.0, bot: 2.5 };
 export const SPAWN_PROTECTION = 3.0;
 
 /**
+ * Siphon: a human player who damages an enemy up close gets part of it back as health. `share` of the damage within
+ * `full` metres, fading to nothing at `none` metres. Decided where damage is (offline / the host).
+ */
+export const SIPHON = { share: 0.4, full: 4, none: 9 };
+
+/** Melee parry: the first `window` s of a melee throw rockets and grenades back; heals and refills stamina. */
+export const PARRY = { window: 0.2, range: 3.4, halfAngle: 0.7, radius: 1, speedMul: 1.5, heal: 40 };
+
+/** Hit stop: seconds the match nearly freezes (offline only), and the time scale while it does. */
+export const HIT_STOP = { kill: 0.045, parry: 0.13, scale: 0.04 };
+
+/** Retro look: picture lines (shown with hard pixel edges) and brightness steps per colour channel (ordered dither). */
+export const RETRO = { off: null, light: { lines: 720, steps: 40 }, medium: { lines: 480, steps: 26 }, heavy: { lines: 300, steps: 16 } };
+
+/**
  * Graphics quality presets (selected by settings.quality; 'auto' picks one from the GPU, see core/GraphicsQuality.js).
  * Render resolution: pixel ratio min(devicePixelRatio, maxPixelRatio), lowered so the drawing buffer holds at most
  * maxMegapixels million pixels (0 = no budget), then scaled by the 'renderScale' setting. The 2.1 MP budget keeps
@@ -89,11 +104,20 @@ export const SPAWN_PROTECTION = 3.0;
  * The budget is a ceiling, not a target: core/AdaptiveRes.js lowers the resolution under it when the measured
  * frame rate says this GPU cannot carry it (settings.adaptiveRes).
  * msaa = samples of the composer's HDR target (the canvas itself is never multisampled); bloom = UnrealBloom pass.
+ * ao = screen-space occlusion taps, volumetric = light-shaft steps (both half resolution, 0 = off; with either one the
+ * frame has a readable depth buffer, which motion blur needs too); softShadows = contact-hardening sun shadows;
+ * reflections = resolution of the planar reflection relative to the frame (0 = off); surfaceDetail = procedural
+ * variation and detail normals on the world materials. All of these are uniforms or fullscreen passes: no material
+ * program depends on them.
  * 'ultra' is the former 'high' (native resolution up to DPR 1.5, 4x MSAA) for strong GPUs.
  */
 export const QUALITY_PRESETS = {
-  low: { name: 'low', maxPixelRatio: 0.75, maxMegapixels: 1.2, shadows: false, shadowMapSize: 1024, bloom: false, msaa: 0, maxDecals: 40, particleScale: 0.5 },
-  medium: { name: 'medium', maxPixelRatio: 1, maxMegapixels: 2.1, shadows: true, shadowMapSize: 1024, bloom: true, msaa: 0, maxDecals: 80, particleScale: 0.8 },
-  high: { name: 'high', maxPixelRatio: 1.5, maxMegapixels: 2.1, shadows: true, shadowMapSize: 2048, bloom: true, msaa: 2, maxDecals: 150, particleScale: 1.0 },
-  ultra: { name: 'ultra', maxPixelRatio: 1.5, maxMegapixels: 0, shadows: true, shadowMapSize: 2048, bloom: true, msaa: 4, maxDecals: 150, particleScale: 1.0 },
+  low: { name: 'low', maxPixelRatio: 0.75, maxMegapixels: 1.2, shadows: false, shadowMapSize: 1024, bloom: false, msaa: 0, maxDecals: 40, particleScale: 0.5,
+    ao: 0, volumetric: 0, softShadows: false, reflections: 0, surfaceDetail: false },
+  medium: { name: 'medium', maxPixelRatio: 1, maxMegapixels: 2.1, shadows: true, shadowMapSize: 1024, bloom: true, msaa: 0, maxDecals: 80, particleScale: 0.8,
+    ao: 6, volumetric: 8, softShadows: false, reflections: 0, surfaceDetail: true },
+  high: { name: 'high', maxPixelRatio: 1.5, maxMegapixels: 2.1, shadows: true, shadowMapSize: 2048, bloom: true, msaa: 2, maxDecals: 150, particleScale: 1.0,
+    ao: 10, volumetric: 14, softShadows: true, reflections: 0.5, surfaceDetail: true },
+  ultra: { name: 'ultra', maxPixelRatio: 1.5, maxMegapixels: 0, shadows: true, shadowMapSize: 2048, bloom: true, msaa: 4, maxDecals: 150, particleScale: 1.0,
+    ao: 14, volumetric: 24, softShadows: true, reflections: 0.75, surfaceDetail: true },
 };

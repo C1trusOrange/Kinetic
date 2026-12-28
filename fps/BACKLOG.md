@@ -17,9 +17,38 @@ Both design documents are summarised further down.
 - **Menu at 1280x720**: the time-limit row in Match Setup sits partly under the Back/Deploy footer.
 - **Map pads**: new-weapon pads exist on every map; crates on Aerie pin kinetic/smoke specials.
 
+## Graphics pass (2026-12-27): follow-ups
+
+- **Not measured on an integrated GPU.** Timings were taken on an RTX 4070 Ti SUPER. Medium gained occlusion, light shafts and motion blur; if an iGPU cannot hold 60 fps, lower `ao` / `volumetric` of `medium` in `constants.QUALITY_PRESETS` first (adaptive resolution covers the gap meanwhile).
+- **Occlusion and light shafts ignore transparent sprites** (smoke, pickup beams): they are applied to the finished frame by the depth of what is behind.
+- **Motion blur is camera motion only**; bots and projectiles do not blur on their own (that needs a velocity buffer).
+- **One reflection plane per map**: other water levels and upper floors reflect the sky map only.
+- **Damage desaturation** (from the old grade-pass idea) is not built; `KineticOutputPass.uniforms.saturation` is the hook.
+
+## Arena feel: dash, slam, siphon, parry, style (2026-12-27): follow-ups
+
+- **DONE 2026-12-27:** dash immunity, slam and parry online (protocol 5, MP suite `dash`); bots dash, slam, slide, double jump,
+  wall-run, mantle, grapple, melee, parry and heal (`src/ai/BotMoves.js`, `BotTactics.js`).
+- **Bots do not rocket-jump** or use a jump pad on purpose for a slam.
+- **A client's slam is not lag-compensated**: at high ping a running enemy at the rim of the shock wave may be missed.
+- **Hit stop stays offline** (a match with several people cannot freeze); online it is a small FOV punch.
+- **The style rank is not kept**: nothing on the results screen or in the achievements uses it yet.
+
+## Bow and player model (2026-12-27): follow-ups
+
+- **Third-person bow is still held upright** and its string does not move: only the first-person view draws sideways.
+- **No mantle pose** on the player model (it shows as a jump).
+- **`duel` MP suite** missed one damage event (11 of 12) once while five other browsers ran; two runs on its own passed. Watch for it.
+
+## Map architecture pass + HDRI skies (2026-12-27): follow-ups
+
+- **Facade doors are closed props**: Skyline's buildings have no interiors.
+- **Stratos keeps the procedural sky** (planet, aurora and cloud deck); an HDRI could replace only its upper gradient.
+- **Skies have no clouds in motion**: the photographed clouds stand still, the procedural ones drifted.
+
 ## Gun and sound redesign (2026-12-27): follow-ups
 
-- **Store images are out of date**: `docs/itch/*.jpg` still show the old guns; retake them (docs/ITCH.md, section 8) once the graphics pass is done.
+- **Store images are out of date**: `docs/itch/*.jpg` still show the old guns and the old graphics; retake them (docs/ITCH.md, section 8).
 - **Sounds were checked by measurement only** (levels, spectra, clipping): the mix needs a listen in play. Tone and loudness are per sound in `tools/sounds/recipes.py`, playback volume is `vol` in `src/core/Audio.js`.
 - **Hammer reload** dips the launcher almost out of view (`RELOAD_POSE.rocket`); it did before the redesign too.
 
@@ -31,7 +60,7 @@ Both design documents are summarised further down.
 - **Startup hitch**: shader compiles are gone from play (first frame 592 ms -> 18 ms, program count constant), but the autotest still reports fps.min 4 from 200-700 ms gaps in the first ~0.3 s outside JS update/render (HUD/DOM first paint).
 - **Glare polish**: close explosions still show bright white spark streaks (could be tinted orange); foundry furnace core saturates (intended).
 - **Collision**: `CollisionWorld` inside-test has a ~10 cm false-positive sliver flush against one foundry box face (unreachable by the capsule centre in practice); NavGraph build is ~100-200 ms slower on ruins (inside-solid filtering).
-- **Map data**: validator still warns about spawns near/inside solids on ruins and skyline and foundry's 800 solids (budget ~700); spawns inside solids are relocated at runtime, but the map data should be cleaned up.
+- **Map data**: over the ~700 solids guideline: skyline 1046, foundry 810, ruins 762, spillway 726. Foundry (71k) and Aerie (62k) are over the 60k triangle budget in the viewer count, which includes pickups and pads. Spawns inside solids are fixed (2026-12-27).
 
 ## Low-severity bugs (58)
 
@@ -258,8 +287,6 @@ Both design documents are summarised further down.
   - In perceive, run the LOS test every scan (0.06-0.1 s) for up to 3 enemies inside the cone within 35 m (ordered by angle), keep the 0.26 s cadence for everything else. On damage or a close sound from behind (< 12 m), snap the aim yaw toward the source within ~0.25 s (raise maxTurn for one think) and…
 
 ### presentation
-- **Final grade pass: vignette, per-map shadow lift and contrast, damage desaturation, edge-AA for medium** — impact high, effort medium (src/fx/Effects.js, src/fx/PostFx.js (new), src/world/World.js, src/world/maps/foundry.js, src/world/maps/skyline.js, src/world/maps/ruins.js, src/world/maps/sandbox.js, src/ui/HUD.js, style.css)
-  - New ShaderPass (import three/addons/postprocessing/ShaderPass.js) inserted before OutputPass via game.composer.insertPass(pass, composer.passes.length-1), created in Effects.init() and re-inserted on events 'quality' (Game rebuilds the composer in setQuality). Fragment (linear HDR, before tone-map)…
 - **HUD target and ally markers (TDM nameplates, distance-scaled pips, hit-tag)** — impact high, effort medium (src/ui/HUD.js, style.css, src/ui/Menu.js)
   - In HUD.js add a pool of 16 absolutely positioned .mk elements built in _build(); each frame in update() (skip when scoped, dead, or state!=='playing') iterate game.entities, for every alive non-player entity project (position.y + height + 0.35) with one module-level scratch Vector3 via .project(gam…
 - **Dynamic combat mix: explosion shock (duck + ear ring), low-HP heartbeat/muffle, spawn cue, rocket whoosh, retuned levels** — impact high, effort medium (src/core/Audio.js, src/fx/Effects.js)
@@ -276,8 +303,6 @@ Both design documents are summarised further down.
   - One ConvolverNode on the sfx bus with a send (wet 0.10-0.20) whose IR is chosen from theme.audio.reverb ('hall' 1.1 s, 'canyon' 0.9 s pre-delay 0.05, 'city' 0.7 s, 'yard' 0.6 s; default by mapId) using the existing getIR() generator, IR at most 1.2 s. In play(): for positional sounds with dist>4 an…
 - **Low-health and hit feedback upgrade (HUD side)** — impact medium, effort small (src/ui/HUD.js, style.css)
   - style.css: rework .hud-lowhp i to a two-layer gradient (inner start 22% instead of 36%, edge alpha 0.85) plus a thin inner box-shadow ring; pulse period 1.1 s at hp<25% (match the P3 heartbeat), 0.85 s -> 0.6 s as hp falls under 12%; expose --lowhp on the HUD root so P1's pass can read the same val…
-- **Ambient atmosphere particles per map (embers, dust, steam, neon haze)** — impact medium, effort medium (src/fx/Effects.js, src/world/maps/foundry.js, src/world/maps/skyline.js, src/world/maps/ruins.js, src/world/maps/sandbox.js)
-  - Effects._ambient(dt) called from update(): keeps N = round(quality.particleScale*120) motes alive inside a 24 m box around the camera using glow.begin()/commit() (recycle when a mote leaves the box or dies; new motes spawn on the box faces, no allocation). Map themes get an ambient block, e.g. foun…
 - **Cap the near-camera explosion white-out (rocket jumps and point-blank blasts)** — impact low, effort small (src/fx/Effects.js)
   - In explosion(): compute d = distance camera->centre; nearK = smoothstep(0.3*R, 1.2*R, d). Scale the two _flash() sizes and the FIRE0 core glow gain by mix(0.35,1,nearK), keep a 60 ms full-brightness first frame for punch, and reduce the central FIRE0/fireball c0 gains from 1.2-1.9 to 0.9-1.4 when n…
 - **End-of-match summary stats and medals** — impact low, effort small (src/ui/HUD.js, src/ui/Menu.js, src/ui/Scoreboard.js, style.css)

@@ -21,7 +21,7 @@ anything this document summarises.
 * **three.js r169**, vendored at `vendor/three`. Import as `import * as THREE from 'three'` and
   addons as `import { X } from 'three/addons/<path>.js'` (e.g. `three/addons/utils/BufferGeometryUtils.js`,
   `three/addons/geometries/RoundedBoxGeometry.js`). No other libraries, no build step, no network,
-  **no external assets** — every model and texture is generated in code. The exceptions: the sound effects (CC0 recordings, `sounds/`, §6.10), music (the
+  **no external assets** — every model and texture is generated in code. The exceptions: the sound effects (CC0 recordings, `sounds/`, §6.10), the skies (CC0 HDRIs, `skies/`, §6.2), music (the
   menu / victory / defeat tracks in `music/`, AudioSystem.playMusic) and the UI typefaces in `fonts/` (Barlow / Barlow
   Condensed woff2, OFL, declared in style.css).
 * Plain ES2022 modules, classes, 2-space indent, single quotes, semicolons, JSDoc on public APIs.
@@ -85,6 +85,11 @@ anything this document summarises.
     thin wall and stick out past both of its faces, from `MapBuilder.solidBounds` (the world bounds of what each solid
     draws, recorded during the build). Caps over a wall, frames standing equally proud of both faces, slabs, water and
     wall junctions are left out as intended; each report carries both definitions.
+  * Structure check: `python tools/run.py "tools/viewer.html?kind=structure&id=all" --wait "window.__VIEWER_READY__"
+    --eval "window.__VIEWER_INFO__.structure"`. `tools/structure.js` audits stairs (size, headroom, landings, blocked ends,
+    open sides), rails, hovering or floating solids and unguarded edges. Left as intended: Aerie's floating islands,
+    Ruins' sand slope, Spillway's chute, Skyline's plaza discs.
+  * Stair walk: `tools/stairs_climb.js` (autotest scenario; command in its header) walks the player up and down every flight.
   * Z-fighting check: `python tools/run.py "tools/viewer.html?kind=map&id=foundry&zfight=1" --wait "window.__VIEWER_READY__"
     --eval "window.__VIEWER_INFO__.zfight"`. `tools/zfight.js` finds coplanar overlapping faces in the built meshes, drops
     the ones covered by other geometry and the ones no nav node or spawn can see, and gives each a place to stand
@@ -108,12 +113,13 @@ seems wrong, code defensively and report it).
 | Owner | Files |
 |---|---|
 | core (done — read, don't edit) | `index.html`, `src/main.js`, `src/core/{Game,Input,Events,Settings,Entity,Combat,AutoTest,constants,utils,procgen}.js`, `src/world/Collision.js`, `src/world/maps/index.js`, `tools/*` |
-| textures | `src/world/Textures.js` |
-| world | `src/world/{World,MapBuilder,Pickups,NavGraph,Sky}.js`, `src/world/maps/sandbox.js` |
+| textures | `src/world/Textures.js`, `src/world/SurfaceShader.js` |
+| rendering | `src/core/{RenderPipeline,PostFX,GraphicsQuality,AdaptiveRes}.js`, `src/world/PlanarReflection.js` |
+| world | `src/world/{World,MapBuilder,Pickups,NavGraph,Sky,SkyImages}.js`, `src/world/maps/sandbox.js` |
 | player | `src/player/*.js` (at least `Player.js`) |
 | weapon-models | `src/weapons/WeaponModels.js` (+ optional `src/weapons/models/*.js`) |
 | weapons | `src/weapons/{WeaponDefs,WeaponSystem,Projectiles}.js` |
-| bot-model | `src/ai/BotModel.js` |
+| bot-model | `src/ai/BotModel.js` (motion, shadows, outlines), `src/ai/BotBody.js` (geometry, atlas, colours, proportions) |
 | ai | `src/ai/{Bot,BotBrain,BotManager}.js` (+ optional `src/ai/*.js` helpers except BotModel) |
 | fx-audio | `src/fx/*.js` (at least `Effects.js`), `src/core/{Audio,SoundBank}.js`, `sounds/`, `tools/sounds/` |
 | ui | `src/ui/*.js` (at least `HUD.js`, `Menu.js`), `style.css` (extend; keep the base rules) |
@@ -142,6 +148,23 @@ most for the browser build, where the player can go from a 960x540 embed to full
 with one click (`docs/ITCH.md`). The player's own Render scale multiplies it, and 0.5 is the floor for the two
 together.
 
+**Frame.** `Game.render()` runs these steps; which ones exist depends on the quality preset (`constants.QUALITY_PRESETS`):
+
+1. `world.reflection.render` (`src/world/PlanarReflection.js`; high, ultra): the world mirrored in `theme.reflection.y`, into its own
+   half-float target at `quality.reflections` x the frame size. Skipped while the camera is below the plane or no `areas` box is in view.
+2. `SceneLayersPass`: world, then viewmodel, into one multisampled HDR target. The viewmodel owns the first `VIEW_DEPTH` (0.1) of
+   the depth range and the world the rest (`gl.depthRange`), so depth is **not** cleared in between and one resolved depth texture
+   holds both layers; `depth < VIEW_DEPTH` = viewmodel. Anything that reads the depth must use `DEPTH_GLSL` (`src/core/PostFX.js`).
+3. `SceneFXPass` (`src/core/PostFX.js`; medium and up): at half resolution, ambient occlusion (`quality.ao` taps) and volumetric light
+   (`quality.volumetric` steps through the sun's shadow map, plus analytic halos around the map's lamps), then a 4x4 depth-aware blur.
+4. `KineticBloomPass` (medium and up).
+5. `KineticOutputPass`: motion blur (camera reprojection from depth, never on the weapon, fading out towards the crosshair), occlusion
+   and air light upsampled by depth, bloom, exposure + AgX, sRGB, then the map's colour grade and half a step of dither.
+   The `retro` setting (`constants.RETRO`, default 'light') caps the render height (720 / 480 / 300 lines, canvas `image-rendering:
+   pixelated`) and replaces that dither by a few brightness steps with a 4x4 ordered one (`uSteps`).
+
+Low has no depth texture, so it runs only 2 and 5. None of this changes a material's program: presets switch uniforms and passes.
+
 `game.state`: `'boot' | 'loading' | 'menu' | 'playing' | 'paused' | 'ended'`. Input is disabled
 (`input.enabled=false`) outside `'playing'`.
 
@@ -164,7 +187,7 @@ timeLeft (s, Infinity if none), teamScores:{1,2}, over, reason, winner (entity, 
 
 1. `autotest.update` 2. `player.update(dt)` 3. `weapons.update(dt)` 4. `bots.update(dt)` 5. `projectiles.update(dt)`
 6. `world.update(dt)` 7. `effects.update(dt)` 8. match timer / respawns / kill plane 9. `player.updateCamera(dt)` then viewCamera sync
-10. `weapons.updateViewModel(dt)` 11. `audio.update(dt)` 12. `hud.update(dt)`. Then render (world → clear depth → viewmodel; bloom when enabled).
+10. `weapons.updateViewModel(dt)` 11. `audio.update(dt)` 12. `hud.update(dt)`. Then render (see *Frame* in §4).
 
 Online (§6.12) the loop is `Game._frame(nowMs, render)`: input, `net.beginFrame` (received packets), the state's update, `net.endFrame`
 (packets out, before the render), render (rAF frames only), autotest, `input.endFrame`. dt is real time (≤ 0.25 s, never scaled):
@@ -175,17 +198,17 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 ## 5. Core APIs (implemented)
 
 * **Events** (`game.events`): `on(name, fn) → off`, `once`, `off`, `emit(name, payload)`.
-* **Input** (`game.input`): actions `forward back left right jump crouch sprint fire ads reload grenade grapple melee weapon1..weapon9 lastWeapon scoreboard` (weaponN selects the Nth weapon you carry: `weapons.owned` is in inventory order — your loadout in pick order, then pad pickups as you get them);
+* **Input** (`game.input`): actions `forward back left right jump crouch dash sprint fire ads reload grenade grapple melee weapon1..weapon9 lastWeapon scoreboard` (weaponN selects the Nth weapon you carry: `weapons.owned` is in inventory order — your loadout in pick order, then pad pickups as you get them);
   `action(name)` held, `actionPressed(name)`, `actionReleased(name)`, `consumeLook() → {x, y}` raw mouse counts
   (**only Player calls this**; radians = counts × `BASE_LOOK_SPEED` (0.0022) × `settings.sensitivity` × `player.lookScale`; +x turns right → yaw decreases; +y looks down unless `invertY`), `wheel` (+1 next / -1 prev this frame),
-  `locked`, `enabled`. Default bindings: WASD, Space, C crouch/slide, Shift sprint, LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by inventory position), Q last weapon, Tab scores.
+  `locked`, `enabled`. Default bindings: WASD, Space, C crouch / slide / ground slam (in the air), left Shift dash, right Shift sprint (only with `autoRun` off), LMB fire, RMB ADS, R, G grenade (hold to cook), E / mouse4 grapple, V/F melee, 1–9 (by inventory position), Q last weapon, Tab scores.
   **Rebinding**: `settings.keyBindings` holds overrides `{action: [code, code?]}` (≤ `MAX_KEYS_PER_ACTION` = 2, only the actions that differ
   from `DEFAULT_BINDINGS`); `input.applyBindings(overrides)` (Game: at start and on change) = `resolveBindings` (defaults + overrides, a code
   an override takes leaves its default action) and suppresses the browser default of every bound key while playing. `canBind(code)`:
   Esc / F11 / F12 never; `DESKTOP_ONLY_CODES` (Ctrl, Alt, Win, Menu, F5 — browser shortcuts like Ctrl+W) only in the desktop app
   (`isDesktopApp()`, its window has no menu and so no accelerators). The Controls screen edits them (two slots per action, click + press,
   Esc cancels, Backspace clears; a key moves off any other action; Reset keys); HUD key hints follow them.
-* **Settings** (`game.settings`): `get(k)`, `set(k, v)`, `onChange(fn)`; keys in `DEFAULT_SETTINGS` (sensitivity, invertY, fov (horizontal deg), viewBob, showFps, quality, masterVolume, playerName, map, mode, bots, difficulty, scoreLimit, timeLimit, glow (0..1 bloom amount, default 0.65), brightness (0.7..1.3 exposure multiplier), botArsenal (per-weapon bot spawn frequency, see `ai/BotConfig.js`)).
+* **Settings** (`game.settings`): `get(k)`, `set(k, v)`, `onChange(fn)`; keys in `DEFAULT_SETTINGS` (sensitivity, invertY, fov (horizontal deg), viewBob, showFps, quality, masterVolume, playerName, map, mode, bots, difficulty, scoreLimit, timeLimit, glow (0..1 bloom amount, default 0.65), brightness (0.7..1.3 exposure multiplier), motionBlur (0..1 of a 1/60 s exposure, default 0.25, 0 = off), colorGrade (0..1 strength of the map's grade, default 1), botArsenal (per-weapon bot spawn frequency, see `ai/BotConfig.js`)).
 * **Entity** (`src/core/Entity.js`) — base of Player and Bot. Fields: `id, name, team, isPlayer, isBot, color (THREE.Color), alive, health, maxHealth, armor, maxArmor, god, position, velocity, yaw, pitch, radius, height, eyeHeight, onGround, kills, deaths, streak, respawnAt, spawnProtectedUntil, lastAttacker, lastDamageTime, lastLaunchTime`.
   Methods: `getEyePosition(out)`, `getChestPosition(out)`, `getAimDirection(out)`, `getHitboxes()` (head sphere / body capsule / legs capsule, derived from position+height), `takeDamage(info)` (armor absorbs 60%), `heal(n)`, `addArmor(n)`, `applyImpulse(v)`, `launch(v)`, `giveWeapon(id)`, `addAmmo(id|null, fraction)`, `addGrenades(n)` (→ bool consumed), `isProtected()`, `spawn(position, yaw)`, `onDeath(info)`, `update(dt)`.
 * **Combat** (`game.combat`): `raycast(origin, dir, maxDist, ignore) → {distance, point, normal, entity, part, surface}|null`,
@@ -222,7 +245,11 @@ while the tab is hidden or rAF stalls, and on a host rendering below ~55 Hz. Off
 | `shove` | `{target, attacker, weapon, speed}` — a Gale blast shoved an entity | special/gale.js |
 | `splat` | `{victim, attacker, damage, drop}` — a shoved entity hit a wall (damage weapon `'splat'`) | special/gale.js |
 | `reflect` | `{owner, kind: 'rocket'\|'grenade'}` — Gale reflected a projectile (owner = the new owner) | special/gale.js |
-| `player:jump` | `{type: 'ground'\|'double'\|'wall'\|'slide'}` | Player |
+| `player:jump` | `{type: 'ground'\|'double'\|'wall'\|'slide'\|'slam'}` | Player |
+| `player:dash` | `{x, z}` unit direction, or `null` when there was no charge | Player |
+| `player:slam` | `{state: 'start'\|'land', fallen, hits}` | Player |
+| `siphon` | `{entity, amount}` — someone healed from close-range damage (sent to clients for humans only) | Combat |
+| `parry` | `{entity, count}` — a melee threw projectiles back (player, bot or remote human; sent to clients) | special/parry.js |
 | `player:land` | `{speed}` (downward impact speed m/s) | Player |
 | `player:grapple` | `{state: 'fire'\|'attach'\|'release'\|'miss'}` | Player |
 | `match:start` / `match:end` | `match` | Game |
@@ -279,8 +306,17 @@ Rock for big natural faces: `cliffGen` (calm horizontal strata; options `pal`, `
 moss on the ledges; 5 m and 16 m per repeat). `rock` (voronoi cells) reads as cobblestones on anything large.
 
 Detail softening: every non-emissive albedo is pulled 30 % toward its mean colour after generation (`SOFTEN_DEFAULT`,
-per-material `SOFTEN_OVERRIDE`) and normal maps are flattened to `NORMAL_SCALE` 0.72, so surfaces read calm instead of
+per-material `SOFTEN_OVERRIDE`) and normal maps are flattened to `NORMAL_SCALE` 0.86, so surfaces read calm instead of
 noisy; glare control raises every roughness to at least 0.36 and caps metalness at 0.66 (no mirror-like sheets).
+
+**Shared surface shading — `src/world/SurfaceShader.js`.** Every non-emissive material goes through `patchSurface` (an
+`onBeforeCompile` patch): procedural noise for large-scale colour / roughness variation and close-up grain, a detail normal map
+that fades in within ~15 m, cavity occlusion, puddles on wet maps, planar reflections, moving water, and subsurface scattering
+for the materials in `SSS` (grass, snow, ice, marble, sand...; transmitted light reads the object's thickness from the sun's shadow
+map). Look per surface type: `SURFACE_LOOK` / `LOOK_OVERRIDE`. All materials share `surfaceUniforms`; there are three programs' worth
+of variants (plain, `-sss`, `-water`). The **R channel of the roughness map is cavity occlusion** (baked from the height field by
+`bakeCavity`), so a generator must not store anything else there. The same file replaces three's PCF-soft sun shadow filter with a
+contact-hardening one (`installSoftShadows`): `light.shadow.radius` <= 1 = three's filter, `packSoftShadow(x, y)` = soft (high, ultra).
 
 Requirements: seamless tiling (use `Field`/`TileNoise` which wrap); map + normalMap + roughnessMap for all non-emissive materials (metalnessMap where useful); `scale` chosen so features read at real size (bricks ≈ 0.25×0.07 m, panels ≈ 1–2 m, containers ≈ 2.5 m); 512² for large surfaces, 256² for small/simple; ≈ ≤ 120 ms average generation per material (share cached noise fields via `noiseField`). Rich detail: grime at the bottom of panels/bricks is not possible in tiling textures — use varied noise, edge wear on bevels, cracks, stains, subtle hue variation per brick/tile/plank, specular variation. Look at `tools/viewer.html?kind=materials` screenshots and iterate.
 
@@ -294,13 +330,13 @@ export class World {
   reset()                             // same map, new match: pickups & jump pads reset
   unload()
   update(dt)                          // pickups (bob/spin, collection, respawn), jump pads, animated props
-  applyQuality(q)                     // sun.castShadow = q.shadows; shadow map size = q.shadowMapSize
+  applyQuality(q)                     // sun shadows (on/off, size, soft), planar reflection scale, surface detail
   raycast(origin, dir, maxDist)       // = collision.raycast(..., BLOCK_SHOTS): what shots and sight hit (Combat depends on it)
   // fields
   def, mapId, collision /* CollisionWorld */, bounds /* THREE.Box3 */, killY,
   spawnPoints /* [{position: Vector3 (feet), yaw}] */,
   pickups /* Pickups */, nav /* NavGraph */, jumpPads /* [{position, radius, velocity}] */,
-  lighting /* { sunDirection (unit, toward sun), sunColor, sunIntensity, hemiSky, hemiGround, hemiIntensity, envIntensity, exposure, bloom:{strength,radius,threshold} } */,
+  lighting /* { sunDirection (unit, toward sun), sunColor, sunIntensity, hemiSky, hemiGround, hemiIntensity, envIntensity, exposure, bloom:{strength,radius,threshold}, air, ao, grade, ambient } */,
   warnings /* string[] validation messages */
 }
 ```
@@ -322,6 +358,13 @@ export class World {
 * `src/world/maps/sandbox.js` — "Proving Grounds": a compact, clean training arena (dev_grid/concrete) that exercises every feature: long wall-run walls, a grapple tower, ramps, stairs, platforms, a jump pad, a few pickups, 8+ spawns.
 * `src/world/maps/spillway.js` — "Spillway" (hydro dam, golden hour): close quarters in the middle (turbine hall with a y 4.5 gallery ring, the inspection gallery tunnel inside the dam with a dogleg so it is no sightline, the control block, the workshop) ringed by three long lanes with cover breaks (the crest road, the spillway chute, the knee-deep river). One sniper pad, in the open at the east end of the crest. The gorge walls are rows of faceted rock frustums; they taper, so gaps open between them higher up and the invisible boundary walls run from the river bed to `bounds.max.y` behind them.
 
+**Photographed skies** (`SkyImages.js`, `skies/*.webp`). `theme.sky.hdri = { image, gain (0.3), tint, envGain (1) }` puts a
+CC0 HDRI in place of the procedural gradient, clouds and sun disc; stars, deck, planet, aurora and the horizon's fog blend
+still draw over it. The environment map is made from it too, so reflections match. The other `theme.sky` fields stay
+required: they colour the fog and hemisphere light and are the fallback when the picture does not load. Stratos has none
+(planet and cloud deck are its sky). `tools/skies/build_skies.py` packs a 4K HDRI into 4096 x 1092 WebP: upper half only,
+sun turned to the middle column (`Sky.js` turns it to `sun.dir`) and moved to the map's sun height, range folded into 8 bits.
+
 ### 6.3 Map format (`src/world/maps/<id>.js`, `export default { ... }`)
 
 ```js
@@ -339,6 +382,14 @@ export default {
     fog: { color: '#1a1830', near: 40, far: 190 },  // or { color, density: 0.012 }
     exposure: 1.0, envIntensity: 0.6,
     bloom: { strength: 2.4, radius: 0.8, threshold: 0.7, knee: 0.3 },  // strength = value at 100 % Glow (scaled by the glow setting); night maps ~0.4 threshold, day maps ~0.7
+    // all optional:
+    wet: 0.6,                                   // 0..1 rain-wet floors with puddles
+    reflection: { y: 0, brightness: 1, blur: 5, areas: [[x0, z0, x1, z1]] },  // mirror plane (one per map); areas = where the reflecting surfaces are
+    air: { density: 0.0006, height: 0, falloff: 0.06, noise: 0.6, focus: 0.55, halo: 1, distance: 90, color },  // volumetric light
+    ao: 1,                                      // ambient occlusion strength
+    ambient: { count: 150, color: '#fff', color2, size: 0.02, velocity: [x, y, z], sway: 0.3, shade: 1, twinkle: 0, glow: 0, opacity: 1 },  // floating particles (fx/Ambient.js)
+    grade: { lift: [0,0,0], gamma: [1,1,1], gain: [1,1,1], contrast: 0.12, saturation: 1, shadows: '#rrggbb', highlights: '#rrggbb', split: 0.12, vignette: 0.22 },
+    // sun.softness (default 0.024): how quickly shadows blur with distance
   },
   solids: [ /* see below */ ],
   lights: [ { pos: [0, 8, 0], color: '#ffae5c', intensity: 40, distance: 30 } ],   // ≤ 4, no shadows
@@ -354,16 +405,17 @@ export default {
 |---|---|---|
 | `box` | `pos` (center) + `size:[w,h,d]`, **or** `min`/`max` corners | optional `top` / `bottom` material for the ±Y faces (roofs, floors on walls) |
 | `wall` | `from:[x,z]`, `to:[x,z]`, `y0` (base, default 0), `height`, `thickness` (0.5) | box between two points, any angle |
-| `ramp` | `pos` (bbox center), `size:[w,h,d]`, `dir:'+x'\|'-x'\|'+z'\|'-z'` = direction the ramp rises toward | solid wedge; keep slope ≤ 32° |
-| `stairs` | as `ramp` + `steps` (default ≈ h/0.22) | visual steps, collision is a smooth ramp |
+| `ramp` | `pos` (bbox center), `size:[w,h,d]`, `dir:'+x'\|'-x'\|'+z'\|'-z'` = direction the ramp rises toward | solid wedge; keep slope ≤ 32°. Takes the `rails…` options of `stairs` |
+| `stairs` | as `ramp` + `steps` (default ≈ h/0.22), `rails:'none'\|'left'\|'right'\|'both'` (as seen walking up), `railStyle:'bar'\|'stone'`, `railCut:{left:[[from,to]],right:…}` (openings, metres along the run from the foot), `railHeight`, `railMat`, `railWidth` / `railCap` (stone), `style:'steel'` (plate treads on two stringers, open below), `legs:false` (steel flight hung between floors), `nosing` (edge strip material; default yellow on `metal_grate`, `null` = none) | visual steps, collision is a smooth ramp; a stone side wall stands outside the flight, a bar rail just inside it |
 | `cylinder` | `pos` (center), `radius`, `height`, `sides` (12), `radiusTop` | |
 | `pillar` | `pos` (center), `radius`, `height`, `sides` (8) | column with base + capital |
 | `arch` | `pos` (bbox center), `size:[w,h,d]`, `thickness` (1), `lintel` (1), `rot` | two piers + beam |
 | `container` | `pos` (center), `rot`, `color:'red'\|'blue'\|'green'\|'yellow'\|'white'\|'orange'`, `size` (default `[2.44, 2.6, 6.06]`, long axis local Z) | detailed shipping container (frame, door bars) |
 | `crate` | `pos` (center), `size` (number or `[w,h,d]`, default 1.2) | |
-| `railing` | `from:[x,y,z]`, `to:[x,y,z]` (y = walking surface), `height` (1.05) | posts + rails; collision = thin wall |
+| `railing` | `from:[x,y,z]`, `to:[x,y,z]` (y = walking surface), `height` (1.05) | posts + rails; collision = thin wall that follows the slope |
 | `catwalk` | `from:[x,y,z]`, `to:[x,y,z]` (axis-aligned, y = walking surface), `width` (2.5), `railings:'both'\|'left'\|'right'\|'none'`, `thickness` (0.2) | grate deck + railings + support details |
 | `panel` | `pos` (center), `size:[w,h]`, `rot` (faces +Z before rotation), `fit` | thin sign / neon / light panel; `collide:false`, `shadow:false` by default; `fit:true` maps the material onto the face exactly once (the `sign_*` materials) |
+| `door` | `pos` (middle of the threshold, on the wall's face), `rot` (faces +Z before rotation), `style:'single'\|'double'\|'glass'\|'roller'`, `size:[w,h]`, `mat`, `frame`, `sill`, `proud` (m in front of the wall, for a plinth), `light:false` | a closed door on a facade: frame, leaves, handles, threshold, lamp; never collides |
 
 **Map design rules.** Player: radius 0.4, height 1.8, jump ≈ 1.3 m (+ double jump ≈ 2.4 m), sprint 9.5 m/s, slide (~2 s, ~15 m), wall-run ≈ 2 s along walls ≥ 3 m tall (rising ~2 m from a jump: walls need the height), grapple range 45 m, rocket jumps. Bots walk, jump ≤ 1.1 m, drop down, **cannot grapple or wall-run** — every area bots should reach needs ramps/stairs.
 Doorways ≥ 1.8 m wide × 2.6 m tall; corridors ≥ 2.5 m; ramps/stairs ≤ 32°, ≥ 2.5 m wide; floors ≥ 0.4 m thick, walls ≥ 0.3 m.
@@ -378,8 +430,33 @@ the surface (2–10 cm; layer them if several cross), never buried in it with it
 different materials draw to the same depth and flicker (same-material ones are harmless, the UVs are world-space).
 Likewise a catwalk or deck ends at the edge of the floor it meets instead of running onto it. Check with
 `tools/viewer.html?kind=map&id=<map>&zfight=1` (`tools/zfight.js`, below).
+**Architecture that makes sense.** A player reads a place by the rules real buildings follow, so the maps keep them:
+- *Stairs*: riser and tread ≤ / ≥ 24 cm, one size per flight, headroom ≥ 2.2 m, a level landing ≥ 0.8 m at both ends
+  that leads somewhere (a flight may turn there, never end at a wall or in the air). 1.2 m or more above the floor an
+  open side has a guard: the wall beside it or `rails`. (OSHA 1910.25 / 1910.28 / 1910.29, rounded for a 1.8 m player who runs.)
+- *Edges*: a rail means safe, an open edge means a drop meant for jumping off. Rails open only where a stair, bridge or
+  jump route passes, and never cross a stair mouth.
+- *Doors*: every building has one. An opening people walk through has a frame; a closed building gets `door`s (≈ 1.2 x 2.2 m,
+  2 m double, rollers for vehicles), under its sign or awning.
+- *Nothing hangs in the air*: pipes have brackets, signs and lamps have rods or arms, vehicles have wheels.
+- *One stair language per map*: open steel in Foundry and Skyline, masonry side walls in Ruins, concrete with yellow
+  nosings in Spillway, ceramic with dark rails in Stratos.
+Check with `tools/viewer.html?kind=structure&id=<map>` (`tools/structure.js`, below).
 
 ### 6.4 Player — `src/player/Player.js` (+ e.g. `PlayerController.js`, `Grapple.js`, `CameraRig.js`)
+
+**Aggressive movement (tunables in MoveConfig).** `autoRun` (setting, default on): the ground speed is the sprint speed with the gun
+up; the sprint state, its pose and its fire delay exist only with it off. **Dash**: 27 m/s level burst for 0.17 s in the held direction,
+ground or air, one of 3 stamina charges (0.7/s back); cancels slide, wall-run and slam; jumping out of it keeps 17 m/s for one more charge.
+**Slam**: crouch in the air with ≥ 1.7 m below (lower, the press stays a buffered slide); 44 m/s down; a jump within 0.25 s
+gives back 80 % of the fallen height; crouch held turns it into a slide. HUD: `player.stamina`.
+**Combat rules around it**: `SIPHON` (Combat, where damage is decided, so also online): everyone, bots included, gets 40 % of damage dealt within 4 m back
+as health, fading to 0 at 9 m. **Dash immunity** (`entity.untouchableUntil`, checked in `applyDamage`), the **slam's shock wave**
+(`weapons/special/slam.js`: `slamWave` damage where `net.authority`, `slamFx` look) and the **parry** (`weapons/special/parry.js`,
+`PARRY`, throws projectiles back with `reflectProjectiles`) are shared by the player, the bots and, on the host, remote players;
+a client asks for slam and parry with an `act` message (MULTIPLAYER_CONTRACT §5.11.5).
+`HIT_STOP` freezes the match for 45 ms on a kill, 130 ms on a parry (offline; online a small FOV punch instead).
+`ui/StyleMeter.js` ranks the local player's play from events; presentation only, never networked. Test: `tools/moves_test.js`.
 
 ```js
 export class Player extends Entity {       // isPlayer = true
@@ -449,9 +526,11 @@ falloff 4 → 14 m; an automatic `eject: 'shell'` weapon throws a shell per shot
 (`special/bow.js`: speed `arrow.minSpeed..speed`, damage `charge.minDamage..damage` by draw power; × `headshotMult` on the head,
 × 0.8 on the legs). `projectiles.spawnArrow({owner, origin, velocity, damage, headMult})` flies it with GRAVITY × `arrow.gravity`,
 damages the first entity (weapon `'bow'`) or sticks in the world for `arrow.stick` s (`projectiles.arrows`, `createArrowModel()`:
-origin at the tip). It is a `battery` weapon (one quiver, HUD `ammoName` ARROWS). View model: held in the LEFT hand (the view sits
-left of centre, canted by `model.cant` at the hip); the string is drawn live between the `tipTop` / `tipBot` markers and the nock,
-which travels back `model.draw` m with the right hand and the nocked `arrow` part; a drawn bow comes up into the aiming pose.
+origin at the tip). It is a `battery` weapon (one quiver, HUD `ammoName` ARROWS). View model: held in the LEFT hand, lying on
+its side (`model.cant`) below the crosshair at the hip and at ADS alike. **The bow does not move during a draw** and has no sight: the
+shaft points at the HUD crosshair, which never hides for it (`XH_NO_SIGHT` in ui/Crosshair.js). Only the string (drawn live between
+the `tipTop` / `tipBot` markers and the nock, `model.draw` m back), the limbs (`limbTop` / `limbBot`, bent by `model.flex`), the
+`arrow` part and the right hand move; after a shot the string quivers and the hand brings the next arrow.
 Arrows go exactly where the crosshair points: `spread` is 0 in every stance, `arrow.gravity` 0 and `arrow.radius` m of forgiveness against
 enemies; only the flight time (130 m/s at full draw) has to be led. Bots draw for `bot.charge` s and lead the flight time. Online: a client's shot is the `act` 'arrow'
 `{o, d, p}` (the host flies it); section 2 carries arrows as kind 6 (stuck = state 1 with its direction in the normal slot); the
@@ -539,11 +618,14 @@ export function createArrowModel() → THREE.Group     // ~0.73 m Kestrel arrow,
 * A model may return moving mechanisms, driven by `WeaponSystem._animateMechanism`: `wheel` (a flywheel or fan that each shot kicks and drag slows) and `index` (a drum that steps once per shot).
 * Cache geometries/materials; each call returns a new object tree (bots each hold one).
 
-### 6.7 BotModel — `src/ai/BotModel.js`
+### 6.7 BotModel — `src/ai/BotModel.js`, `BotBody.js`
+
+Poses for slide, wall-run (either side), dash, slam and grapple come from the state fields `sliding, wall, dashing, slamming, hook`
+(viewer: `?kind=bots&pose=slide,wallright,wallleft,dash,slam,hook`); the rope starts at `getLeftHandWorldPosition()`.
 
 ```js
 export class BotModel {
-  constructor({ color, team })   // color: number|THREE.Color accent (visor, shoulder plates, lights)
+  constructor({ color, team })   // color: number|THREE.Color accent (helmet, bib, wristbands, knee cups, tank, lenses)
   root                           // Group; origin at feet center; faces -Z; ≈1.8 m tall; add to game.scene
   eye                            // Object3D at eye height (~1.66 m)
   weaponSocket                   // Object3D in the right hand; weapon root attaches with -Z along the aim direction
@@ -557,7 +639,8 @@ export class BotModel {
 }
 ```
 
-Look: sleek low-poly combat robot — angular helmet with a glowing visor strip in the accent color, armored chest plate, glowing power core in the back, segmented limbs with dark joints, accent-painted shoulder plates, stencilled unit number, painted-metal procedural texture with panel lines and wear. 1500–3000 tris, ≤ 25 meshes (merge static pieces per bone). Animation: walk/run cycle driven by forward/strafe speed (legs swing, arms counter-swing when not aiming, body bob), idle breathing, weapon held two-handed along the aim with pitch applied at the torso/arms, `aimYawOffset` twist, crouch pose, airborne pose, recoil on `firing`, reload gesture, head following aim.
+Look: a low-poly machine — flat-shaded plates (`PlateBuilder`, no smooth normals, no normal map) over a dark frame, painted with a 256 px atlas of ~9 mm texels and nearest filtering. Its marks are the lens cluster (one big hexagonal eye off centre, two small ones), two thruster fins on the back, armoured shins, and the unit number front and back. The accent colour is in large solid blocks (head, chest, shoulders, forearms, shins, fins) so it reads at range; only lenses, fin edges and the reactor slot glow. The first-person arms (`weapons/models/Arms.js`) are the same machine: every piece of the arm starts inside the one before it, so no joint can show a gap. Body ≤ 1500 tris, 13 meshes.
+Proportions (`BODY` in BotBody.js) follow a 1.8 m adult: upper arm 0.295 m, elbow to fist centre 0.315 m. Never make the forearm longer than that or the limbs read as lanky. Arms are never stretched: the support hand sits on the measured underside of the weapon and slides back along it beyond 93 % of the arm's length (`REACH`), long stocks are held further out (aiming) or beside the ribs (low ready), and the torso turns the support shoulder toward the target. Animation: walk/run cycle driven by forward/strafe speed (legs swing, arms counter-swing when not aiming, body bob), idle breathing, weapon held two-handed along the aim with pitch applied at the torso/arms, `aimYawOffset` twist, crouch pose, airborne pose, recoil on `firing`, reload gesture, head following aim.
 
 ### 6.8 AI — `src/ai/Bot.js`, `BotBrain.js`, `BotManager.js`
 
@@ -584,8 +667,18 @@ export class Bot extends Entity {               // isBot = true
 * Brain: perception (vision cone by difficulty, LOS via `combat.canSee` from eye to target head/chest, max 80 m; hearing `weapon:fire` / `explosion` within ~40 m reveals the source; short memory of last-known positions), target selection (distance, visibility, who hurt me, low health), states `roam` (nav to random nodes weighted toward pickups), `engage` (strafe/circle-strafe, keep weapon-preferred range, jump/crouch occasionally, lead projectiles, grenade when target hides nearby), `chase` (last known position), `retreat` (low health → nearest health pickup or away), `collect` (weapon pads/ammo/armor when nearby & safe). Stuck detection (repath / jump / sidestep). Flee live grenades within ~5 m. Bots fight each other in FFA.
 * Human-like aim: reaction delay, smoothed turn rate, tracking lag on moving targets, error that shrinks while tracking and grows when the bot or target moves, recoil. Difficulty presets `easy | normal | hard | insane` (reaction ≈ 0.7/0.45/0.3/0.18 s, aim error, turn speed, FOV, strafing, grenade use). Normal should be a fair fight for an average player.
 * `brain.state` is a string (reported by the autotest).
+* **Special moves.** `BotMoves.js` (`bot.moves`) carries out dash, slam and slam jump, slide, double jump, wall-run / wall jump, mantle,
+  grapple and melee with the player's own numbers (`MoveConfig`, `ropeForces` from `Grapple.js`); `Bot._move` asks `moves.drive()` for
+  the velocity and calls `moves.after()` once the capsule moved. `BotTactics.js` (`brain.tactics`) decides when: dodging or parrying
+  incoming rockets and arrows, dashing in or aside, jump + slam combos, slides, wall-runs and grapples on the way somewhere, and saving
+  itself from a fall. It may only leave the ground towards known ground (`_void`, `_mindEdge`, `_stayOver`: nothing but the kill height
+  below stops the move). How often: preset fields `moves` and `parry` (`BotConfig`). `moves.count` counts uses.
+  Bots do not rocket-jump. Test: `tools/bot_moves_test.js` (every move once, measured).
 
 ### 6.9 Effects — `src/fx/Effects.js`
+
+Ambient particles (`theme.ambient`: dust, embers, snow) are `src/fx/Ambient.js`: up to 420 points x `quality.particleScale` in a box
+around the camera, moved entirely in the vertex shader and lit through the sun's shadow map. One draw call, no per-frame CPU work.
 
 ```js
 export class Effects {

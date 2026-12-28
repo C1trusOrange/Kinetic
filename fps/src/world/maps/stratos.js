@@ -28,7 +28,7 @@ const deco = (x0, y0, z0, x1, y1, z1, o = {}) => box(x0, y0, z0, x1, y1, z1, { c
 const cyl = (x, y, z, r, h, o = {}) => add({ type: 'cylinder', pos: [x, y + h / 2, z], radius: r, height: h, ...o });
 const wallSeg = (x0, z0, x1, z1, y0, h, o = {}) => add({ type: 'wall', from: [x0, z0], to: [x1, z1], y0, height: h, ...o });
 const rail = (a, b, o = {}) => add({ type: 'railing', from: a, to: b, mat: 'metal_dark', ...o });
-const stairs = (x, y, z, w, h, d, dir, o = {}) => add({ type: 'stairs', pos: [x, y + h / 2, z], size: [w, h, d], dir, mat: 'ceramic_white', top: 'hex_deck', ...o });
+const stairs = (x, y, z, w, h, d, dir, o = {}) => add({ type: 'stairs', pos: [x, y + h / 2, z], size: [w, h, d], dir, mat: 'ceramic_white', top: 'hex_deck', rails: 'both', railMat: 'metal_dark', nosing: 'metal_panel', ...o });
 
 const R_RING = 62;
 const V = k => [R_RING * Math.cos(k * PI / 6), R_RING * Math.sin(k * PI / 6)];
@@ -140,8 +140,9 @@ for (const [x, z, h] of [[-3, -57, 20], [4, -57.5, 26], [10, -53, 16]]) {
   cyl(x, 0, z, 0.35, h, { sides: 8, mat: 'metal_dark' });
   cyl(x, h, z, 0.28, 1.4, { sides: 6, mat: 'neon_white', collide: false });
 }
-stairs(0, 0, -56.3, 4, 4.5, 7.4, '-z');                                            // radial stairs to the ring
-box(-2, 3.6, -62, 2, 4.5, -60, { mat: 'metal_dark', top: 'hex_deck' });
+// radial stairs: they end where the ring's round node begins (z 58.8), or its edge would be a 73 cm last step
+stairs(0, 0, -55.1, 4, 4.5, 7.4, '-z');
+box(-2, 3.6, -62, 2, 4.5, -58.8, { mat: 'metal_dark', top: 'hex_deck' });
 
 // ---- S REACTOR: gantry (T2) + stairs (point-symmetric copy of the roost), reactor core
 box(4, 8.6, 44, 12, 9.5, 52, { mat: 'ceramic_teal', top: 'hex_deck', bottom: 'metal_dark' });
@@ -157,8 +158,8 @@ cyl(-6.5, 11.5, 53, 2.6, 0.5, { sides: 16, mat: 'metal_dark' });
 for (const y of [2, 6, 10]) cyl(-6.5, y, 53, 2.7, 0.3, { sides: 16, mat: 'metal_dark', collide: false });
 for (let k = 0; k < 4; k++) { const a = k * PI / 2 + PI / 4; cyl(-6.5 + Math.cos(a) * 2.5, 0.5, 53 + Math.sin(a) * 2.5, 0.16, 11, { sides: 6, mat: 'metal_dark', collide: false }); }
 for (const [x, z] of [[-4.5, 40], [-7.5, 55], [9.5, 56.5]]) box(x - 0.8, 0, z - 0.8, x + 0.8, 3, z + 0.8, { mat: 'ceramic_teal', top: 'hex_deck' });
-stairs(0, 0, 56.3, 4, 4.5, 7.4, '+z');
-box(-2, 3.6, 60, 2, 4.5, 62, { mat: 'metal_dark', top: 'hex_deck' });
+stairs(0, 0, 55.1, 4, 4.5, 7.4, '+z');
+box(-2, 3.6, 58.8, 2, 4.5, 62, { mat: 'metal_dark', top: 'hex_deck' });
 
 // ================================================================================================ Z4: ring skybridge (T1)
 for (let k = 0; k < 12; k++) {
@@ -208,6 +209,10 @@ export default {
     exposure: 1.05,
     envIntensity: 0.7,
     bloom: { strength: 0.7, radius: 0.55, threshold: 0.82 },
+    reflection: { y: 0, brightness: 1, blur: 5 },
+    air: { density: 0.00021, falloff: 0.02, noise: 0.7, focus: 0.6, halo: 1 },
+    ambient: { count: 150, color: '#7ff0ff', color2: '#c79bff', size: 0.02, velocity: [0.5, 0.12, 0.35], sway: 0.6, twinkle: 0.6, glow: 1.6, opacity: 0.8 },
+    grade: { contrast: 0.2, gamma: [1.05, 1.05, 1.05], saturation: 1.05, shadows: '#4a50b0', highlights: '#ffb890', split: 0.14, vignette: 0.26 },
   },
   fx: {
     storm: {

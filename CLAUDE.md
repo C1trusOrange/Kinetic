@@ -26,7 +26,7 @@ npm run package -- --no-steam              # dist/KINETIC-win32-x64.zip (keep --
 
 ## Code Conventions
 - Plain ES2022 modules and classes. **2-space indent, single quotes, semicolons.** JSDoc on public APIs. **No TypeScript.**
-- Relative imports with explicit `.js` extensions. Three.js is imported as `import * as THREE from 'three'`; addons as `three/addons/...`. **No other libraries, no network, no external assets.** Only exceptions: the music tracks in `music/`, the sound effects in `sounds/` (CC0 recordings) and the Barlow fonts in `fonts/`.
+- Relative imports with explicit `.js` extensions. Three.js is imported as `import * as THREE from 'three'`; addons as `three/addons/...`. **No other libraries, no network, no external assets.** Only exceptions: the music tracks in `music/`, the sound effects in `sounds/` (CC0 recordings), the skies in `skies/` (CC0 HDRIs) and the Barlow fonts in `fonts/`.
 - **Units:** meters, seconds, radians, m/s. **Y is up; the camera looks down -Z.** Yaw 0 looks toward -Z, positive yaw turns left. Euler order `'YXZ'`. Use helpers in `src/core/utils.js`.
 - **Entity positions are FEET positions** (bottom of the collision capsule).
 - Colors: albedo in sRGB hex; lights are physically based (point light candela, decay 2; directional 1.5–3.5).

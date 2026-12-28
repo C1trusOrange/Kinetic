@@ -157,13 +157,14 @@ box([-10, 4.1, -10], [10, 4.6, 14], { mat: 'metal_panel', top: DECK_C, bottom: '
 deco([-6.5, 4.6, -0.3], [6.5, 4.63, 0.3], { mat: 'tiles_white' });
 deco([-0.3, 4.6, 3], [0.3, 4.63, 12.7], { mat: 'tiles_white' });
 for (const x of [-8.6, 8.6]) cyl(x, 0, 13.2, 0.4, 4.1, { sides: 8, mat: 'metal_dark' });   // balcony posts
-add({ type: 'stairs', pos: [-14, 2.3, 0], size: [8, 4.6, 3.6], dir: '+x', mat: 'concrete_dark', top: 'metal_grate' });
-add({ type: 'stairs', pos: [14, 2.3, 0], size: [8, 4.6, 3.6], dir: '-x', mat: 'concrete_dark', top: 'metal_grate' });
-add({ type: 'stairs', pos: [0, 6.9, 6], size: [4, 4.6, 8], dir: '-z', mat: 'concrete_dark', top: 'metal_grate' });   // T1 -> summit
+add({ type: 'stairs', pos: [-14, 2.3, 0], size: [8, 4.6, 3.6], dir: '+x', mat: 'concrete_dark', top: 'metal_grate', rails: 'both' });
+add({ type: 'stairs', pos: [14, 2.3, 0], size: [8, 4.6, 3.6], dir: '-x', mat: 'concrete_dark', top: 'metal_grate', rails: 'both' });
+add({ type: 'stairs', pos: [0, 6.9, 6], size: [4, 4.6, 8], dir: '-z', mat: 'metal_dark', top: 'metal_grate', style: 'steel', rails: 'both' });   // T1 -> summit
 // summit deck (T2, y 9.2) on four pillars; only the south edge has rails
 box([-10, 8.7, -10], [10, 9.2, 2], { mat: 'metal_panel', top: DECK_C, bottom: 'metal_dark' });
 deco([-9.2, 9.2, -9.2], [9.2, 9.23, -8.6], { mat: 'tiles_white' });
-for (const [x, z] of [[-9, -9], [9, -9], [-9, 1], [9, 1]]) add({ type: 'pillar', pos: [x, 6.65, z], radius: 0.5, height: 4.1, sides: 8 });
+// the south pair stands clear of the side stairs' landings (x +-10, z -1.8 .. 1.8)
+for (const [x, z] of [[-9, -9], [9, -9], [-6.4, 1], [6.4, 1]]) add({ type: 'pillar', pos: [x, 6.65, z], radius: 0.5, height: 4.1, sides: 8 });
 cyl(0, 9.2, -8.5, 0.35, 14.8, { sides: 8, mat: 'metal_dark' });                                    // mast (grapple anchor, y 24)
 cyl(0, 24, -8.5, 0.5, 0.6, { sides: 8, mat: 'neon_blue', collide: false, shadow: false });         // beacon
 deco([-1.6, 20, -8.62], [1.6, 20.16, -8.38], { mat: 'metal_dark' });                               // antenna cross-arm
@@ -233,16 +234,20 @@ function shelf(q) {
     rd([s * 1.8 - 0.15, 0, -46], [s * 1.8 + 0.15, 3.5, -45.97], { mat: 'metal_painted_yellow' });   // door frame on the yard face
   }
   rd([-2.0, 3.2, -46], [2.0, 3.5, -45.97], { mat: 'metal_painted_yellow' });
-  // flank stairways (top step meets the roof edge)
+  // flank stairways: up beside the building to a landing on two posts, then a turn onto the roof
   const dirs = ['-z', '+x', '+z', '-x'];
   for (const sx of [-1, 1]) {
     const p = R(sx * 13.5, -42.75);
-    add({ type: 'stairs', pos: [p[0], 2.5, p[1]], size: (q % 2 === 0) ? [3, 5, 8.5] : [8.5, 5, 3], dir: dirs[q], mat: 'concrete_dark', top: 'metal_grate' });
+    add({ type: 'stairs', pos: [p[0], 2.5, p[1]], size: (q % 2 === 0) ? [3, 5, 8.5] : [8.5, 5, 3], dir: dirs[q], mat: 'metal_dark', top: 'metal_grate', style: 'steel', rails: 'both' });
+    rb([sx * 12, 4.75, -49.6], [sx * 15, 5, -47], { mat: 'metal_dark', top: 'metal_grate' });
+    for (const z of [-49.4, -47.2]) rb([sx * 14.9 - 0.1, 0, z - 0.1], [sx * 14.9 + 0.1, 4.75, z + 0.1], { mat: 'metal_dark' });
+    rl(sx * 14.93, -49.6, sx * 14.93, -47, [], 5);
+    rl(lo(sx * 12, sx * 14.93), -49.55, hi(sx * 12, sx * 14.93), -49.55, [], 5);
   }
-  // roof rails: back and sides (the yard edge stays open, the drop is safe), a 2 m gap where each stairway steps on
+  // roof rails: back and sides (the yard edge stays open, the drop is safe), a gap at each stair landing
   rl(-12, -56, 12, -56, [], 5);
-  rl(-12, -56, -12, -46, [[-48.2, -46]], 5);
-  rl(12, -56, 12, -46, [[-48.2, -46]], 5);
+  rl(-12, -56, -12, -46, [[-49.5, -46]], 5);
+  rl(12, -56, 12, -46, [[-49.5, -46]], 5);
   // yard cover
   const cov = (x, z, o = {}) => { const p = R(x, z); return add({ type: 'box', pos: [p[0], 0.65, p[1]], size: [2.4, 1.3, 2.4], rot: q * PI / 2, mat: 'concrete', top: 'snow', bevel: 0.08, ...o }); };
   cov(-9, -36); cov(9, -36); cov(-5, -33); cov(5, -33);
@@ -266,13 +271,14 @@ function shelf(q) {
       add({ type: 'cylinder', pos: [p[0], 0.9, p[1]], radius: 0.2, height: 9, axis: long, sides: 8, mat: 'metal_dark', collide: false, shadow: false });
       add({ type: 'cylinder', pos: [p[0], 1.55, p[1]], radius: 0.14, height: 9, axis: long, sides: 8, mat: 'neon_blue', collide: false, shadow: false });
       rd([cx - 4.5, 2.45, -46], [cx + 4.5, 2.58, -45.97], { mat: 'neon_blue' });
+      for (const u of [-3.6, 0, 3.6]) rd([cx + u - 0.07, 0.62, -46], [cx + u + 0.07, 1.76, -45.56], { mat: 'metal_panel' });   // pipe clamps
     }
     for (const s of [-1, 1]) {
       rc(s * 8.5, 5, -51, 1.5, 2.6, { sides: 14, mat: 'container_white', top: 'ice' });
       rc(s * 8.5, 5.5, -51, 1.53, 0.3, { sides: 14, mat: 'neon_blue', collide: false, shadow: false });
     }
   } else if (q === 1) {     // E Skywatch: glass curtain wall, sun canopy over the roof pad, container cover
-    for (const s of [-1, 1]) rp(s * 6.95, 2.2, -45.93, 9.1, 2.6, { mat: 'glass_window' });
+    for (const s of [-1, 1]) rp(s * 6.95, 2.2, -45.97, 9.1, 2.6, { mat: 'glass_window' });
     { const p = R(0, -41); add({ type: 'container', pos: [p[0], 1.3, p[1]], rot: yaw, color: 'white' }); }
     for (const [x, z] of [[-5.5, -54.5], [5.5, -54.5], [-5.5, -47.5], [5.5, -47.5]]) rc(x, 5, z, 0.3, 3.4, { sides: 8, mat: 'metal_dark' });
     rb([-6.4, 8.4, -55.4], [6.4, 8.7, -46.6], { mat: 'metal_panel', top: 'snow', bottom: 'metal_dark' });
@@ -394,7 +400,7 @@ const jumpPads = [
 // the next shelf (apex 12 so the arc clears the perch rails; the pad sits in the corner facing the map centre, off the landing line).
 for (let q = 0; q < 4; q++) {
   const pl = PYLONS[q];
-  jumpPads.push({ pos: [pl[0] + (pl[0] > 0 ? -1.6 : 1.6), 11, pl[1] + (pl[1] > 0 ? -1.6 : 1.6)], target: P(q, -42, 0, -11), apex: 12 });
+  jumpPads.push({ pos: [pl[0] + (pl[0] > 0 ? -1.6 : 1.6), 11.03, pl[1] + (pl[1] > 0 ? -1.6 : 1.6)], target: P(q, -42, 0, -11), apex: 12 });
 }
 
 // ------------------------------------------------------------------------------------------------ spawns / pickups / zones
@@ -449,13 +455,16 @@ export default {
   theme: {
     // clear high-altitude day: a deeper blue overhead and a soft blue haze; the ambient from below is a muted grey
     // instead of near-white, so surfaces keep their shading (it used to flatten everything to white)
-    sky: { top: '#2463c4', horizon: '#b9d2ec', bottom: '#dfe9f4', sunColor: '#fff0d6', sunSize: 1.3, stars: false, clouds: 0.5 },
+    sky: { hdri: { image: 'aerie', gain: 0.36 }, top: '#2463c4', horizon: '#b9d2ec', bottom: '#dfe9f4', sunColor: '#fff0d6', sunSize: 1.3, stars: false, clouds: 0.5 },
     sun: { dir: [0.45, 0.72, 0.30], color: '#ffecd2', intensity: 2.7 },
     hemi: { sky: '#a7c4e6', ground: '#8d98a4', intensity: 0.85 },
     fog: { color: '#c3d6ea', near: 90, far: 380 },
     exposure: 0.95,
     envIntensity: 0.55,
     bloom: { strength: 0.3, radius: 0.5, threshold: 0.9 },
+    air: { density: 0.000175, falloff: 0.03, noise: 0.8, focus: 0.5, halo: 1.2 },
+    ambient: { count: 400, color: '#ffffff', color2: '#dceaff', size: 0.026, velocity: [1.5, -0.75, 0.7], sway: 0.45, shade: 0.25, opacity: 0.9 },
+    grade: { contrast: 0.2, gamma: [1.06, 1.06, 1.06], gain: [1.0, 1.0, 1.02], shadows: '#4f78b0', highlights: '#fff0d8', split: 0.1, vignette: 0.2 },
   },
   solids,
   lights: [

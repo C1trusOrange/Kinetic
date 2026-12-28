@@ -3,17 +3,21 @@
 // in its own (half resolution) target, and the output pass adds that bloom while it tone maps, so nothing is ever
 // blended back into the multisampled target.
 //
-// Frame (Game.render): SceneLayersPass (world, then viewmodel over cleared depth; one MSAA resolve)
-//   -> KineticBloomPass (presets with bloom) -> KineticOutputPass (+ bloom, exposure, ACES tone mapping, sRGB) -> canvas.
+// Frame (Game.render): PlanarReflection (own target) -> SceneLayersPass (world, then the viewmodel in its own slice of the
+//   depth range; one MSAA resolve of colour and depth) -> SceneFXPass (presets with a depth texture, PostFX.js)
+//   -> KineticBloomPass (presets with bloom) -> KineticOutputPass (motion blur, occlusion, volumetric light, bloom,
+//   exposure, AgX tone mapping, sRGB, colour grade) -> canvas.
 
-import { RawShaderMaterial, ColorManagement, SRGBTransfer, ACESFilmicToneMapping, LinearToneMapping, ReinhardToneMapping,
+import { RawShaderMaterial, GLSL3, Matrix4, Vector2, Vector3, Vector4, DataTexture, ColorManagement, SRGBTransfer, ACESFilmicToneMapping, LinearToneMapping, ReinhardToneMapping,
   CineonToneMapping, AgXToneMapping, NeutralToneMapping } from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputShader } from 'three/addons/shaders/OutputShader.js';
+import { DEPTH_GLSL, VIEW_DEPTH } from './PostFX.js';
 
 /**
- * Draws the world and then, over a cleared depth buffer, the viewmodel layer into the composer's frame target.
+ * Draws the world and then the viewmodel layer over it into the composer's frame target. The layers do not share depth
+ * values: the viewmodel is drawn into the first VIEW_DEPTH of the depth range (so it is always in front, without clearing
+ * the world's depth) and the world into the rest, which leaves one depth buffer that the screen-space effects can read.
  * three.js resolves a multisampled target at the end of every renderer.render() call, so drawing the two layers as two
  * RenderPasses copied the whole frame out of the multisampled buffer twice (and the first copy was overwritten by the
  * second). When the viewmodel layer follows, this pass leaves the world draw unresolved: the resolve blit of that one
@@ -26,7 +30,7 @@ export class SceneLayersPass extends Pass {
   /**
    * @param {import('three').Scene} scene world scene
    * @param {import('three').Camera} camera world camera
-   * @param {import('three').Scene} viewScene viewmodel scene (drawn over the world with a cleared depth buffer)
+   * @param {import('three').Scene} viewScene viewmodel scene (always drawn over the world)
    * @param {import('three').Camera} viewCamera viewmodel camera
    */
   constructor(scene, camera, viewScene, viewCamera) {
@@ -56,18 +60,22 @@ export class SceneLayersPass extends Pass {
     renderer.setRenderTarget(target);
     renderer.clear();
     const view = this.viewEnabled;
+    const gl = renderer.getContext();
     if (view && this.singleResolve && target !== null && target.samples > 0) {
       this._hookResolve(renderer);
       this._holdResolve = target;
     }
     try {
+      gl.depthRange(VIEW_DEPTH, 1);
       renderer.render(this.scene, this.camera);
+      this._holdResolve = null;
+      if (view) {
+        gl.depthRange(0, VIEW_DEPTH);
+        renderer.render(this.viewScene, this.viewCamera);
+      }
     } finally {
       this._holdResolve = null;
-    }
-    if (view) {
-      renderer.clearDepth();
-      renderer.render(this.viewScene, this.viewCamera);
+      gl.depthRange(0, 1);
     }
     renderer.autoClear = oldAutoClear;
   }
@@ -247,40 +255,122 @@ export class KineticBloomPass extends UnrealBloomPass {
   }
 }
 
+const OUTPUT_VERT = `
+  precision highp float;
+  in vec3 position;
+  in vec2 uv;
+  out vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4( position.xy, 1.0, 1.0 ); }`;
+
 const OUTPUT_FRAG = `
   precision highp float;
-  uniform sampler2D tDiffuse;
-  #ifdef USE_BLOOM
-  uniform sampler2D tBloom;
-  #endif
+  precision highp sampler2D;
+  uniform sampler2D tDiffuse, tBloom;
   #include <tonemapping_pars_fragment>
   #include <colorspace_pars_fragment>
   uniform float saturation;
-  varying vec2 vUv;
+  uniform vec4 uGrade;                    // strength, contrast, vignette, saturation
+  uniform vec3 uLift, uGamma, uGain;
+  uniform vec4 uShadowTint, uLightTint;   // display colour - 0.5, strength
+  uniform float uAspect, uSteps;           // width / height; brightness steps per channel (0 = all)
+  in vec2 vUv;
+  out vec4 outColor;
+  #ifdef USE_FX
+  uniform sampler2D tFx, tDepth;
+  uniform vec2 uNearFar;
+  uniform mat4 uReproject;
+  uniform vec2 uBlur;                     // strength, longest streak (screen heights)
+  ${DEPTH_GLSL}
+  #endif
+  float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
   void main() {
-    gl_FragColor = texture2D( tDiffuse, vUv );
-    #ifdef USE_BLOOM
-    gl_FragColor.rgb += texture2D( tBloom, vUv ).rgb;
+    vec3 col = texture( tDiffuse, vUv ).rgb;
+    #ifdef USE_FX
+    ivec2 full = textureSize( tDepth, 0 );
+    float d = texelFetch( tDepth, min( ivec2( vUv * vec2( full ) ), full - 1 ), 0 ).r;
+    if ( d >= VIEW_DEPTH ) {
+      // motion blur: where was this point of the world on the last frame?
+      if ( uBlur.x > 0.0 ) {
+        vec4 was = uReproject * vec4( vUv * 2.0 - 1.0, ( d - VIEW_DEPTH ) / ( 1.0 - VIEW_DEPTH ) * 2.0 - 1.0, 1.0 );
+        vec2 v = ( vUv - ( was.xy / was.w * 0.5 + 0.5 ) ) * uBlur.x;
+        vec2 c = ( vUv - 0.5 ) * vec2( uAspect, 1.0 );
+        v *= smoothstep( 0.02, 0.3, length( c ) );        // the aim point stays sharp
+        float len = length( v * vec2( uAspect, 1.0 ) );
+        if ( len * float( full.y ) > 1.0 ) {
+          v *= min( 1.0, uBlur.y / len );
+          float j = ign( gl_FragCoord.xy ) - 0.5, w = 1.0;
+          for ( int i = 0; i < 8; i ++ ) {
+            vec2 p = vUv + v * ( ( float( i ) + 0.5 + j ) / 8.0 - 0.5 );
+            float k = step( VIEW_DEPTH, textureLod( tDepth, p, 0.0 ).r );   // the weapon does not smear into the world
+            col += min( textureLod( tDiffuse, p, 0.0 ).rgb, vec3( 12.0 ) ) * k;
+            w += k;
+          }
+          col /= w;
+        }
+      }
+      // half-resolution effects: bilinear, but only from texels at this pixel's depth
+      float z = viewDist( d, uNearFar );
+      ivec2 hm = textureSize( tFx, 0 ) - 1;
+      vec2 hp = vUv * vec2( full ) * 0.5 - 0.25, f = fract( hp );
+      ivec2 b = ivec2( floor( hp ) );
+      vec4 fx = vec4( 0.0 );
+      float wSum = 0.0;
+      for ( int i = 0; i < 4; i ++ ) {
+        ivec2 o = ivec2( i & 1, i >> 1 ), q = clamp( b + o, ivec2( 0 ), hm );
+        float dq = texelFetch( tDepth, min( q * 2, full - 1 ), 0 ).r;
+        float w = mix( 1.0 - f.x, f.x, float( o.x ) ) * mix( 1.0 - f.y, f.y, float( o.y ) ) + 0.01;
+        w *= dq < VIEW_DEPTH ? 0.0001 : 1.0 / ( 0.02 + abs( viewDist( dq, uNearFar ) - z ) / z );
+        fx += texelFetch( tFx, q, 0 ) * w;
+        wSum += w;
+      }
+      fx /= wSum;
+      // light sources are not darkened by what is next to them
+      col *= mix( fx.a, 1.0, smoothstep( 0.7, 1.8, max( col.r, max( col.g, col.b ) ) ) );
+      col += fx.rgb;
+    }
     #endif
+    col += texture( tBloom, vUv ).rgb;
     #ifdef LINEAR_TONE_MAPPING
-    gl_FragColor.rgb = LinearToneMapping( gl_FragColor.rgb );
+    col = LinearToneMapping( col );
     #elif defined( REINHARD_TONE_MAPPING )
-    gl_FragColor.rgb = ReinhardToneMapping( gl_FragColor.rgb );
+    col = ReinhardToneMapping( col );
     #elif defined( CINEON_TONE_MAPPING )
-    gl_FragColor.rgb = CineonToneMapping( gl_FragColor.rgb );
+    col = CineonToneMapping( col );
     #elif defined( ACES_FILMIC_TONE_MAPPING )
-    gl_FragColor.rgb = ACESFilmicToneMapping( gl_FragColor.rgb );
+    col = ACESFilmicToneMapping( col );
     #elif defined( AGX_TONE_MAPPING )
-    gl_FragColor.rgb = AgXToneMapping( gl_FragColor.rgb );
+    col = AgXToneMapping( col );
     #elif defined( NEUTRAL_TONE_MAPPING )
-    gl_FragColor.rgb = NeutralToneMapping( gl_FragColor.rgb );
+    col = NeutralToneMapping( col );
     #endif
-    // grade: saturation around the luminance (AgX's highlight desaturation is smooth but a little grey on its own)
-    float luma = dot( gl_FragColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-    gl_FragColor.rgb = max( vec3( luma ) + ( gl_FragColor.rgb - vec3( luma ) ) * saturation, vec3( 0.0 ) );
+    // saturation around the luminance (AgX's highlight desaturation is smooth but a little grey on its own)
+    float luma = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+    col = max( vec3( luma ) + ( col - vec3( luma ) ) * saturation * mix( 1.0, uGrade.w, uGrade.x ), vec3( 0.0 ) );
     #ifdef SRGB_TRANSFER
-    gl_FragColor = sRGBTransferOETF( gl_FragColor );
+    col = sRGBTransferOETF( vec4( col, 1.0 ) ).rgb;
     #endif
+    // colour grade, in display space: lift / gamma / gain, contrast around middle grey, split toning, vignette
+    if ( uGrade.x > 0.0 ) {
+      vec3 g = clamp( col * uGain + uLift * ( 1.0 - col ), 0.0, 1.0 );
+      g = pow( g, uGamma );
+      vec3 s = g * g * ( 3.0 - 2.0 * g );
+      g = mix( g, s, uGrade.y );
+      float l = dot( g, vec3( 0.299, 0.587, 0.114 ) );
+      g += uShadowTint.rgb * uShadowTint.w * ( 1.0 - l ) * ( 1.0 - l ) * smoothstep( 0.0, 0.12, l ) + uLightTint.rgb * uLightTint.w * l * l;
+      vec2 c = ( vUv - 0.5 ) * vec2( mix( 1.0, uAspect, 0.5 ), 1.0 );
+      g *= 1.0 - uGrade.z * smoothstep( 0.35, 1.05, length( c ) * 1.25 );
+      col = mix( col, clamp( g, 0.0, 1.0 ), uGrade.x );
+    }
+    // retro look: few brightness steps, mixed by a 4x4 ordered dither
+    if ( uSteps > 0.0 ) {
+      ivec2 q = ivec2( gl_FragCoord.xy ) & 3;
+      int a = q.x ^ q.y;
+      float t = ( float( ( ( a & 1 ) << 3 ) | ( ( q.y & 1 ) << 2 ) | ( a & 2 ) | ( q.y >> 1 ) ) + 0.5 ) / 16.0;
+      outColor = vec4( floor( clamp( col, 0.0, 1.0 ) * uSteps + t ) / uSteps, 1.0 );
+      return;
+    }
+    // half a display step of noise hides the banding of dark gradients
+    outColor = vec4( col + ( ign( gl_FragCoord.xy + 17.0 ) - 0.5 ) / 255.0, 1.0 );
   }`;
 
 const TONE_DEFINES = new Map([
@@ -289,10 +379,15 @@ const TONE_DEFINES = new Map([
   [AgXToneMapping, 'AGX_TONE_MAPPING'], [NeutralToneMapping, 'NEUTRAL_TONE_MAPPING'],
 ]);
 
+/** Neutral grade: what a map without theme.grade gets. */
+const GRADE_DEFAULT = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], contrast: 0.12, saturation: 1, vignette: 0.22,
+  shadows: null, highlights: null, split: 0.12 };
+
 /**
- * three's OutputPass (exposure, the renderer's tone mapping and output colour space) that also adds a bloom texture
- * before tone mapping and applies a saturation grade after it (`uniforms.saturation`, 1 = none). Set `bloomTexture` every frame (null = no bloom). With and without bloom are two materials
- * (two programs that both stay compiled), so switching bloom on or off never rebuilds a shader.
+ * Final pass: screen-space effects (motion blur, occlusion, volumetric light) and bloom on the linear frame, then
+ * exposure, the renderer's tone mapping, `uniforms.saturation`, the output colour space and the map's colour grade.
+ * Set `bloomTexture` and `fx` every frame (null = off). With and without the screen-space effects are two materials
+ * (two programs that both stay compiled); everything else is switched by uniforms.
  * It never swaps the composer's buffers (it is always the last pass and writes to the canvas), so the frame stays in
  * the composer's readBuffer and the composer's second HDR target is never allocated.
  */
@@ -300,24 +395,61 @@ export class KineticOutputPass extends Pass {
   constructor() {
     super();
     this.needsSwap = false;
-    this.uniforms = { tDiffuse: { value: null }, tBloom: { value: null }, toneMappingExposure: { value: 1 }, saturation: { value: 1 } };
+    this._black = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    this._black.needsUpdate = true;
+    this.uniforms = {
+      tDiffuse: { value: null }, tBloom: { value: this._black }, toneMappingExposure: { value: 1 }, saturation: { value: 1 },
+      uGrade: { value: new Vector4(0, 0, 0, 1) }, uLift: { value: new Vector3() }, uGamma: { value: new Vector3(1, 1, 1) }, uGain: { value: new Vector3(1, 1, 1) },
+      uShadowTint: { value: new Vector4() }, uLightTint: { value: new Vector4() }, uAspect: { value: 1 }, uSteps: { value: 0 },
+      tFx: { value: null }, tDepth: { value: null }, uNearFar: { value: new Vector2() }, uReproject: { value: new Matrix4() }, uBlur: { value: new Vector2() },
+    };
     const make = name => new RawShaderMaterial({
-      name, uniforms: this.uniforms, vertexShader: OutputShader.vertexShader, fragmentShader: OUTPUT_FRAG,
+      name, glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: OUTPUT_VERT, fragmentShader: OUTPUT_FRAG,
     });
     this.material = make('KineticOutput');
-    this.bloomMaterial = make('KineticOutputBloom');
+    this.fxMaterial = make('KineticOutputFX');
     this.fsQuad = new FullScreenQuad(this.material);
     /** @type {import('three').Texture|null} bloom to add this frame */
     this.bloomTexture = null;
+    /** @type {import('./PostFX.js').SceneFXPass|null} screen-space effects of this frame */
+    this.fx = null;
     this._colorSpace = null;
     this._toneMapping = null;
   }
 
+  /**
+   * Set the colour grade.
+   * @param {object|null} grade theme.grade: lift / gamma / gain [r,g,b], contrast, saturation, vignette, shadows / highlights
+   *   (split-toning colours, '#rrggbb'), split (their strength); missing fields use GRADE_DEFAULT
+   * @param {number} strength 0 = off .. 1 (the 'Colour grading' setting)
+   */
+  setGrade(grade, strength) {
+    const g = { ...GRADE_DEFAULT, ...grade }, u = this.uniforms;
+    u.uGrade.value.set(strength, g.contrast, g.vignette, g.saturation);
+    u.uLift.value.set(...g.lift);
+    u.uGamma.value.set(1 / g.gamma[0], 1 / g.gamma[1], 1 / g.gamma[2]);
+    u.uGain.value.set(...g.gain);
+    const tint = (v, hex) => {
+      const n = hex ? parseInt(hex.slice(1), 16) : 0x808080;
+      v.set(((n >> 16) & 255) / 255 - 0.5, ((n >> 8) & 255) / 255 - 0.5, (n & 255) / 255 - 0.5, hex ? g.split : 0);
+    };
+    tint(u.uShadowTint.value, g.shadows);
+    tint(u.uLightTint.value, g.highlights);
+  }
+
   render(renderer, writeBuffer, readBuffer) {
-    const u = this.uniforms;
+    const u = this.uniforms, fx = this.fx;
     u.tDiffuse.value = readBuffer.texture;
-    u.tBloom.value = this.bloomTexture;
+    u.tBloom.value = this.bloomTexture || this._black;
     u.toneMappingExposure.value = renderer.toneMappingExposure;
+    u.uAspect.value = readBuffer.width / Math.max(1, readBuffer.height);
+    if (fx) {
+      u.tFx.value = fx.target.texture;
+      u.tDepth.value = readBuffer.depthTexture;
+      u.uNearFar.value.copy(fx.nearFar.value);
+      u.uReproject.value.copy(fx.motion.reproject);
+      u.uBlur.value.set(fx.motion.strength, fx.motion.maxStreak);
+    }
     if (this._colorSpace !== renderer.outputColorSpace || this._toneMapping !== renderer.toneMapping) {
       this._colorSpace = renderer.outputColorSpace;
       this._toneMapping = renderer.toneMapping;
@@ -326,11 +458,11 @@ export class KineticOutputPass extends Pass {
       const tm = TONE_DEFINES.get(this._toneMapping);
       if (tm) d[tm] = '';
       this.material.defines = d;
-      this.bloomMaterial.defines = { ...d, USE_BLOOM: '' };
+      this.fxMaterial.defines = { ...d, USE_FX: '' };
       this.material.needsUpdate = true;
-      this.bloomMaterial.needsUpdate = true;
+      this.fxMaterial.needsUpdate = true;
     }
-    this.fsQuad.material = this.bloomTexture ? this.bloomMaterial : this.material;
+    this.fsQuad.material = fx ? this.fxMaterial : this.material;
     if (this.renderToScreen) {
       renderer.setRenderTarget(null);
     } else {
@@ -342,7 +474,8 @@ export class KineticOutputPass extends Pass {
 
   dispose() {
     this.material.dispose();
-    this.bloomMaterial.dispose();
+    this.fxMaterial.dispose();
     this.fsQuad.dispose();
+    this._black.dispose();
   }
 }

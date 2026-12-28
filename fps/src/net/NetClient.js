@@ -12,7 +12,7 @@ import { NET, PKT, WEAPON_INDEX, NADE_ORDER, CLAIM_WEAPONS, fromWireTime, readVe
 import { installClient as installEvents, PICKUP_SECTION } from './NetEvents.js';
 import { BinaryWriter, BinaryReader } from './protocol.js';
 import {
-  decodeSnapshot, makeEntityRecord, makeSnapshotHeader, encodeClientState, makeClientState, CF, OWN, SF, TIME_NONE,
+  decodeSnapshot, makeEntityRecord, makeSnapshotHeader, encodeClientState, makeClientState, CF, EF2, OWN, SF, TIME_NONE,
 } from './NetCodec.js';
 import { NetAvatar } from './NetAvatar.js';
 import { DelayEstimator, RollingP95 } from './NetClock.js';
@@ -367,7 +367,7 @@ export class NetClient {
     const game = this.game, net = this.net, m = game.match, p = game.player;
     if (!info || info.attacker !== p || !target || target === p || !target.isProxy || !target.alive) return 0;
     if (!m || m.over || m.phase !== 'live' || !p.alive || target.netHold) return 0;
-    if (target.team === p.team || target.isProtected()) return 0;
+    if (target.team === p.team || target.isProtected() || target.untouchableUntil > game.time) return 0;
     if (!CLAIM_WEAPONS.has(info.weapon)) {
       // rockets, grenades, explosions, splats are decided by the host (a predicted copy must never claim)
       warnOnce('claimw:' + info.weapon, `[net] '${info.weapon}' damage is decided by the host`);
@@ -634,7 +634,7 @@ export class NetClient {
     if (p.wallRunSide > 0) f |= CF.WALL_RIGHT;
     st.flags = f;
     const gs = GRAPPLE_CODE[g.state] | 0;
-    st.flags2 = gs;
+    st.flags2 = gs | (p.isDashing ? EF2.DASH : 0) | (p.isSlamming ? EF2.SLAM : 0);
     st.weapon = WEAPON_INDEX[w.currentId] | 0;
     st.ads = w.adsAmount;
     st.charge = w.charging ? (w.chargeAmount || 0) : w.beamActive === true ? w.beamStage / maxRampStage(WEAPONS.arc) : 0;

@@ -11,7 +11,7 @@ import { maxTickDamage, maxRampStage } from '../weapons/special/arc.js';
 import { BinaryWriter, BinaryReader } from './protocol.js';
 import {
   SnapshotBody, writeSnapshot, makeEntityRecord, makeSnapshotHeader, decodeClientState, makeClientState,
-  EF, EF2, OWN, SF, PHASE_CODE, TIME_NONE,
+  EF, EF2, CF, OWN, SF, PHASE_CODE, TIME_NONE,
 } from './NetCodec.js';
 import { RemotePlayer } from './RemotePlayer.js';
 import { RollingP95, makeBodySample } from './NetClock.js';
@@ -905,6 +905,7 @@ export class NetHost {
       if (e.isWallRunning) f |= EF.WALLRUN;
       if (e.isMantling) f |= EF.MANTLE;
       if (e.isSprinting) f |= EF.SPRINT;
+      if (e.wallRunSide > 0) f2 |= EF2.WALL_RIGHT;
       if (game.time - w.lastFireTime < 0.15) f |= EF.FIRING;
       if (w.reloading) f |= EF.RELOAD;
       if (w.beamActive === true) {
@@ -937,6 +938,7 @@ export class NetHost {
       }
       f |= raw.flags & 0x0ffe;   // CSTATE bits 1..11 = snapshot bits 1..11
       f2 |= raw.flags2 & EF2.GRAPPLE_MASK;
+      if (raw.flags & CF.WALL_RIGHT) f2 |= EF2.WALL_RIGHT;
       if (f2 & EF2.GRAPPLE_MASK) { rec.gx = raw.grapple.x; rec.gy = raw.grapple.y; rec.gz = raw.grapple.z; }
       if (f & EF.BEAM) { rec.bx = raw.beam.x; rec.by = raw.beam.y; rec.bz = raw.beam.z; }
       if (f & EF.CHARGE) rec.charge = raw.charge;
@@ -946,6 +948,12 @@ export class NetHost {
     } else if (e.isBot) {
       if (e.onGround) f |= EF.GROUND;
       if (e.crouch > 0.5) f |= EF.CROUCH;
+      if (e.isSliding) f |= EF.SLIDE;
+      if (e.isWallRunning) { f |= EF.WALLRUN; if (e.wallRunSide > 0) f2 |= EF2.WALL_RIGHT; }
+      if (e.isMantling) f |= EF.MANTLE;
+      const gs = GRAPPLE_CODE[e.moves.hook.state] | 0;
+      f2 |= gs;
+      if (gs) { const gp = e.moves.hook.point; rec.gx = gp.x; rec.gy = gp.y; rec.gz = gp.z; }
       if (game.time < e._firingUntil) f |= EF.FIRING;
       if (e.reloading) f |= EF.RELOAD;
       if (e.brain && e.brain.faceAim) f |= EF.AIM;
@@ -963,6 +971,8 @@ export class NetHost {
     if (e.isProtected()) f |= EF.PROTECTED;
     if (e.teleportHold > 0) f |= EF.TELEPORT;
     if (e.netHold) f2 |= EF2.HELD;
+    if (e.untouchableUntil > game.time) f2 |= EF2.DASH;
+    if (e.isSlamming) f2 |= EF2.SLAM;
     // scores: on keyframes and for two bodies after a change
     const k = e.kills | 0, d = e.deaths | 0, t = e.tier | 0, z = Math.round((e.zoneTime || 0) * 10);
     let last = this._lastScore.get(e);
@@ -986,12 +996,13 @@ export class NetHost {
     if (!h) {
       h = {
         t: new Float64Array(HISTORY), x: new Float32Array(HISTORY), y: new Float32Array(HISTORY), z: new Float32Array(HISTORY),
-        h: new Float32Array(HISTORY), vx: new Float32Array(HISTORY), vy: new Float32Array(HISTORY), vz: new Float32Array(HISTORY), i: 0, n: 0,
+        h: new Float32Array(HISTORY), un: new Uint8Array(HISTORY), vx: new Float32Array(HISTORY), vy: new Float32Array(HISTORY), vz: new Float32Array(HISTORY), i: 0, n: 0,
       };
       this.history.set(e, h);
     }
     const i = h.i;
     h.t[i] = tHost; h.x[i] = rec.px; h.y[i] = rec.py; h.z[i] = rec.pz; h.h[i] = rec.h;
+    h.un[i] = rec.flags2 & EF2.DASH ? 1 : 0;
     h.vx[i] = rec.vx; h.vy[i] = rec.vy; h.vz[i] = rec.vz;
     h.i = (i + 1) % HISTORY;
     if (h.n < HISTORY) h.n++;
@@ -999,7 +1010,7 @@ export class NetHost {
 
   /**
    * Where `entity` was in the snapshots at host time tMs (linear between the two bracketing snapshots; clamped to the
-   * recorded range) into `out` {x, y, z, h, vx, vy, vz}. @returns {boolean} false when nothing is recorded
+   * recorded range) into `out` {x, y, z, h, un (dashing), vx, vy, vz}. @returns {boolean} false when nothing is recorded
    */
   sampleHistory(entity, tMs, out) {
     const h = this.history.get(entity);
@@ -1015,6 +1026,7 @@ export class NetHost {
         out.y = h.y[a] + (h.y[b] - h.y[a]) * s;
         out.z = h.z[a] + (h.z[b] - h.z[a]) * s;
         out.h = h.h[a] + (h.h[b] - h.h[a]) * s;
+        out.un = h.un[a];
         out.vx = h.vx[b]; out.vy = h.vy[b]; out.vz = h.vz[b];
         return true;
       }
@@ -1022,6 +1034,7 @@ export class NetHost {
     }
     const j = newer;   // older than everything recorded: the oldest sample
     out.x = h.x[j]; out.y = h.y[j]; out.z = h.z[j]; out.h = h.h[j];
+    out.un = h.un[j];
     out.vx = h.vx[j]; out.vy = h.vy[j]; out.vz = h.vz[j];
     return true;
   }
@@ -1078,10 +1091,11 @@ export class NetHost {
     bk.tokens -= 1;
     // position: the hit point inside the target's (inflated) hitbox as the shooter's snapshots showed it
     const point = readVec(m.p, _hp) ? _hp : null;
+    const hs = this._hs;
+    const known = this.sampleHistory(target, Math.min(now, Math.max(now - NET.CLAIM_REWIND_MAX_MS, st)), hs);
+    if (known && hs.un) { this._reject(peer, ci, 'dash'); return; }   // it was dashing when the shooter saw it
     if (point) {
-      const hs = this._hs;
-      const seen = Math.min(now, Math.max(now - NET.CLAIM_REWIND_MAX_MS, st));
-      if (this.sampleHistory(target, seen, hs)) {
+      if (known) {
         const I = 1 / Math.max(1, r.snapHz);
         const vh = Math.hypot(hs.vx, hs.vz), vy = Math.abs(hs.vy);
         const dh = Math.hypot(point.x - hs.x, point.z - hs.z);
@@ -1103,6 +1117,7 @@ export class NetHost {
     try {
       game.combat.applyDamage(target, {
         amount: n, attacker: rp, weapon: w, headshot: head, point: point ? point.clone() : null, direction: dir, knockback: kb,
+        rewound: known,
       });
       this.stats.claims.applied++;
     } finally {

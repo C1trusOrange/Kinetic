@@ -550,7 +550,7 @@ export const GRENADE_SPECIALS = ['vortex', 'static', 'kinetic', 'smoke'];
 export const MELEE = { damage: 55, range: 2.2, cooldown: 0.65 };
 
 const EXTRA_NAMES = {
-  grenade: 'Frag Grenade', melee: 'Melee', fall: 'Gravity', explosion: 'Explosion', splat: 'Splat', ringout: 'Ring-out',
+  grenade: 'Frag Grenade', melee: 'Melee', slam: 'Ground Slam', fall: 'Gravity', explosion: 'Explosion', splat: 'Splat', ringout: 'Ring-out',
   vortex: 'Vortex Grenade', static: 'Static Grenade', kinetic: 'Kinetic Charge', smoke: 'Smoke Screen',
 };
 

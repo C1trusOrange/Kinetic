@@ -100,6 +100,7 @@ const EXTRA_BODY = {
   smoke: '<path d="M31 23a6 6 0 0 1-.8-11.8A8 8 0 0 1 46 9.8 6.4 6.4 0 0 1 47.4 23z"/>',
   explosion:
     '<path d="M40 1l4.6 8.6 9.6-3.4-3.4 9.6L60 20l-10 2.4 2 9.6-10-5-10 5 2-9.6L20 20l9.2-4.2-3.4-9.6 9.6 3.4z" transform="scale(.86) translate(6 -1)"/>',
+  slam: '<path d="M35 1h10v11h7L40 22 28 12h7zM14 24h52v3H14z"/>',
   unknown: '<path d="M30 4h20v20H30z"/>',
 };
 

@@ -12,6 +12,8 @@ import { esc, hexOf, fmtTime, ordinal, keyLabel } from './dom.js';
 import { scoreboardHTML, scoreboardSignature } from './Scoreboard.js';
 import { ModeHUD, modeLabel } from './ModeHUD.js';
 import { Nameplates } from './Nameplates.js';
+import { StyleMeter } from './StyleMeter.js';
+import { MOVE } from '../player/MoveConfig.js';
 import {
   XH_KEYS, XH_REF_EM, WEAPON_XH_STYLE, readCrosshair, applyCrosshair, adsVisibility, adsModeOf, crosshairMarkup, crosshairReach, snapAnchor,
 } from './Crosshair.js';
@@ -109,6 +111,8 @@ const TEMPLATE = () => `
 <div class="hud-topleft"><div class="tl-map" data-r="mapinfo"></div><div class="tl-fps" data-r="fps"></div></div>
 <div class="hud-feed" data-r="feed"></div>
 
+<div class="hud-style" data-r="style"></div>
+
 <div class="hud-announce" data-r="announce"><div class="a-title" data-r="atitle"></div><div class="a-sub" data-r="asub"></div></div>
 <div class="hud-toasts" data-r="toasts"></div>
 
@@ -132,7 +136,8 @@ const TEMPLATE = () => `
   <div class="mv-row">
     <div class="grap" data-r="grap"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="42"/><circle class="arc" data-r="grarc" cx="50" cy="50" r="42" pathLength="100" transform="rotate(-90 50 50)"/></svg><span class="g-in">${ICON.grapple}</span><kbd data-r="kgrap">E</kbd></div>
     <div class="spd" data-r="spd"><div class="spd-num"><b data-r="spdnum">0</b><small>KM/H</small></div>
-      <div class="spd-bar"><i data-r="spdfill"></i><s></s><s></s><s></s><s></s></div></div>
+      <div class="spd-bar"><i data-r="spdfill"></i><s></s><s></s><s></s><s></s></div>
+      <div class="stam" data-r="stam">${'<i><u></u></i>'.repeat(MOVE.STAMINA_MAX)}</div></div>
   </div>
 </div>
 
@@ -153,6 +158,9 @@ const TEMPLATE = () => `
 <div class="hud-hint" data-r="hint"></div>
 <div class="hud-shield" data-r="shield"><span>SPAWN SHIELD</span><div><i data-r="shieldbar"></i></div></div>
 `;
+
+/** Write-if-changed cache keys of the dash charge bars. */
+const STAM_KEYS = Array.from({ length: MOVE.STAMINA_MAX }, (_, i) => 'stam' + i);
 
 /**
  * The in-game HUD. Built once inside game.uiRoot; update() polls the player / weapons / match.
@@ -218,6 +226,8 @@ export class HUD {
     for (const n of root.querySelectorAll('[data-r]')) this.e[n.dataset.r] = n;
     const dis = this.e.di.children;
     for (let i = 0; i < dis.length; i++) this._di.push({ el: dis[i], t: 99, attacker: null, x: 0, z: 0, angle: 999, opacity: 0 });
+    this.style = new StyleMeter(this.game, this.e.style);
+    this._stamBars = [...this.e.stam.querySelectorAll('u')];
     this.e.chipMap = {};
     for (const c of this.e.chips.children) this.e.chipMap[c.dataset.k] = c;
     this.e.slotList = Array.from(this.e.slots.children);
@@ -248,6 +258,9 @@ export class HUD {
       ev.on('net:sys', e => this._addSys(e)),
       ev.on('match:end', m => this._onMatchEnd(m)),
       ev.on('player:grapple', e => this._onGrapple(e)),
+      ev.on('player:dash', e => { if (!e) this._replay(this.e.stam, 'empty'); }),
+      ev.on('siphon', e => { if (e.entity === this.game.player) this._replay(this.e.vitals, 'siphon'); }),
+      ...this.style.init(),
       ev.on('resize', e => { this._h = (e && e.height) || window.innerHeight || 720; this._applyCrosshair(); }),
       this.game.settings.onChange(key => {
         if (XH_KEYS.includes(key)) this._applyCrosshair();
@@ -563,6 +576,13 @@ export class HUD {
   }
 
   /** Gale reflected a rocket / grenade of an enemy: toast when it was the local player. */
+  /** Restart a one-shot CSS animation class. */
+  _replay(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  }
+
   _onReflect(e) {
     if (!e || e.owner !== this.game.player) return;
     const t = document.createElement('div');
@@ -631,7 +651,7 @@ export class HUD {
     row.className = 'kf-row' + (mine ? ' mine' : '') + (victim === p ? ' died' : '');
     const nm = (ent) => `<span class="kf-name" style="color:${esc(hexOf(ent.color))}">${esc(ent.name)}</span>`;
     const isSelf = !attacker || attacker === victim;
-    const named = weapon === 'fall' || weapon === 'explosion' || weapon === 'melee' || weapon === 'grenade' || !WEAPON_IDS.includes(weapon);
+    const named = weapon === 'fall' || weapon === 'explosion' || weapon === 'melee' || weapon === 'slam' || weapon === 'grenade' || !WEAPON_IDS.includes(weapon);
     row.innerHTML = (isSelf ? '' : nm(attacker))
       + `<span class="kf-w" title="${esc(weaponName(weapon))}">${weaponIcon(weapon)}${headshot ? `<span class="kf-hs">${ICON.head}</span>` : ''}`
       + (named ? `<em>${esc(weaponName(weapon))}</em>` : '') + '</span>'
@@ -730,6 +750,7 @@ export class HUD {
     this._flushHits(rdt);
     if (m) {
       this.names.update(rdt);
+      this.style.update(rdt, g.settings.get('styleMeter') !== false && p.alive);
       this._updateTop(m, p);
       this.modeHud.update(rdt, m, p);
       this._updateDeath(p, m, readouts);
@@ -997,6 +1018,12 @@ export class HUD {
     this._flag('c_wall', cm.wall, 'on', p.isWallRunning);
     this._flag('c_grapple', cm.grapple, 'on', p.isGrappling);
     this._flag('c_mantle', cm.mantle, 'on', p.isMantling);
+
+    // dash charges
+    for (let i = 0; i < this._stamBars.length; i++) {
+      const s = Math.round(clamp((p.stamina ?? 0) - i, 0, 1) * 20) / 20, k = STAM_KEYS[i];
+      if (this._c[k] !== s) { this._c[k] = s; const b = this._stamBars[i]; b.style.transform = `scaleX(${s})`; b.classList.toggle('full', s >= 1); }
+    }
 
     // grapple ring (the recharge sweep is a readout; the ready state below is not throttled)
     const ch = clamp(p.grappleCharge ?? 1, 0, 1);

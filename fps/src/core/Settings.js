@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,      // multiplier on the base look speed
   adsSensitivity: 1.0,   // extra multiplier while aiming down sights (on top of each weapon's own zoom sensitivity)
   invertY: false,
+  autoRun: true,         // always move at full speed with the gun up; off = walk, and hold Sprint to run
   keyBindings: {},       // key binding overrides { action: [code, code?] } on top of Input.DEFAULT_BINDINGS (Controls screen)
   // view
   fov: 100,              // horizontal field of view in degrees (converted to vertical per aspect)
@@ -17,8 +18,13 @@ export const DEFAULT_SETTINGS = {
   enemyOutline: true,    // coloured line around enemy bots (never through walls)
   outlineColor: '#ff2e3a',
   showFps: false,
+  hitStop: true,         // freeze for a few hundredths of a second on kills and parries (offline only)
+  styleMeter: true,      // the style rank on the HUD
+  retro: 'light',        // pixel look: 'off' | 'light' | 'medium' | 'heavy' (constants.RETRO)
   glow: 0.65,            // bloom / light diffusion amount, 0..1 (x the map's bloom strength); needs 'medium' or 'high' quality
   brightness: 1.0,       // exposure multiplier, 0.7..1.3 (x the map's exposure)
+  motionBlur: 0.25,      // camera motion blur, 0 (off) .. 1 (a full 1/60 s exposure); needs 'medium' quality or better
+  colorGrade: 1,         // strength of the map's colour grade (tint, contrast, vignette), 0..1
   quality: 'auto',       // 'auto' (preset picked from the GPU on every start, see core/GraphicsQuality.js) | 'low' | 'medium' | 'high' | 'ultra'
   renderScale: 1.0,      // 0.5..1: multiplies the preset's render resolution (the canvas stays full size)
   adaptiveRes: true,     // lower the render resolution while the GPU cannot hold ~60 fps, raise it back after (core/AdaptiveRes.js)
@@ -93,6 +99,8 @@ export class Settings {
         // numeric sliders: keep hand-edited / stale values inside the slider ranges so UI labels and rendering agree
         this.data.glow = clampNum(this.data.glow, 0, 1, DEFAULT_SETTINGS.glow);
         this.data.brightness = clampNum(this.data.brightness, 0.7, 1.3, DEFAULT_SETTINGS.brightness);
+        this.data.motionBlur = clampNum(this.data.motionBlur, 0, 1, DEFAULT_SETTINGS.motionBlur);
+        this.data.colorGrade = clampNum(this.data.colorGrade, 0, 1, DEFAULT_SETTINGS.colorGrade);
         this.data.renderScale = clampNum(this.data.renderScale, 0.5, 1, DEFAULT_SETTINGS.renderScale);
         this.data.adsSensitivity = clampNum(this.data.adsSensitivity, 0.2, 2, DEFAULT_SETTINGS.adsSensitivity);
         this.data.mpSnapHz = this.data.mpSnapHz === 30 ? 30 : 60;

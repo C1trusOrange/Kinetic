@@ -66,6 +66,12 @@ export class CameraRig {
     this.fovPunch = Math.min(8, this.fovPunch + degrees);
   }
 
+  /** Lean into a dash. @param {number} side -1 (left) .. 1 (right) */
+  dashRoll(side) {
+    this.hurtRoll -= side * 0.045;
+    this.hurtPitch -= (1 - Math.abs(side)) * 0.012;
+  }
+
   /** Landing dip. @param {number} impact01 0..1 */
   kickLand(impact01) {
     this.landV -= impact01 * LAND_KICK;

@@ -25,6 +25,35 @@ const _n = new THREE.Vector3();
 const noopLoop = { setVolume() {}, setRate() {}, setPosition() {}, stop() {} };
 
 /**
+ * Rope forces for one step on any body: pull toward the anchor, speed cap, rope-length constraint (the bots use it too).
+ * @param {{anchor: THREE.Vector3, ropeLength: number}} rope ropeLength shrinks as the body comes closer
+ * @param {THREE.Vector3} velocity mutated @param {THREE.Vector3} chest @param {number} dt
+ * @returns {boolean} true
+ */
+export function ropeForces(rope, velocity, chest, dt) {
+  _to.subVectors(rope.anchor, chest);
+  const d = _to.length();
+  if (d < 1e-4) return true;
+  _to.multiplyScalar(1 / d);
+  if (d < rope.ropeLength) rope.ropeLength = d;      // the rope reels in as we approach
+  const before = velocity.length();
+  velocity.addScaledVector(_to, M.GRAPPLE_PULL * dt);
+  // speed cap: 24 m/s far away, easing down to a soft arrival near the anchor; a faster player
+  // (rocket jump...) keeps their momentum while the anchor is still far
+  const far = clamp((d - M.GRAPPLE_RELEASE_DIST) / 9, 0, 1);
+  const cap = M.GRAPPLE_ARRIVE_SPEED + (M.GRAPPLE_SPEED_CAP - M.GRAPPLE_ARRIVE_SPEED) * far;
+  const hold = far >= 1 ? Math.max(cap, before) : cap;
+  const sp = velocity.length();
+  if (sp > hold) velocity.multiplyScalar(Math.max(hold, sp - M.GRAPPLE_BRAKE * dt) / sp);
+  if (d > rope.ropeLength) {
+    const out = -velocity.dot(_to);                   // velocity component away from the anchor
+    if (out > 0) velocity.addScaledVector(_to, out);
+    velocity.addScaledVector(_to, Math.min(6, (d - rope.ropeLength) * 10));
+  }
+  return true;
+}
+
+/**
  * Grappling hook: hook flight, attach, rope pull + pendulum constraint, release rules, cooldown
  * (`charge`), and the rope / claw visuals.
  *
@@ -412,27 +441,7 @@ export class Grapple {
    * @returns {boolean} true when the rope is attached
    */
   applyForces(velocity, chest, dt) {
-    if (this.state !== 'attached') return false;
-    _to.subVectors(this.anchor, chest);
-    const d = _to.length();
-    if (d < 1e-4) return true;
-    _to.multiplyScalar(1 / d);
-    if (d < this.ropeLength) this.ropeLength = d;      // the rope reels in as we approach
-    const before = velocity.length();
-    velocity.addScaledVector(_to, M.GRAPPLE_PULL * dt);
-    // speed cap: 24 m/s far away, easing down to a soft arrival near the anchor; a faster player
-    // (rocket jump...) keeps their momentum while the anchor is still far
-    const far = clamp((d - M.GRAPPLE_RELEASE_DIST) / 9, 0, 1);
-    const cap = M.GRAPPLE_ARRIVE_SPEED + (M.GRAPPLE_SPEED_CAP - M.GRAPPLE_ARRIVE_SPEED) * far;
-    const hold = far >= 1 ? Math.max(cap, before) : cap;
-    const sp = velocity.length();
-    if (sp > hold) velocity.multiplyScalar(Math.max(hold, sp - M.GRAPPLE_BRAKE * dt) / sp);
-    if (d > this.ropeLength) {
-      const out = -velocity.dot(_to);                   // velocity component away from the anchor
-      if (out > 0) velocity.addScaledVector(_to, out);
-      velocity.addScaledVector(_to, Math.min(6, (d - this.ropeLength) * 10));
-    }
-    return true;
+    return this.state === 'attached' && ropeForces(this, velocity, chest, dt);
   }
 
   // ------------------------------------------------------------------ visuals

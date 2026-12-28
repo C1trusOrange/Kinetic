@@ -109,6 +109,26 @@ export const MOVE = {
   GRAPPLE_JUMP_BOOST: 5,
   GRAPPLE_AIR_CONTROL: 0.7,
 
+  // ---- stamina, dash (Shift), ground slam (crouch in mid-air)
+  STAMINA_MAX: 3,             // charges; a dash takes one
+  STAMINA_REGEN: 0.7,         // charges per second (one every ~1.4 s), stops during a dash
+  DASH_SPEED: 27,             // m/s, level, in the direction you hold (forward when none)
+  DASH_TIME: 0.17,            // s (~4.6 m)
+  DASH_EXIT_SPEED: 11,        // speed left when the dash runs out (or the speed before it, if higher)
+  DASH_JUMP_SPEED: 17,        // jumping out of a dash keeps this much, for one more charge
+  DASH_SLIDE_SPEED: 16,       // sliding out of a dash
+  DASH_IMMUNE_TAIL: 0.05,     // s after a dash in which nothing hits you yet
+  DASH_GRACE: 0.05,           // s after a dash in which a jump still counts as a dash jump
+  SLAM_SPEED: 44,             // m/s straight down
+  SLAM_MIN_HEIGHT: 1.7,       // m of free air below; lower, the press is kept for a slide on landing
+  SLAM_JUMP_WINDOW: 0.25,     // s after the impact in which a jump bounces back up
+  SLAM_JUMP_RETURN: 0.8,      // share of the fallen height a slam jump gives back (on top of a normal jump)
+  SLAM_JUMP_MAX: 17.5,        // m/s
+  SLAM_SLIDE_SPEED: 13,       // crouch held through the impact: slide off at this speed (or the speed before the slam)
+  SLAM_RADIUS: 4.5,           // m; shock wave (weapons/special/slam.js)
+  SLAM_DAMAGE: 35,            // at the centre, fades to a third at the edge
+  SLAM_LIFT: 8.5,             // m/s, throws the target up
+
   // ---- misc
   SPRINT_LOCK: 0.35,        // seconds sprint stays off after cancelSprint()
   STAND_EYE_FROM_TOP: 0.14,

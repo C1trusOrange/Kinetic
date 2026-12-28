@@ -6,6 +6,7 @@ import {
   ParticleLayer, TracerLayer, DecalLayer,
   createParticleMaterial, createTracerMaterial, createDecalMaterial,
 } from './Particles.js';
+import { AmbientParticles } from './Ambient.js';
 import { BeamLayer, arcHitFx, galeBlastFx, galeRingFx } from './Beams.js';
 
 // ------------------------------------------------------------------ constants
@@ -99,6 +100,8 @@ export class Effects {
     scene.add(this.decals.mesh, this.smoke.mesh, this.glow.mesh, this.tracers.mesh);
     this.beams = new BeamLayer(768);      // Tempest beam / chain arcs / generic bolts (see fx/Beams.js)
     scene.add(this.beams.mesh);
+    this.ambient = new AmbientParticles();   // the map's floating dust / embers / snow (theme.ambient)
+    scene.add(this.ambient.mesh);
 
     // fixed pool of point lights (never added/removed at runtime)
     this.lights = [];
@@ -126,6 +129,8 @@ export class Effects {
     const px = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, h);
     this.glowMat.uniforms.uPx.value = px;
     this.smokeMat.uniforms.uPx.value = px;
+    const q = this.game.quality;
+    this.ambient.update(dt, 1 / px, q && q.particleScale != null ? q.particleScale : 1, this.game.world && this.game.world.sun);
     this.smoke.update(dt, cam.position, _fwd);
     this.glow.update(dt, cam.position, _fwd);
     this.tracers.update(dt);
@@ -168,6 +173,7 @@ export class Effects {
     const ch = k => Math.min(1.15, Math.max(0.3, sky[k] * hi * 0.55 + gr[k] * hi * 0.2 + sun[k] * si * 0.3));
     const r = ch('r'), g = ch('g'), b = ch('b');
     this.smokeMat.uniforms.uLight.value.set(r, g, b);
+    this.ambient.configure(L.ambient || null, { r, g, b });
     const dk = v => Math.min(1, 0.55 + 0.45 * v);
     this.decalMat.uniforms.uLight.value.set(dk(r), dk(g), dk(b));
   }

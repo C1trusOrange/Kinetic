@@ -7,12 +7,14 @@ import { Input } from './Input.js';
 import { Combat } from './Combat.js';
 import { AudioSystem } from './Audio.js';
 import { AutoTest } from './AutoTest.js';
-import { RESPAWN_DELAY, TEAM_BLUE, TEAM_COLORS, PLAYER_COLOR, QUALITY_PRESETS, CAMERA_NEAR, isTeamMode } from './constants.js';
+import { RESPAWN_DELAY, TEAM_BLUE, TEAM_COLORS, PLAYER_COLOR, QUALITY_PRESETS, CAMERA_NEAR, RETRO, isTeamMode } from './constants.js';
 import { Modes } from './Modes.js';
 import { Achievements } from './Achievements.js';
 import { freezePool } from '../weapons/Loadout.js';
 import { clamp, damp, nextFrame } from './utils.js';
 import { SceneLayersPass, KineticBloomPass, KineticOutputPass } from './RenderPipeline.js';
+import { SceneFXPass } from './PostFX.js';
+import { getNoiseTexture } from '../world/SurfaceShader.js';
 import { detectGpu, resolveQuality, presetPixelRatio, presetsNeedRecompile } from './GraphicsQuality.js';
 import { FrameLimiter } from './FrameLimiter.js';
 import { AdaptiveRes } from './AdaptiveRes.js';
@@ -154,7 +156,7 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
-    // Viewmodel layer: rendered after the world with a cleared depth buffer (no wall clipping).
+    // Viewmodel layer: rendered after the world into its own slice of the depth range (no wall clipping).
     // viewCamera copies the world camera transform every frame; WeaponSystem parents its
     // viewmodel to viewCamera, so lights/environment work in world space.
     this.viewScene = new THREE.Scene();
@@ -171,11 +173,12 @@ export class Game {
   }
 
   /**
-   * Create or reconfigure the composer for the active preset: layers pass (world, then the viewmodel over a cleared
-   * depth buffer; one MSAA resolve) -> bloom (presets with bloom) -> output pass (adds the bloom, exposure, ACES tone
-   * mapping, sRGB) to the canvas. Every preset renders through it, so colour and tone mapping are identical on all of
-   * them. A preset change only sets the MSAA sample count (the target is re-allocated lazily) and adds or disposes the
-   * bloom pass: nothing leaks and no material program changes.
+   * Create or reconfigure the composer for the active preset: layers pass (world, then the viewmodel in front; one MSAA
+   * resolve) -> scene effects (presets with occlusion / volumetric light) -> bloom (presets with bloom) -> output pass
+   * (adds both, motion blur, exposure, AgX tone mapping, sRGB, colour grade) to the canvas. Every preset renders through
+   * it, so colour and tone mapping are identical on all of them. A preset change only sets the MSAA sample count and the
+   * depth texture (the target is re-allocated lazily) and adds or disposes the optional passes: nothing leaks and no
+   * material program changes.
    */
   _setupComposer() {
     const q = this.quality;
@@ -183,7 +186,6 @@ export class Game {
     let composer = this.composer;
     if (!composer) {
       const size = r.getDrawingBufferSize(new THREE.Vector2());
-      // resolveDepthBuffer false: nothing samples the resolved depth, so each MSAA resolve copies colour only
       const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q.msaa, resolveDepthBuffer: false });
       rt.texture.name = 'Kinetic.frame';
       composer = new EffectComposer(r, rt);
@@ -194,15 +196,33 @@ export class Game {
       /** World + viewmodel layers (Game.render toggles its viewEnabled). */
       this.layersPass = new SceneLayersPass(this.scene, this.camera, this.viewScene, this.viewCamera);
       this.outputPass = new KineticOutputPass();
+      this._applyRetro();
       this.outputPass.uniforms.saturation.value = TONE_SATURATION;
       composer.addPass(this.layersPass);
       composer.addPass(this.outputPass);
       this.composer = composer;
-    } else if (composer.renderTarget1.samples !== q.msaa) {
+    }
+    // the screen-space effects read the frame's depth; without them the MSAA resolve copies colour only
+    const wantFx = q.ao > 0 || q.volumetric > 0;
+    const frame = composer.renderTarget1;
+    if (frame.samples !== q.msaa || !!frame.depthTexture !== wantFx) {
       for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
         rt.samples = q.msaa;
         rt.dispose();   // frees the GPU buffers; three re-creates them with the new sample count on next use
       }
+      frame.depthTexture = wantFx ? new THREE.DepthTexture(frame.width, frame.height) : null;
+      frame.resolveDepthBuffer = wantFx;
+    }
+    if (wantFx) {
+      if (!this.fxPass) {
+        this.fxPass = new SceneFXPass(this.camera);
+        composer.insertPass(this.fxPass, composer.passes.indexOf(this.layersPass) + 1);
+      }
+      this.fxPass.configure(q);
+    } else if (this.fxPass) {
+      composer.removePass(this.fxPass);
+      this.fxPass.dispose();
+      this.fxPass = null;
     }
     if (q.bloom && !this.bloomPass) {
       const size = r.getDrawingBufferSize(new THREE.Vector2());
@@ -216,6 +236,7 @@ export class Game {
     composer.setSize(window.innerWidth, window.innerHeight);
     composer.setPixelRatio(r.getPixelRatio());
     this._applyBloomSettings();
+    this._applySceneFx();
   }
 
   /**
@@ -225,8 +246,20 @@ export class Game {
   _renderPixelRatio() {
     const manual = this._numSetting('renderScale', 0.5, 1, 1);
     const auto = this.settings.get('adaptiveRes') !== false ? this.adaptiveRes.scale : 1;
-    return presetPixelRatio(this.quality, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight,
+    const pr = presetPixelRatio(this.quality, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight,
       manual * auto);
+    const retro = this._retro();
+    return retro ? Math.min(pr, retro.lines / window.innerHeight) : pr;
+  }
+
+  /** The active retro look {lines, steps}, or null. */
+  _retro() { return RETRO[this.settings.get('retro')] || null; }
+
+  /** 'Retro pixels' setting: render resolution, hard pixel edges on the canvas, fewer brightness steps. */
+  _applyRetro() {
+    const retro = this._retro();
+    this.renderer.domElement.style.imageRendering = retro ? 'pixelated' : '';
+    this.outputPass.uniforms.uSteps.value = retro ? retro.steps : 0;
   }
 
   /**
@@ -287,6 +320,7 @@ export class Game {
       if (key === 'quality' && this.net.isHost && this.match && !this.match.over) this._deferredQuality = true;
       else if (key === 'quality') this._applyQualitySetting();
       else if (key === 'renderScale') this._onResize();
+      else if (key === 'retro') { this._applyRetro(); this._onResize(); }
       // turning it off must give the resolution back, turning it on starts from full and measures again
       else if (key === 'adaptiveRes') this._onResize(true);
       else if (key === 'lowLatency') this.frameLimiter.setEnabled(value !== false);
@@ -295,6 +329,7 @@ export class Game {
       else if (key === 'musicVolume') this.audio.setMusicVolume(value);
       else if (key === 'glow') this._applyBloomSettings();
       else if (key === 'brightness') this._applyExposure();
+      else if (key === 'colorGrade') this._applySceneFx();
       else if (key === 'enemyOutline') this.bots.outlines.setEnabled(value !== false);
       else if (key === 'outlineColor') this.bots.outlines.setColor(value);
       else if (key === 'playerColor' && this.match && !isTeamMode(this.match.mode)) this.player.color.set(value);
@@ -332,7 +367,7 @@ export class Game {
     this.menu.showLoading(`Loading ${def.name}`, 0);
     await nextFrame();
     try {
-      await this.world.load(def, { onProgress: (p, label) => this.menu.showLoading(label || `Loading ${def.name}`, p) });
+      await this._loadWorld(def, (p, label) => this.menu.showLoading(label || `Loading ${def.name}`, p));
       this._syncViewLighting();
       await this.warmup();
     } catch (err) {
@@ -393,7 +428,7 @@ export class Game {
 
     try {
       if (this.world.mapId !== def.id) {
-        await this.world.load(def, { onProgress: (p, label) => this.menu.showLoading(label || `Loading ${def.name}`, p) });
+        await this._loadWorld(def, (p, label) => this.menu.showLoading(label || `Loading ${def.name}`, p));
       } else {
         this.world.reset();
       }
@@ -460,6 +495,19 @@ export class Game {
     this.input.capture = true;
     this.audio.play('match_start');
     this.events.emit('match:start', this.match);
+  }
+
+  /**
+   * Build a map without drawing the half-built scene behind the loading overlay: a drawn frame compiles each new shader
+   * program one after the other on this thread, while warmup() afterwards lets the driver compile them all in parallel.
+   */
+  async _loadWorld(def, onProgress) {
+    this._holdRender = true;
+    try {
+      await this.world.load(def, { onProgress });
+    } finally {
+      this._holdRender = false;
+    }
   }
 
   /**
@@ -786,7 +834,7 @@ export class Game {
       }
     };
     try {
-      if (this.world.mapId !== def.id) await this.world.load(def, { onProgress });
+      if (this.world.mapId !== def.id) await this._loadWorld(def, onProgress);
       else this.world.reset();
       if (stale()) return false;
       this._syncViewLighting();
@@ -1207,6 +1255,7 @@ export class Game {
     this.viewScene.environmentIntensity = L.envIntensity ?? 1;
     this._applyExposure();
     this._applyBloomSettings();
+    this._applySceneFx();
   }
 
   /** A numeric player setting clamped to [lo, hi] (falls back to `fallback` when it is not a finite number). */
@@ -1239,6 +1288,14 @@ export class Game {
       bp.strength = 0.45 * glow;
     }
     bp.enabled = bp.strength > 0.002;
+  }
+
+  /** Hand the map's sun, lamps and air to the screen-space effects and its colour grade to the output pass. */
+  _applySceneFx() {
+    const w = this.world, L = w && w.lighting;
+    if (!L) return;
+    if (this.fxPass) this.fxPass.setLighting(L, w.sun, w.pointLights, getNoiseTexture());
+    this.outputPass.setGrade(L.grade, this._numSetting('colorGrade', 0, 1, 1));
   }
 
   // ================================================================== loop
@@ -1503,14 +1560,18 @@ export class Game {
   }
 
   /**
-   * Draw the frame: world -> viewmodel (depth cleared) -> bloom (when on) -> output pass (bloom added, exposure,
-   * tone mapping, sRGB) to the canvas. Skipped while a quality switch compiles new programs behind the overlay.
+   * Draw the frame: mirror image (maps with a reflection plane) -> world -> viewmodel -> scene effects -> bloom (when
+   * on) -> output pass to the canvas. Skipped while a quality switch compiles new programs behind the overlay.
    */
   render() {
     if (this._holdRender) return;
     this.layersPass.viewEnabled = this._showViewModel();
     const bp = this.bloomPass;
     this.outputPass.bloomTexture = bp && bp.enabled && bp.fold ? bp.outputTexture : null;
+    const fx = this.fxPass || null;
+    this.outputPass.fx = fx;
+    if (this.world && this.world.reflection) this.world.reflection.render(this.renderer, this.scene, this.camera);
+    if (fx) fx.updateMotion(this.state === 'playing' ? this._numSetting('motionBlur', 0, 1, 0) : 0);
     this.composer.render();
   }
 

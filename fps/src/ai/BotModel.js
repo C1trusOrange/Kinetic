@@ -1,13 +1,8 @@
 /**
- * KINETIC - BotModel: the procedural low-poly combat robot (ARCHITECTURE.md section 6.7).
+ * KINETIC - BotModel: a fighter's body in motion (ARCHITECTURE.md section 6.7). BotBody.js is what it looks like.
  *
- * Visuals
- *   - 13 skinned-by-hierarchy meshes (pelvis, torso, head, 2x upper arm / forearm / thigh / shin, 2x foot),
- *     all sharing ONE painted-metal texture atlas (albedo / normal / roughness / metalness / emissive)
- *     generated in code with procgen.js: panel seams, rivets, vents, hazard stripes, edge wear, grime,
- *     scratches, stencilled unit numbers, a glowing visor and reactor core.
- *   - The atlas is built once; the albedo is re-tinted per accent colour (cached). Geometry is built once
- *     and shared by every instance. Per instance there are only 13 Mesh objects and a few Object3Ds.
+ * 13 skinned-by-hierarchy meshes (pelvis, torso, head, 2x upper arm / forearm / thigh / shin / foot) share one texture
+ * atlas; geometry is built once and shared by every instance, the albedo is cached per colour and number.
  *
  * Animation (fully procedural, driven only by the `state` object passed to update())
  *   - phase-based gait with analytic two-bone IK legs (feet stay planted, lift, roll heel-to-toe),
@@ -18,909 +13,25 @@
  */
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Field, noiseField, makeCanvas, canvasTexture, hexToRgb } from '../core/procgen.js';
-import { clamp, lerp, smoothstep, mulberry32 } from '../core/utils.js';
+import { clamp, lerp, smoothstep } from '../core/utils.js';
+import { BODY, getGeometries, getMaterialSet, debugAtlas } from './BotBody.js';
 
-// ====================================================================== dimensions (meters)
+export { debugAtlas };
 
-const HIP_Y = 0.95;               // hips origin height when standing
-const HIP_X = 0.115;              // hip joint half spacing
-const HIP_DY = -0.03;             // hip joint below hips origin
-const THIGH = 0.43;
-const SHIN = 0.43;
-const ANKLE = 0.085;              // ankle joint height above the sole
-const WAIST_DY = 0.12;            // torso pivot above hips origin
-const SHOULDER_X = 0.29;
-const SHOULDER_Y = 0.37;          // in torso space
-const ARM_U = 0.30;
-const ARM_L = 0.38;               // forearm + half hand (IK end effector = fist centre)
-const NECK_Y = 0.46;              // head pivot in torso space
+const {
+  HIP_Y, HIP_X, HIP_DY, THIGH, SHIN, ANKLE, WAIST_DY, SHOULDER_X, SHOULDER_Y, ARM_U, ARM_L, NECK_Y,
+} = BODY;
 const PIVOT_Y = 0.24;             // aim pivot (chest) in torso space
 const CROUCH_HIPS = 0.37;
-const EMISSIVE_INTENSITY = 2.6;
-
-// ====================================================================== texture atlas
-
-const ATLAS = 512;
-const DENSITY = 480;              // texels per meter for cropped (non-fitted) faces
-
-/** name -> [x, y, w, h] in atlas pixels (top-left origin). */
-const TILES = {
-  paint: [0, 0, 256, 256],
-  dark: [256, 0, 128, 128],
-  edge: [384, 0, 64, 64],
-  glow: [448, 0, 64, 32],
-  glowDim: [448, 32, 64, 32],
-  visor: [384, 64, 128, 48],
-  core: [384, 112, 64, 64],
-  accent: [256, 128, 128, 128],
-  accent2: [384, 176, 128, 80],
-  chest: [0, 256, 256, 128],
-  back: [0, 384, 128, 128],
-  hazard: [128, 384, 64, 64],
-  shoulderL: [256, 256, 128, 96],
-  shoulderR: [384, 256, 128, 96],
-};
-
-const M_PAINT = 0, M_DARK = 1, M_BARE = 2, M_ACCENT = 3, M_GLOW = 4, M_INK = 5;
-
-const C_PAINT = [0.68, 0.71, 0.76];
-const C_DARK = [0.11, 0.115, 0.13];
-const C_BARE = [0.56, 0.58, 0.62];
-const C_STEEL = [0.42, 0.44, 0.48];
-const C_INK = [0.045, 0.045, 0.055];
-const C_ACC = [0.85, 0.35, 0.25];
-
-const NUMBER_RECTS = [
-  { tile: 'shoulderL', x: 12, y: 10, w: 104, h: 52, font: 50 },
-  { tile: 'back', x: 24, y: 94, w: 80, h: 26, font: 26 },
-];
-
-let _atlas = null;
-
-/** Build (once) the shared texture atlas and return the per-colour albedo factory. */
-function getAtlas() {
-  if (_atlas) return _atlas;
-  const t0 = performance.now();
-  const S = ATLAS, N = S * S;
-  const rng = mulberry32(90211);
-  const H = new Field(S, S, 0.5);
-  const hd = H.data;
-  const mat = new Uint8Array(N);
-  const tone = new Float32Array(N).fill(1);
-  const em = new Float32Array(N);
-
-  // ---------------------------------------------------------------- paint primitives
-  const inb = (x, y) => x >= 0 && y >= 0 && x < S && y < S;
-  const setMat = (x, y, w, h, m, t) => {
-    for (let yy = y; yy < y + h; yy++) {
-      for (let xx = x; xx < x + w; xx++) {
-        if (!inb(xx, yy)) continue;
-        const i = yy * S + xx;
-        mat[i] = m;
-        if (t !== undefined) tone[i] = t;
-      }
-    }
-  };
-  const setEm = (x, y, w, h, v) => {
-    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (inb(xx, yy)) em[yy * S + xx] = v;
-  };
-  const base = (name, m, height) => {
-    const [x, y, w, h] = TILES[name];
-    H.rect(x, y, w, h, height, { mode: 'set' });
-    setMat(x, y, w, h, m, 1);
-  };
-  const rivet = (cx, cy, r = 1.8, amt = 0.2) => H.circle(cx, cy, r, amt, { soft: 0.6, mode: 'add', shape: 'dome' });
-  const slots = (x, y, w, h, count, m = M_DARK) => {
-    const pitch = h / count;
-    for (let k = 0; k < count; k++) {
-      const sy = Math.round(y + k * pitch + pitch * 0.25);
-      const sh = Math.max(2, Math.round(pitch * 0.5));
-      H.rect(x, sy, w, sh, 0.2, { mode: 'set' });
-      setMat(x, sy, w, sh, m);
-    }
-  };
-  const tcv = makeCanvas(128, 48);
-  const stamp = (str, x, y, size, m = M_INK) => {
-    const { ctx } = tcv;
-    ctx.clearRect(0, 0, 128, 48);
-    ctx.font = `bold ${size}px Consolas, "Courier New", monospace`;
-    ctx.fillStyle = '#fff';
-    ctx.textBaseline = 'top';
-    ctx.fillText(str, 1, 1);
-    const w = Math.min(128, Math.ceil(ctx.measureText(str).width) + 2), h = Math.min(48, size + 4);
-    const d = ctx.getImageData(0, 0, w, h).data;
-    for (let yy = 0; yy < h; yy++) {
-      for (let xx = 0; xx < w; xx++) {
-        if (d[(yy * w + xx) * 4 + 3] > 120 && inb(x + xx, y + yy)) mat[(y + yy) * S + x + xx] = m;
-      }
-    }
-  };
-  const LABELS = ['A-07', 'RX', 'K9', 'VLT', 'HOT', 'EXO', '04', 'SAFE', 'MK3', 'GX-1'];
-
-  const drawPanel = (x, y, w, h, m, plain = false) => {
-    H.rect(x + 1, y + 1, w - 2, h - 2, 0.62 + rng() * 0.06, { bevel: 2.5, base: 0.36, mode: 'set' });
-    setMat(x + 1, y + 1, w - 2, h - 2, m, 0.9 + rng() * 0.14);
-    if (plain) return;
-    if (w > 26 && h > 26 && rng() < 0.75) {
-      rivet(x + 5, y + 5); rivet(x + w - 5, y + 5); rivet(x + 5, y + h - 5); rivet(x + w - 5, y + h - 5);
-    }
-    const r = rng();
-    if (r < 0.2 && w > 30 && h > 24) {
-      slots(x + 6, y + Math.round(h * 0.28), w - 12, Math.round(h * 0.44), 4);
-    } else if (r < 0.34 && w > 34 && h > 34) {
-      H.rect(x + 8, y + 8, w - 16, h - 16, 0.5, { bevel: 2, base: 0.36, mode: 'set' });
-      rivet(x + 12, y + 12, 1.4, 0.15); rivet(x + w - 12, y + h - 12, 1.4, 0.15);
-    } else if (r < 0.48 && w > 24) {
-      setMat(x + 2, y + Math.round(h * 0.5) - 2, w - 4, 3, m === M_PAINT ? M_ACCENT : M_DARK);
-    } else if (r < 0.58 && w > 44 && h > 26) {
-      stamp(LABELS[Math.floor(rng() * LABELS.length)], x + 6, y + h - 16, 11);
-    }
-  };
-  const panelize = (name, m, minSize, region) => {
-    const [tx, ty, tw, th] = region || TILES[name];
-    const inset = 3;
-    const rec = (x, y, w, h, depth) => {
-      const canSplit = w > minSize * 2 || h > minSize * 2;
-      if (!canSplit || (depth >= 2 && rng() < 0.35)) { drawPanel(x, y, w, h, m); return; }
-      if (w >= h * (0.8 + rng() * 0.5) && w > minSize * 2) {
-        const c = Math.round(w * (0.35 + rng() * 0.3));
-        rec(x, y, c, h, depth + 1); rec(x + c, y, w - c, h, depth + 1);
-      } else if (h > minSize * 2) {
-        const c = Math.round(h * (0.35 + rng() * 0.3));
-        rec(x, y, w, c, depth + 1); rec(x, y + c, w, h - c, depth + 1);
-      } else drawPanel(x, y, w, h, m);
-    };
-    rec(tx + inset, ty + inset, tw - inset * 2, th - inset * 2, 0);
-  };
-  const stripes = (x, y, w, h, period = 16) => {
-    for (let yy = y; yy < y + h; yy++) {
-      for (let xx = x; xx < x + w; xx++) {
-        const a = (((xx + yy) % period) + period) % period < period / 2;
-        const i = yy * S + xx;
-        mat[i] = a ? M_ACCENT : M_DARK;
-        hd[i] = a ? 0.6 : 0.46;
-        tone[i] = 1;
-      }
-    }
-  };
-  const mirrorX = (tile, x0, w) => {
-    const [tx, ty, tw, th] = TILES[tile];
-    for (let y = 0; y < th; y++) {
-      for (let x = 0; x < w; x++) {
-        const a = (ty + y) * S + tx + x0 + x, b = (ty + y) * S + tx + tw - 1 - (x0 + x);
-        hd[b] = hd[a]; mat[b] = mat[a]; tone[b] = tone[a]; em[b] = em[a];
-      }
-    }
-  };
-
-  // ---------------------------------------------------------------- tiles
-  // generic light armour: random panel layout, rivets, vents, hatches, pinstripes, labels
-  base('paint', M_DARK, 0.34);
-  panelize('paint', M_PAINT, 46);
-
-  // dark gunmetal: staggered rows of small plates + cables
-  {
-    const [tx, ty, tw, th] = TILES.dark;
-    base('dark', M_DARK, 0.34);
-    const rowH = 14;
-    for (let r = 0; (r + 1) * rowH <= th - 4; r++) {
-      const y0 = ty + 3 + r * rowH;
-      let xc = tx + 3 - (r % 2 ? 12 : 0);
-      while (xc < tx + tw - 3) {
-        const pw = 22 + Math.floor(rng() * 22);
-        const x0 = Math.max(xc, tx + 3), x1 = Math.min(xc + pw, tx + tw - 3);
-        if (x1 - x0 > 8) {
-          drawPanel(x0, y0, x1 - x0, rowH - 1, M_DARK, true);
-          if (rng() < 0.6) rivet(x0 + 4, y0 + rowH / 2, 1.3, 0.16);
-        }
-        xc += pw;
-      }
-    }
-    for (let c = 0; c < 2; c++) {
-      const cy = ty + 34 + c * 60, ph = rng() * 6;
-      for (let x = tx + 4; x < tx + tw - 8; x += 4) {
-        const y1 = cy + Math.sin((x - tx) * 0.09 + ph) * 6, y2 = cy + Math.sin((x + 4 - tx) * 0.09 + ph) * 6;
-        H.line(x, y1, x + 4, y2, 3, 0.8, { mode: 'max', soft: 1 });
-      }
-    }
-  }
-
-  // bare brushed steel (bevel highlights)
-  {
-    const [tx, ty, tw, th] = TILES.edge;
-    base('edge', M_BARE, 0.5);
-    const n = noiseField(128, 8, 3, 55);
-    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) hd[(ty + y) * S + tx + x] = 0.5 + 0.14 * (n.sample(x * 0.004, y * 0.09) - 0.5);
-  }
-
-  // glow strips
-  base('glow', M_GLOW, 0.5);
-  setEm(TILES.glow[0], TILES.glow[1], TILES.glow[2], TILES.glow[3], 1);
-  base('glowDim', M_GLOW, 0.5);
-  setEm(TILES.glowDim[0], TILES.glowDim[1], TILES.glowDim[2], TILES.glowDim[3], 0.42);
-
-  // visor: dark frame, recessed emissive lens with LED segments
-  {
-    const [tx, ty, tw, th] = TILES.visor;
-    base('visor', M_DARK, 0.55);
-    const ix = tx + 3, iy = ty + 7, iw = tw - 6, ih = th - 14;
-    H.rect(ix, iy, iw, ih, 0.42, { mode: 'set', bevel: 3, base: 0.6 });
-    setMat(ix, iy, iw, ih, M_GLOW);
-    for (let y = 0; y < ih; y++) {
-      const c = 1 - Math.abs((y + 0.5) / ih - 0.5) * 2;
-      for (let x = 0; x < iw; x++) {
-        const seg = (x % 10) === 0 ? 0.5 : 1;
-        em[(iy + y) * S + ix + x] = (0.78 + 0.22 * c) * seg;
-      }
-    }
-  }
-
-  // reactor core: glowing disc with spokes inside a dark ring
-  {
-    const [tx, ty, tw, th] = TILES.core;
-    base('core', M_DARK, 0.45);
-    const cx = tx + tw / 2, cy = ty + th / 2;
-    for (let y = 0; y < th; y++) {
-      for (let x = 0; x < tw; x++) {
-        const dx = tx + x + 0.5 - cx, dy = ty + y + 0.5 - cy;
-        const r = Math.hypot(dx, dy);
-        const i = (ty + y) * S + tx + x;
-        if (r < 25) {
-          mat[i] = M_GLOW;
-          let e = r < 5 ? 1 : 0.55 + 0.45 * (1 - r / 25);
-          const a = Math.atan2(dy, dx);
-          const spoke = Math.abs(((a / (Math.PI / 3)) % 1 + 1) % 1 - 0.5);
-          if (spoke > 0.44 && r > 6) { e *= 0.25; hd[i] = 0.4; } else hd[i] = 0.5;
-          if (r > 13 && r < 15.5) { e *= 0.3; hd[i] = 0.62; }
-          em[i] = e;
-        } else if (r < 30) { hd[i] = 0.72; } else hd[i] = 0.45;
-      }
-    }
-  }
-
-  // accent plates
-  base('accent', M_DARK, 0.34);
-  panelize('accent', M_ACCENT, 40);
-  {
-    const [tx, ty, tw, th] = TILES.accent2;
-    base('accent2', M_DARK, 0.34);
-    drawPanel(tx + 3, ty + 3, tw - 6, th - 6, M_ACCENT, true);
-    for (let y = 8; y < th - 8; y++) {
-      for (let x = 10; x < tw - 10; x++) {
-        const q = ((Math.abs(x - tw / 2) * 0.9 + y) % 22 + 22) % 22;
-        if (q < 6) { const i = (ty + y) * S + tx + x; mat[i] = M_INK; hd[i] = 0.58; }
-      }
-    }
-    rivet(tx + 8, ty + 8); rivet(tx + tw - 8, ty + 8); rivet(tx + 8, ty + th - 8); rivet(tx + tw - 8, ty + th - 8);
-  }
-
-  // chest: paint panels + accent V chevrons + centre vents, mirrored left/right
-  {
-    const [tx, ty, tw, th] = TILES.chest;
-    const half = tw / 2;
-    base('chest', M_DARK, 0.34);
-    panelize('chest', M_PAINT, 44, [tx, ty, half, th]);
-    for (let y = 0; y < th; y++) {
-      for (let x = 0; x < half; x++) {
-        const yc = 84 - (half - 1 - x) * 0.36;
-        const dy = y - yc;
-        const i = (ty + y) * S + tx + x;
-        if (Math.abs(dy) < 8 && x > 4) { mat[i] = M_ACCENT; hd[i] = 0.68; tone[i] = 1; }
-        else if (Math.abs(dy - 19) < 2.5 && x > 10) { mat[i] = M_ACCENT; hd[i] = 0.64; tone[i] = 1; }
-      }
-    }
-    slots(tx + half - 34, ty + 96, 30, 24, 4);
-    rivet(tx + 14, ty + 14, 2, 0.24);
-    rivet(tx + half - 10, ty + 20, 2.4, 0.28);
-    setMat(tx + half - 12, ty + 18, 5, 5, M_BARE);
-    mirrorX('chest', 0, half);
-  }
-
-  // reactor pack rear plate: grilles, socket ring, hazard header, number plate
-  {
-    const [tx, ty, tw, th] = TILES.back;
-    base('back', M_DARK, 0.34);
-    drawPanel(tx + 3, ty + 3, tw - 6, th - 6, M_PAINT, true);
-    slots(tx + 8, ty + 26, 18, 62, 8);
-    slots(tx + tw - 26, ty + 26, 18, 62, 8);
-    stripes(tx + 10, ty + 8, tw - 20, 9, 12);
-    const cx = tx + 64, cy = ty + 56;
-    for (let y = -40; y <= 40; y++) {
-      for (let x = -40; x <= 40; x++) {
-        const r = Math.hypot(x, y), i = (cy + y) * S + cx + x;
-        if (r < 37) { mat[i] = M_DARK; hd[i] = r < 33 ? 0.4 : 0.66; }
-      }
-    }
-    drawPanel(tx + 20, ty + 92, 88, 30, M_ACCENT, true);
-  }
-
-  // hazard swatch
-  {
-    const [tx, ty, tw, th] = TILES.hazard;
-    base('hazard', M_DARK, 0.34);
-    stripes(tx + 3, ty + 3, tw - 6, th - 6, 16);
-  }
-
-  // shoulders: number plate (left) and chevron plate (right)
-  for (const name of ['shoulderL', 'shoulderR']) {
-    const [tx, ty, tw, th] = TILES[name];
-    base(name, M_DARK, 0.34);
-    drawPanel(tx + 3, ty + 3, tw - 6, th - 6, M_ACCENT, true);
-    stripes(tx + 8, ty + th - 26, tw - 16, 14, 14);
-    rivet(tx + 8, ty + 8); rivet(tx + tw - 8, ty + 8);
-    if (name === 'shoulderR') {
-      for (let y = 8; y < th - 32; y++) {
-        for (let x = 6; x < tw - 6; x++) {
-          const d = Math.abs(x - tw / 2) * 0.85;
-          for (let k = 0; k < 3; k++) {
-            if (Math.abs(y - (14 + d * 0.5 + k * 16)) < 3.2) { const i = (ty + y) * S + tx + x; mat[i] = M_INK; hd[i] = 0.58; }
-          }
-        }
-      }
-    } else {
-      H.rect(tx + 10, ty + 8, tw - 20, 56, 0.55, { bevel: 1.5, base: 0.4, mode: 'set' });
-    }
-  }
-
-  // ---------------------------------------------------------------- derived maps
-  const Hb = H.clone().blur(2, 2);
-  const hb = Hb.data;
-  const nWear = noiseField(128, 6, 3, 101);
-  const nStain = noiseField(128, 3, 3, 102);
-  const nStreak = noiseField(128, 5, 3, 103);
-  const scratch = new Field(S, S, 0);
-  for (let k = 0; k < 260; k++) {
-    const x = rng() * S, y = rng() * S, a = rng() * Math.PI, len = 5 + rng() * 32;
-    scratch.line(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 0.6 + rng() * 0.6, 0.5 + rng() * 0.5, { mode: 'max', soft: 0.6 });
-  }
-  // micro scratches also dent the normal map slightly
-  for (let i = 0; i < N; i++) if (scratch.data[i] > 0.4) hd[i] = Math.max(0.05, hd[i] - 0.05 * scratch.data[i]);
-
-  const albedo = new Uint8ClampedArray(N * 4);
-  const rough = new Uint8ClampedArray(N);
-  const metal = new Uint8ClampedArray(N);
-  const emis = new Uint8ClampedArray(N);
-  const shadeAll = new Float32Array(N);
-  const wearAll = new Float32Array(N);
-  const bareAll = new Float32Array(N);
-  const accList = [];
-  for (let y = 0; y < S; y++) {
-    const v = (y + 0.5) / S;
-    for (let x = 0; x < S; x++) {
-      const i = y * S + x, u = (x + 0.5) / S;
-      const curv = hd[i] - hb[i];
-      const convex = clamp(curv * 15, 0, 1);
-      const cavity = clamp(-curv * 15, 0, 1);
-      const nw = nWear.sample(u, v);
-      const ns = nStain.sample(u, v);
-      const st = nStreak.sample(u * 4, v * 0.5);
-      const grain = rng();
-      const sc = scratch.data[i];
-      const m = mat[i];
-      const wear = smoothstep(0.24, 0.75, convex * (0.3 + 1.4 * nw) + sc * 0.55);
-      const grime = clamp(cavity * 0.85 + (ns - 0.5) * 0.8 + (st - 0.5) * 0.6 + 0.14, 0, 1);
-      const bareL = (0.85 + 0.3 * grain) * (1 - 0.35 * grime);
-      let r, g, b, ro, me, shade = 1;
-      switch (m) {
-        case M_PAINT:
-        case M_ACCENT: {
-          shade = tone[i] * (1 - 0.42 * grime) * (0.95 + 0.1 * grain);
-          const c = m === M_PAINT ? C_PAINT : C_ACC;
-          r = lerp(c[0] * shade, C_BARE[0] * bareL, wear);
-          g = lerp(c[1] * shade, C_BARE[1] * bareL, wear);
-          b = lerp(c[2] * shade, C_BARE[2] * bareL, wear);
-          ro = 0.52 + 0.22 * grime - 0.3 * wear + (grain - 0.5) * 0.1;
-          me = lerp(0.28, 0.92, wear) - 0.12 * grime;
-          break;
-        }
-        case M_DARK: {
-          shade = tone[i] * (1 - 0.3 * grime) * (0.85 + 0.3 * grain);
-          const w2 = wear * 0.5;
-          r = lerp(C_DARK[0] * shade, C_BARE[0] * 0.42 * bareL, w2);
-          g = lerp(C_DARK[1] * shade, C_BARE[1] * 0.42 * bareL, w2);
-          b = lerp(C_DARK[2] * shade, C_BARE[2] * 0.42 * bareL, w2);
-          ro = 0.4 + 0.25 * grime - 0.16 * wear;
-          me = 0.85;
-          break;
-        }
-        case M_BARE: {
-          const k = bareL * (0.9 + 0.2 * (1 - sc));
-          r = C_STEEL[0] * k; g = C_STEEL[1] * k; b = C_STEEL[2] * k;
-          ro = 0.3 + 0.3 * grime - 0.1 * sc;
-          me = 0.95;
-          break;
-        }
-        case M_GLOW:
-          r = 0.9; g = 0.9; b = 0.9; ro = 0.3; me = 0.05;
-          break;
-        default: { // ink
-          const w2 = clamp(wear * 1.4, 0, 1);
-          r = lerp(C_INK[0], C_PAINT[0] * 0.85, w2);
-          g = lerp(C_INK[1], C_PAINT[1] * 0.85, w2);
-          b = lerp(C_INK[2], C_PAINT[2] * 0.85, w2);
-          ro = 0.65; me = 0.1;
-        }
-      }
-      const o = i * 4;
-      albedo[o] = r * 255; albedo[o + 1] = g * 255; albedo[o + 2] = b * 255; albedo[o + 3] = 255;
-      rough[i] = clamp(ro, 0.05, 1) * 255;
-      metal[i] = clamp(me, 0, 1) * 255;
-      emis[i] = em[i] * 255;
-      if (m === M_ACCENT || m === M_GLOW) {
-        accList.push(i);
-        shadeAll[i] = shade; wearAll[i] = m === M_ACCENT ? wear : 0; bareAll[i] = bareL;
-      }
-    }
-  }
-  const accIdx = Uint32Array.from(accList);
-
-  const grayCanvas = data => {
-    const { canvas, ctx } = makeCanvas(S, S);
-    const img = ctx.createImageData(S, S);
-    const px = img.data;
-    for (let i = 0; i < N; i++) { const o = i * 4; px[o] = px[o + 1] = px[o + 2] = data[i]; px[o + 3] = 255; }
-    ctx.putImageData(img, 0, 0);
-    return canvas;
-  };
-  const tex = (canvas, srgb) => canvasTexture(canvas, { srgb, repeat: false, anisotropy: 4 });
-  const normalMap = tex(H.toNormalCanvas(2.4), false);
-  const roughnessMap = tex(grayCanvas(rough), false);
-  const metalnessMap = tex(grayCanvas(metal), false);
-  const emissiveMap = tex(grayCanvas(emis), true);
-  const white = makeCanvas(4, 4);
-  white.ctx.fillStyle = '#fff';
-  white.ctx.fillRect(0, 0, 4, 4);
-  const whiteMap = canvasTexture(white.canvas, { srgb: true, repeat: false, anisotropy: 1 });
-
-  // stencil scratch canvas
-  const scv = makeCanvas(128, 64);
-
-  /** Per-accent albedo texture: neutral atlas + accent-painted pixels + stencilled unit numbers. */
-  const makeAlbedo = (rgb, number) => {
-    const img = new ImageData(new Uint8ClampedArray(albedo), S, S);
-    const d = img.data;
-    for (let k = 0; k < accIdx.length; k++) {
-      const i = accIdx[k], o = i * 4;
-      if (mat[i] === M_GLOW) {
-        d[o] = rgb[0] * 0.9 * 255; d[o + 1] = rgb[1] * 0.9 * 255; d[o + 2] = rgb[2] * 0.9 * 255;
-        continue;
-      }
-      const w = wearAll[i], sh = shadeAll[i], bl = bareAll[i];
-      d[o] = lerp(rgb[0] * sh, C_BARE[0] * bl, w) * 255;
-      d[o + 1] = lerp(rgb[1] * sh, C_BARE[1] * bl, w) * 255;
-      d[o + 2] = lerp(rgb[2] * sh, C_BARE[2] * bl, w) * 255;
-    }
-    const str = String(number).padStart(2, '0');
-    for (const nr of NUMBER_RECTS) {
-      const { ctx } = scv;
-      ctx.clearRect(0, 0, 128, 64);
-      let size = nr.font;
-      ctx.font = `900 ${size}px Impact, "Arial Black", Bahnschrift, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const tw = ctx.measureText(str).width;
-      if (tw > nr.w - 6) { size *= (nr.w - 6) / tw; ctx.font = `900 ${size}px Impact, "Arial Black", Bahnschrift, sans-serif`; }
-      ctx.fillStyle = '#fff';
-      ctx.fillText(str, nr.w / 2, nr.h / 2 + size * 0.04);
-      ctx.clearRect(0, Math.floor(nr.h * 0.5) - 1, nr.w, 2); // stencil bridge
-      ctx.clearRect(Math.floor(nr.w * 0.5) - 1, 0, 2, nr.h);
-      const td = ctx.getImageData(0, 0, nr.w, nr.h).data;
-      const [tx, ty] = TILES[nr.tile];
-      for (let y = 0; y < nr.h; y++) {
-        for (let x = 0; x < nr.w; x++) {
-          const a = td[(y * nr.w + x) * 4 + 3] / 255;
-          if (a < 0.03) continue;
-          const i = (ty + nr.y + y) * S + tx + nr.x + x, o = i * 4;
-          const k = a * (0.93 - 0.55 * wearAll[i]);
-          d[o] = lerp(d[o], C_INK[0] * 255, k);
-          d[o + 1] = lerp(d[o + 1], C_INK[1] * 255, k);
-          d[o + 2] = lerp(d[o + 2], C_INK[2] * 255, k);
-        }
-      }
-    }
-    const { canvas, ctx } = makeCanvas(S, S);
-    ctx.putImageData(img, 0, 0);
-    return tex(canvas, true);
-  };
-
-  _atlas = { normalMap, roughnessMap, metalnessMap, emissiveMap, whiteMap, makeAlbedo, buildMs: performance.now() - t0, height: H };
-  return _atlas;
-}
-
-// ====================================================================== per-colour material sets
-
-const _sets = new Map();
-
-/** Shared { mat, flash1, flash2 } for an accent colour (textures shared, albedo cached per colour). */
-function getMaterialSet(color, number) {
-  const hex = color.getHex();
-  const num = number != null ? number : 1 + ((Math.imul(hex, 2654435761) >>> 0) % 98);
-  const key = hex + ':' + num;
-  let set = _sets.get(key);
-  if (set) return set;
-  const at = getAtlas();
-  const rgb = hexToRgb(color);
-  const map = at.makeAlbedo(rgb, num);
-  const common = {
-    map, normalMap: at.normalMap, roughnessMap: at.roughnessMap, metalnessMap: at.metalnessMap,
-    roughness: 1, metalness: 1, envMapIntensity: 1.0,
-  };
-  const mat = new THREE.MeshStandardMaterial({
-    ...common, emissive: color.clone(), emissiveMap: at.emissiveMap, emissiveIntensity: EMISSIVE_INTENSITY,
-  });
-  const hot = color.clone().lerp(new THREE.Color(0xffffff), 0.7);
-  const flash1 = new THREE.MeshStandardMaterial({
-    ...common, emissive: hot, emissiveMap: at.whiteMap, emissiveIntensity: 0.62,
-  });
-  const flash2 = new THREE.MeshStandardMaterial({
-    ...common, emissive: hot, emissiveMap: at.whiteMap, emissiveIntensity: 0.24,
-  });
-  mat.name = 'bot_' + hex.toString(16);
-  flash1.name = mat.name + '_hit1';
-  flash2.name = mat.name + '_hit2';
-  set = { mat, flash1, flash2, number: num };
-  _sets.set(key, set);
-  return set;
-}
-
-// ====================================================================== geometry builder
-
-const fit = (tile, sub) => ({ tile, fit: true, sub: sub || null });
-
-const _n = new THREE.Vector3();
-const _ev = new THREE.Vector3();
-const _eu = new THREE.Vector3();
-const _upY = new THREE.Vector3(0, 1, 0);
-const _upZ = new THREE.Vector3(0, 0, -1);
-const _c = new THREE.Vector3();
-const _e3 = new THREE.Euler();
-const _q3 = new THREE.Quaternion();
-const _ONE = new THREE.Vector3(1, 1, 1);
-
-/** Ring of a chamfered rectangle (octagon), clockwise seen from above. Side 0 = front (-Z). */
-const oct = (y, hx, hz, c, zc = 0, xc = 0) => ({
-  y,
-  pts: [
-    [xc - hx + c, zc - hz], [xc + hx - c, zc - hz], [xc + hx, zc - hz + c], [xc + hx, zc + hz - c],
-    [xc + hx - c, zc + hz], [xc - hx + c, zc + hz], [xc - hx, zc + hz - c], [xc - hx, zc - hz + c],
-  ],
-});
-
-/** Octagon with a ridge vertex at the front centre (9 points): sides 0 and 8 are the two front faces. */
-const ridged = (y, hx, hz, c, ridge, zc = 0) => ({
-  y,
-  pts: [
-    [0, zc - hz - ridge], [hx - c, zc - hz], [hx, zc - hz + c], [hx, zc + hz - c], [hx - c, zc + hz],
-    [-hx + c, zc + hz], [-hx, zc + hz - c], [-hx, zc - hz + c], [-hx + c, zc - hz],
-  ],
-});
-
-class GeoBuilder {
-  constructor(seed) {
-    this.pos = [];
-    this.nor = [];
-    this.uv = [];
-    this.rng = mulberry32(seed);
-    this.m = new THREE.Matrix4();
-    this.hasM = false;
-    this.tris = 0;
-  }
-
-  begin(px, py, pz, rx = 0, ry = 0, rz = 0) {
-    _q3.setFromEuler(_e3.set(rx, ry, rz, 'XYZ'));
-    this.m.compose(_c.set(px, py, pz), _q3, _ONE);
-    this.hasM = true;
-  }
-
-  end() { this.hasM = false; }
-
-  _xf(p) {
-    const v = new THREE.Vector3(p[0], p[1], p[2]);
-    if (this.hasM) v.applyMatrix4(this.m);
-    return v;
-  }
-
-  /** Add a convex planar polygon. `ref` is a point inside the solid used to orient the winding outward. */
-  face(pts, spec, ref) {
-    if (!spec || pts.length < 3) return;
-    const V = pts.map(p => this._xf(p));
-    // Newell normal
-    let nx = 0, ny = 0, nz = 0;
-    for (let i = 0; i < V.length; i++) {
-      const a = V[i], b = V[(i + 1) % V.length];
-      nx += (a.y - b.y) * (a.z + b.z);
-      ny += (a.z - b.z) * (a.x + b.x);
-      nz += (a.x - b.x) * (a.y + b.y);
-    }
-    _n.set(nx, ny, nz);
-    if (_n.lengthSq() < 1e-14) return;
-    _n.normalize();
-    if (ref) {
-      const R = this._xf(ref);
-      _c.set(0, 0, 0);
-      for (const v of V) _c.add(v);
-      _c.multiplyScalar(1 / V.length).sub(R);
-      if (_n.dot(_c) < 0) { V.reverse(); _n.negate(); }
-    }
-    const uvs = this._uvs(V, _n, spec);
-    for (let i = 1; i < V.length - 1; i++) {
-      for (const k of [0, i, i + 1]) {
-        this.pos.push(V[k].x, V[k].y, V[k].z);
-        this.nor.push(_n.x, _n.y, _n.z);
-        this.uv.push(uvs[k * 2], uvs[k * 2 + 1]);
-      }
-      this.tris++;
-    }
-  }
-
-  _uvs(V, n, spec) {
-    const o = typeof spec === 'string' ? { tile: spec } : spec;
-    const [tx, ty, tw, th] = TILES[o.tile];
-    const up = Math.abs(n.y) > 0.82 ? _upZ : _upY;
-    _ev.copy(up).addScaledVector(n, -up.dot(n)).normalize();
-    _eu.crossVectors(_ev, n);
-    const A = [], B = [];
-    let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
-    for (const v of V) {
-      const a = v.dot(_eu), b = v.dot(_ev);
-      A.push(a); B.push(b);
-      if (a < amin) amin = a;
-      if (a > amax) amax = a;
-      if (b < bmin) bmin = b;
-      if (b > bmax) bmax = b;
-    }
-    const wa = Math.max(amax - amin, 1e-4), wb = Math.max(bmax - bmin, 1e-4);
-    const m = o.margin != null ? o.margin : 3;
-    const iw = tw - 2 * m, ih = th - 2 * m;
-    const out = [];
-    if (o.fit) {
-      const sub = o.sub || [0, 0, 1, 1];
-      for (let i = 0; i < V.length; i++) {
-        const su = sub[0] + ((A[i] - amin) / wa) * (sub[2] - sub[0]);
-        const sv = sub[1] + ((B[i] - bmin) / wb) * (sub[3] - sub[1]);
-        out.push((tx + m + su * iw) / ATLAS, 1 - (ty + m + (1 - sv) * ih) / ATLAS);
-      }
-    } else {
-      const s = Math.min(o.dens || DENSITY, iw / wa, ih / wb);
-      const ox = (iw - wa * s) * this.rng(), oy = (ih - wb * s) * this.rng();
-      for (let i = 0; i < V.length; i++) {
-        out.push((tx + m + ox + (A[i] - amin) * s) / ATLAS, 1 - (ty + m + oy + (bmax - B[i]) * s) / ATLAS);
-      }
-    }
-    return out;
-  }
-
-  /** Loft between rings (same point count). faceFn(seg, side) -> spec|null. */
-  loft(rings, faceFn, caps = {}) {
-    const n = rings[0].pts.length;
-    const P = (r, i) => [r.pts[i][0], r.y, r.pts[i][1]];
-    let cx = 0, cy = 0, cz = 0, cnt = 0;
-    for (const r of rings) for (const p of r.pts) { cx += p[0]; cy += r.y; cz += p[1]; cnt++; }
-    const center = [cx / cnt, cy / cnt, cz / cnt];
-    for (let s = 0; s < rings.length - 1; s++) {
-      const A = rings[s], B = rings[s + 1];
-      let sx = 0, sz = 0;
-      for (let i = 0; i < n; i++) { sx += A.pts[i][0] + B.pts[i][0]; sz += A.pts[i][1] + B.pts[i][1]; }
-      const ref = [sx / (2 * n), (A.y + B.y) / 2, sz / (2 * n)];
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        this.face([P(A, i), P(A, j), P(B, j), P(B, i)], faceFn(s, i), ref);
-      }
-    }
-    if (caps.bottom) this.face(rings[0].pts.map((_, i) => P(rings[0], i)), caps.bottom, center);
-    if (caps.top) { const r = rings[rings.length - 1]; this.face(r.pts.map((_, i) => P(r, i)), caps.top, center); }
-  }
-
-  /** Axis-aligned box. spec: string | { front, back, left, right, top, bottom, all }. */
-  box(cx, cy, cz, sx, sy, sz, spec) {
-    const hx = sx / 2, hz = sz / 2;
-    const pts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
-    const S = typeof spec === 'string' ? { all: spec } : spec;
-    const pick = k => (S[k] !== undefined ? S[k] : S.all);
-    const side = [pick('front'), pick('right'), pick('back'), pick('left')];
-    this.loft([{ y: cy - sy / 2, pts }, { y: cy + sy / 2, pts }], (s, i) => side[i], { top: pick('top'), bottom: pick('bottom') });
-  }
-
-  /** n-gon prism along y (default), x or z. */
-  prism(cx, cy, cz, r, h, n, side, cap, axis = 'y') {
-    const rx = axis === 'z' ? Math.PI / 2 : 0, rz = axis === 'x' ? Math.PI / 2 : 0;
-    this.begin(cx, cy, cz, rx, 0, rz);
-    const ring = y => ({
-      y,
-      pts: Array.from({ length: n }, (_, k) => {
-        const a = (k + 0.5) * Math.PI * 2 / n;
-        return [Math.cos(a) * r, Math.sin(a) * r];
-      }),
-    });
-    this.loft([ring(-h / 2), ring(h / 2)], () => side, { top: cap, bottom: cap });
-    this.end();
-  }
-
-  build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.computeBoundingSphere();
-    g.computeBoundingBox();
-    return g;
-  }
-}
-
-let _geos = null;
-
-/** Build (once) the shared bone geometries. */
-function getGeometries() {
-  if (_geos) return _geos;
-  const P = 'paint', D = 'dark', E = 'edge', A = 'accent';
-  const geos = {};
-
-  // ---------------------------------------------------------------- pelvis
-  {
-    const g = new GeoBuilder(11);
-    g.loft(
-      [oct(-0.115, 0.108, 0.085, 0.028), oct(-0.075, 0.165, 0.118, 0.036), oct(0.045, 0.172, 0.122, 0.036), oct(0.075, 0.142, 0.104, 0.032)],
-      (s, i) => (i & 1 ? E : s === 1 ? P : D), { top: D, bottom: D });
-    for (const sx of [-1, 1]) g.prism(sx * HIP_X, HIP_DY, 0, 0.060, 0.115, 6, D, D, 'x');
-    g.box(0, 0.0, -0.136, 0.10, 0.09, 0.03, { front: fit('accent2'), all: A });
-    g.prism(-0.19, 0.0, 0.03, 0.036, 0.10, 6, D, A, 'y');
-    // flexible spine column (fills the waist gap while the torso twists / pitches)
-    g.loft([oct(0.04, 0.095, 0.072, 0.03), oct(0.115, 0.105, 0.078, 0.032), oct(0.185, 0.095, 0.072, 0.03)], (s, i) => (i & 1 ? E : D), { top: D });
-    geos.pelvis = g.build();
-  }
-
-  // ---------------------------------------------------------------- torso
-  {
-    const g = new GeoBuilder(12);
-    const rings = [
-      ridged(0.000, 0.140, 0.104, 0.028, 0.000), ridged(0.042, 0.146, 0.108, 0.028, 0.000),
-      ridged(0.048, 0.132, 0.098, 0.024, 0.000), ridged(0.090, 0.140, 0.102, 0.026, 0.000),
-      ridged(0.096, 0.128, 0.094, 0.024, 0.000), ridged(0.140, 0.144, 0.106, 0.028, 0.000),
-      ridged(0.170, 0.180, 0.122, 0.038, 0.018), ridged(0.340, 0.232, 0.142, 0.050, 0.042),
-      ridged(0.425, 0.220, 0.132, 0.058, 0.028), ridged(0.470, 0.118, 0.090, 0.040, 0.000),
-    ];
-    g.loft(rings, (s, i) => {
-      if (s <= 5) return D;
-      if (s === 6) {
-        if (i === 0) return fit('chest', [0, 0, 0.5, 1]);
-        if (i === 8) return fit('chest', [0.5, 0, 1, 1]);
-        return i & 1 ? E : P;
-      }
-      if (s === 7) return i & 1 ? E : (i === 0 || i === 8 ? A : P);
-      return D;
-    }, { top: D, bottom: D });
-    // gorget around the neck
-    g.prism(0, 0.478, 0, 0.088, 0.05, 8, D, D, 'y');
-    // pauldrons: accent shells tilted outward, number plate left, chevrons right
-    for (const sx of [-1, 1]) {
-      g.begin(sx * 0.295, 0.405, 0, 0, 0, -0.30 * sx);
-      const outer = sx > 0 ? 2 : 6;
-      const tile = sx > 0 ? 'shoulderR' : 'shoulderL';
-      g.loft(
-        [oct(-0.05, 0.070, 0.105, 0.028), oct(0.005, 0.082, 0.113, 0.034), oct(0.06, 0.056, 0.088, 0.028)],
-        (s, i) => {
-          if (i === outer) return fit(tile, s === 0 ? [0, 0, 1, 0.5] : [0, 0.5, 1, 1]);
-          return i & 1 ? E : A;
-        }, { top: A, bottom: D });
-      g.end();
-    }
-    // reactor pack with rear plate, glowing core, exhaust stacks
-    g.loft([oct(0.095, 0.145, 0.085, 0.025, 0.226), oct(0.415, 0.145, 0.085, 0.025, 0.226)],
-      (s, i) => (i === 4 ? fit('back') : i === 0 ? null : i & 1 ? E : P), { top: D, bottom: D });
-    g.prism(0, 0.27, 0.331, 0.072, 0.04, 8, D, fit('core'), 'z');
-    for (const sx of [-1, 1]) g.prism(sx * 0.10, 0.50, 0.25, 0.028, 0.15, 6, D, A, 'y');
-    geos.torso = g.build();
-  }
-
-  // ---------------------------------------------------------------- head
-  {
-    const g = new GeoBuilder(13);
-    g.prism(0, -0.01, 0, 0.05, 0.08, 6, D, D, 'y');
-    const rings = [
-      oct(0.010, 0.068, 0.080, 0.020, 0), oct(0.050, 0.096, 0.110, 0.032, -0.002),
-      oct(0.092, 0.116, 0.124, 0.040, 0), oct(0.152, 0.120, 0.128, 0.044, 0),
-      oct(0.205, 0.112, 0.130, 0.050, 0.014), oct(0.250, 0.078, 0.106, 0.048, 0.026),
-      oct(0.272, 0.040, 0.070, 0.030, 0.032),
-    ];
-    g.loft(rings, (s, i) => {
-      if (i & 1) return E;
-      if (s === 0 && i === 0) return D;
-      if (s === 4) return A;
-      return P;
-    }, { top: A, bottom: D });
-    // visor band: slightly proud of the shell; front + chamfers glow
-    g.loft([oct(0.098, 0.124, 0.130, 0.046, -0.006), oct(0.150, 0.126, 0.134, 0.048, -0.006)], (s, i) => {
-      if (i === 1) return fit('visor', [0, 0, 0.21, 1]);
-      if (i === 0) return fit('visor', [0.21, 0, 0.79, 1]);
-      if (i === 7) return fit('visor', [0.79, 0, 1, 1]);
-      if (i === 2 || i === 6) return D;
-      return null;
-    });
-    // brow chevron
-    for (const sx of [-1, 1]) {
-      g.begin(sx * 0.052, 0.166, -0.136, 0.15, -sx * 0.5, -sx * 0.16);
-      g.box(0, 0, 0, 0.11, 0.016, 0.026, { all: A, bottom: D });
-      g.end();
-    }
-    // respirator
-    g.loft([oct(0.020, 0.048, 0.030, 0.014, -0.102), oct(0.074, 0.058, 0.030, 0.014, -0.106)],
-      (s, i) => (i & 1 ? E : D), { top: D, bottom: D });
-    // crest fin
-    g.begin(0, 0.262, 0);
-    g.loft([oct(0, 0.014, 0.095, 0.006, 0.03), oct(0.03, 0.009, 0.06, 0.005, 0.05)], (s, i) => (i & 1 ? E : A), { top: A, bottom: A });
-    g.end();
-    // ear pods
-    for (const sx of [-1, 1]) {
-      g.prism(sx * 0.132, 0.105, 0.010, 0.044, 0.05, 6, D, D, 'x');
-      g.prism(sx * 0.158, 0.105, 0.010, 0.030, 0.012, 6, A, A, 'x');
-    }
-    // antenna
-    g.begin(0.078, 0.235, 0.085, 0.28, 0, 0);
-    g.box(0, 0.035, 0, 0.012, 0.07, 0.012, D);
-    g.box(0, 0.08, 0, 0.022, 0.022, 0.022, 'glow');
-    g.end();
-    geos.head = g.build();
-  }
-
-  // ---------------------------------------------------------------- arms
-  const armGeos = sx => {
-    const ua = new GeoBuilder(sx > 0 ? 21 : 22);
-    ua.prism(0, 0, 0, 0.050, 0.10, 6, D, D, 'x');
-    ua.loft([oct(-0.03, 0.045, 0.050, 0.012), oct(-0.11, 0.052, 0.058, 0.014), oct(-0.20, 0.047, 0.050, 0.012),
-      oct(-0.235, 0.047, 0.050, 0.012), oct(-0.285, 0.040, 0.043, 0.011)],
-    (s, i) => (i & 1 ? E : s === 2 ? A : P), { top: D, bottom: D });
-    ua.prism(0, -0.30, 0, 0.042, 0.09, 6, D, D, 'x');
-    const fa = new GeoBuilder(sx > 0 ? 23 : 24);
-    fa.loft([oct(-0.015, 0.041, 0.045, 0.011), oct(-0.09, 0.050, 0.052, 0.013), oct(-0.22, 0.045, 0.045, 0.011), oct(-0.285, 0.036, 0.036, 0.010)],
-      (s, i) => (i & 1 ? E : s === 2 ? D : P), { top: D, bottom: D });
-    fa.box(0, -0.045, 0.052, 0.046, 0.07, 0.035, A);
-    fa.box(sx * 0.052, -0.15, 0, 0.007, 0.12, 0.014, 'glowDim');
-    fa.loft([oct(-0.29, 0.036, 0.038, 0.011), oct(-0.34, 0.047, 0.050, 0.013), oct(-0.395, 0.034, 0.043, 0.011)],
-      (s, i) => (i & 1 ? E : D), { top: D, bottom: D });
-    fa.box(0, -0.30, -0.044, 0.056, 0.03, 0.028, P);
-    return [ua.build(), fa.build()];
-  };
-  [geos.upperArmL, geos.foreArmL] = armGeos(-1);
-  [geos.upperArmR, geos.foreArmR] = armGeos(1);
-
-  // ---------------------------------------------------------------- legs
-  const legGeos = sx => {
-    const th = new GeoBuilder(sx > 0 ? 31 : 32);
-    th.loft([oct(-0.03, 0.070, 0.076, 0.018), oct(-0.13, 0.080, 0.086, 0.022), oct(-0.32, 0.063, 0.070, 0.018), oct(-0.415, 0.054, 0.058, 0.015)],
-      (s, i) => (i & 1 ? E : P), { top: D, bottom: D });
-    th.box(0, -0.21, -0.084, 0.078, 0.16, 0.014, { front: fit('accent2'), all: A });
-    th.box(sx * 0.073, -0.23, -0.005, 0.008, 0.15, 0.02, 'glowDim');
-    th.prism(0, -0.43, 0, 0.048, 0.105, 6, D, D, 'x');
-    const sh = new GeoBuilder(sx > 0 ? 33 : 34);
-    sh.loft([oct(-0.055, 0.055, 0.060, 0.014, 0.005), oct(-0.16, 0.064, 0.080, 0.017, 0.018), oct(-0.34, 0.048, 0.057, 0.013, 0.008), oct(-0.415, 0.038, 0.042, 0.011, 0.004)],
-      (s, i) => (i & 1 ? E : P), { top: D, bottom: D });
-    sh.loft([oct(-0.075, 0.046, 0.043, 0.013, -0.052), oct(0.02, 0.046, 0.043, 0.013, -0.052)],
-      (s, i) => (i & 1 ? E : i === 0 ? fit('accent2') : A), { top: A, bottom: A });
-    sh.box(0, -0.21, -0.072, 0.064, 0.19, 0.016, P);
-    sh.prism(0, -0.43, 0, 0.038, 0.09, 6, D, D, 'x');
-    return [th.build(), sh.build()];
-  };
-  [geos.thighL, geos.shinL] = legGeos(-1);
-  [geos.thighR, geos.shinR] = legGeos(1);
-
-  // ---------------------------------------------------------------- foot (symmetric, shared)
-  {
-    const g = new GeoBuilder(41);
-    g.loft(
-      [oct(-0.085, 0.048, 0.135, 0.026, -0.07), oct(-0.055, 0.058, 0.145, 0.030, -0.07), oct(-0.035, 0.052, 0.132, 0.028, -0.07), oct(0.012, 0.046, 0.078, 0.020, -0.008)],
-      (s, i) => (s < 2 ? D : i & 1 ? E : P), { top: D, bottom: D });
-    g.box(0, -0.043, -0.19, 0.070, 0.03, 0.05, A);
-    geos.foot = g.build();
-  }
-
-  _geos = geos;
-  return geos;
-}
+const SLIDE_HIPS = 0.34;
+/** The support hand never reaches further than this share of the arm's length: it slides back along the weapon instead. */
+const REACH = 0.93;
 
 // ====================================================================== animation helpers
 
 const _u = new THREE.Vector3();
+const _hook = new THREE.Vector3();
+const _Y = new THREE.Vector3(0, 1, 0);
 const _pp = new THREE.Vector3();
 const _ee = new THREE.Vector3();
 const _ww = new THREE.Vector3();
@@ -995,14 +106,32 @@ const _vL = new THREE.Vector3();
 const _hipsPos = new THREE.Vector3();
 const _foot = [new THREE.Vector3(), new THREE.Vector3()];
 
-const OFF_AIM = new THREE.Vector3(0.09, 0.13, -0.22);
-const OFF_READY = new THREE.Vector3(0.11, -0.09, -0.19);
-const OFF_CARRY = new THREE.Vector3(0.23, -0.27, -0.12);
-const OFF_RELOAD = new THREE.Vector3(0.11, -0.15, -0.17);
-const POLE_R_AIM = new THREE.Vector3(0.55, -1, 0.4);
-const POLE_R_CARRY = new THREE.Vector3(0.4, -0.5, 1);
-const POLE_L_AIM = new THREE.Vector3(-0.55, -1, 0.3);
+// grip position from the chest pivot (aim frame): shouldered, low ready, sprint carry, reload
+const OFF_AIM = new THREE.Vector3(0.09, 0.13, -0.27);
+const OFF_READY = new THREE.Vector3(0.09, -0.08, -0.25);
+/** Room behind the grip for a stock when shouldered / at low ready; a longer one is held further out / beside the ribs. */
+const STOCK_AIM = 0.2, STOCK_READY = 0.1, STOCK_SIDE = 0.12;
+const OFF_CARRY = new THREE.Vector3(0.2, -0.24, -0.17);
+const OFF_RELOAD = new THREE.Vector3(0.09, -0.12, -0.23);
+const POLE_R_AIM = new THREE.Vector3(0.45, -1, 0.25);
+const POLE_R_CARRY = new THREE.Vector3(0.25, -0.5, 1);
+const POLE_L_AIM = new THREE.Vector3(-0.35, -1, 0.15);
 const POLE_L_FREE = new THREE.Vector3(-0.3, -0.3, 1);
+const _stockBox = new THREE.Box3();
+const _undersides = new Map();     // weapon id -> height of its underside where the support hand holds it
+const _ray = new THREE.Raycaster();
+
+/** Height (weapon space) of the lowest surface `lz` metres in front of the grip: what the support hand lies under. */
+function undersideOf(weaponModel, root, lz) {
+  let y = _undersides.get(weaponModel.id);
+  if (y !== undefined) return y;
+  _ray.set(_vA.set(0, -0.4, -lz).applyMatrix4(root.matrixWorld), _vB.set(0, 1, 0).transformDirection(root.matrixWorld));
+  const hit = _ray.intersectObject(root, true)[0];
+  y = hit ? clamp(root.worldToLocal(_vA.copy(hit.point)).y, -0.11, 0.05) : -0.023;
+  if (weaponModel.id) _undersides.set(weaponModel.id, y);
+  return y;
+}
+
 const DEFAULT_STATE = { forwardSpeed: 0, strafeSpeed: 0, speed: 0, onGround: true, crouch: 0, aimPitch: 0, aimYawOffset: 0, firing: false, reloading: false, alive: true };
 const FLASH_TIME = 0.16;
 let _instances = 1;
@@ -1025,7 +154,7 @@ function gibGeometry(src) {
 // ====================================================================== BotModel
 
 /**
- * Procedural robot model. Add `root` to the scene, position it at the bot's feet, rotate root.rotation.y to the body
+ * Procedural fighter model. Add `root` to the scene, position it at the bot's feet, rotate root.rotation.y to the body
  * yaw and call update(dt, state) every frame.
  */
 export class BotModel {
@@ -1102,7 +231,9 @@ export class BotModel {
     /** The held weapon's shadow-casting mesh (its biggest opaque mesh) or null. */
     this._shadowWeapon = null;
     this._leftOff = new THREE.Vector3(0, -0.035, -0.22);
+    this._hookDir = new THREE.Vector3(0, 1, 0);
     this._wLen = 0.6;
+    this._stock = 0;               // how far the weapon reaches back behind the grip (m)
 
     // animation state
     this._ready = false;
@@ -1111,6 +242,7 @@ export class BotModel {
     this._phase = ph;
     this._k = {
       fwd: 0, str: 0, spd: 0, air: 0, crouch: 0, aim: 0, reload: 0, carry: 0, gait: 0, dead: 0, run: 0,
+      slide: 0, wall: 0, dash: 0, slam: 0, hook: 0,
     };
     this._aimHold = 0;
     this._wasFiring = false;
@@ -1147,7 +279,7 @@ export class BotModel {
     if (this.weapon && this.weapon.root && this.weapon.root.parent === this.weaponSocket) this.weaponSocket.remove(this.weapon.root);
     this.weapon = weaponModel || null;
     this._shadowWeapon = null;
-    if (!weaponModel || !weaponModel.root) { this.weapon = null; this._wLen = 0.5; this._leftOff.set(0, -0.035, -0.2); return; }
+    if (!weaponModel || !weaponModel.root) { this.weapon = null; this._wLen = 0.5; this._stock = 0; this._leftOff.set(0, -0.035, -0.2); return; }
     const r = weaponModel.root;
     r.position.set(0, 0, 0);
     r.rotation.set(0, 0, 0);
@@ -1170,10 +302,20 @@ export class BotModel {
       len = clamp(-_vA.z, 0.12, 1.6);
     }
     this._wLen = len;
+    r.updateWorldMatrix(true, true);
+    _stockBox.setFromObject(r).applyMatrix4(_bm.copy(this.weaponSocket.matrixWorld).invert());
+    this._stock = weaponModel.id === 'bow' || weaponModel.id === 'sword' ? 0 : clamp(_stockBox.max.z, 0, 0.5);
     const lz = clamp(len * 0.42, 0.04, 0.26);
-    this._leftOff.set(len < 0.34 ? -0.012 : 0, len < 0.34 ? -0.05 : -0.035, -lz);
+    this._leftOff.set(len < 0.34 ? -0.012 : 0, len < 0.34 ? -0.05 : undersideOf(weaponModel, r, lz) - 0.012, -lz);
     if (weaponModel.id === 'bow') this._leftOff.set(-0.016, 0.035, 0.14);   // the free hand on the string at the nock
     else if (weaponModel.id === 'sword') this._leftOff.set(0.0, -0.08, 0.1);   // both hands on the hilt
+  }
+
+  /** World position of the left fist (where a grapple rope starts). @param {THREE.Vector3} out */
+  getLeftHandWorldPosition(out) {
+    const a = this.armL[0];
+    a.updateWorldMatrix(true, false);
+    return a.localToWorld(out.set(0, -ARM_L, 0));
   }
 
   /**
@@ -1259,9 +401,11 @@ export class BotModel {
    * Advance the procedural animation.
    * @param {number} dt seconds
    * @param {{forwardSpeed:number, strafeSpeed:number, speed:number, onGround:boolean, crouch:number, aimPitch:number,
-   *   aimYawOffset:number, firing:boolean, reloading:boolean, alive:boolean, aiming?:boolean}} state
+   *   aimYawOffset:number, firing:boolean, reloading:boolean, alive:boolean, aiming?:boolean,
+   *   sliding?:boolean, wall?:number, dashing?:boolean, slamming?:boolean, hook?:THREE.Vector3|null}} state
    *   forward/strafe speeds are relative to root's facing; aimYawOffset = aim yaw minus body yaw (CCW positive);
    *   `aiming` is optional (default: raise the weapon to the shoulder while `firing` and for ~1.4 s afterwards).
+   *   Special moves: `wall` = side of the wall being run on (+1 right, -1 left), `hook` = world point the grapple pulls to.
    */
   update(dt, state) {
     const s = state || DEFAULT_STATE;
@@ -1297,6 +441,21 @@ export class BotModel {
     this._land *= Math.exp(-8 * dt);
     const airWant = !onGround && this._airT > 0.1 ? 1 : 0;
     K.air = sm(K.air, airWant, airWant ? 16 : 11, dt, first);
+
+    // moves (smoothed 0..1; wall is signed: +1 wall on the right)
+    const S = K.slide = sm(K.slide, alive && s.sliding ? 1 : 0, 16, dt, first);
+    const wall = K.wall = sm(K.wall, alive ? s.wall || 0 : 0, 12, dt, first);
+    const W = Math.abs(wall);
+    const D = K.dash = sm(K.dash, alive && s.dashing ? 1 : 0, 26, dt, first);
+    const M = K.slam = sm(K.slam, alive && s.slamming ? 1 : 0, 26, dt, first);
+    const H = K.hook = sm(K.hook, alive && s.hook ? 1 : 0, 14, dt, first);
+    if (s.hook) {
+      // direction to the hook in root space
+      _hook.copy(s.hook).sub(this.root.position);
+      _hook.y -= 1.35;
+      _hook.applyAxisAngle(_Y, -this.root.rotation.y).normalize();
+      this._hookDir.copy(_hook);
+    }
 
     // weapon readiness: aim (shoulder) when firing, else ready / sprint carry
     let wantAim;
@@ -1340,20 +499,25 @@ export class BotModel {
     const leanF = clamp(K.fwd / 9, -0.6, 1);
 
     // ------------------------------------------------------------ hips
-    const crouchE = Math.max(crouch, dead * 0.9);
+    const crouchE = Math.max(crouch * (1 - S), dead * 0.9);
     const bobAmp = (0.010 + 0.030 * run) * gait;
     const bob = -bobAmp * Math.cos(4 * Math.PI * (phase - stance * 0.5));
     const breath = Math.sin(time * 1.9);
     let hipY = lerp(HIP_Y, CROUCH_HIPS, crouchE) - 0.12 * run * gait - this._land + bob + 0.004 * breath * (1 - gait);
     hipY -= 0.06 * air;
+    hipY = lerp(hipY, SLIDE_HIPS, S);
     const hipX = 0.022 * sinP * gait + 0.006 * Math.sin(time * 0.6) * (1 - gait);
     const hipZ = 0.20 * crouchE + 0.02 * A - 0.02 * leanF;
     _hipsPos.set(hipX, hipY, hipZ);
-    const pelvisYaw = clamp(0.2 * yawOff, -0.4, 0.4) + 0.16 * A + 0.10 * sinP * gait * (1 - 0.5 * A);
+    const pelvisYaw = clamp(0.2 * yawOff, -0.4, 0.4) - 0.14 * A + 0.10 * sinP * gait * (1 - 0.5 * A);
     const hipsRoll = -0.025 * sinP * gait - 0.05 * clamp(K.str / 6, -1, 1);
     const hipsPitch = 0.5 * 0.16 * leanF;
     this.hips.position.copy(_hipsPos);
-    _qh.setFromEuler(_eu2.set(hipsPitch * -1, pelvisYaw, hipsRoll));
+    // lean: back in a slide, into a dash, towards the hook, away from the wall
+    const hd = this._hookDir;
+    const leanX = -0.5 * S * dx + 0.55 * D * dx + 0.4 * H * hd.x - 0.3 * wall;
+    const leanZ = -0.5 * S * dz + 0.55 * D * dz + 0.4 * H * hd.z;
+    _qh.setFromEuler(_eu2.set(hipsPitch * -1 + leanZ, pelvisYaw, hipsRoll - leanX));
     this.hips.quaternion.copy(_qh);
     _qhi.copy(_qh).conjugate();
 
@@ -1389,6 +553,22 @@ export class BotModel {
         fx = lerp(fx, ax, air); fy = lerp(fy, ay, air); fz = lerp(fz, az, air);
         fp = lerp(fp, -0.35, air);
       }
+      if (W > 0.001) { fx += 0.36 * wall; fy += 0.14 * W; }
+      if (S > 0.001) {
+        const reach = i === 0 ? 0.66 : 0.3;
+        fx = lerp(fx, sx * 0.11 + dx * reach, S); fy = lerp(fy, ANKLE + (i === 0 ? 0.05 : 0.01), S); fz = lerp(fz, dz * reach, S);
+        fp = lerp(fp, i === 0 ? 0.55 : 0.1, S);
+      }
+      const trail = Math.max(D, H);
+      if (trail > 0.001) {
+        const tx = D >= H ? dx : hd.x, tz = D >= H ? dz : hd.z, back = i === 0 ? 0.5 : 0.36;
+        fx = lerp(fx, sx * 0.1 - tx * back, trail); fy = lerp(fy, ANKLE + (i === 0 ? 0.3 : 0.16), trail); fz = lerp(fz, -tz * back, trail);
+        fp = lerp(fp, -0.8, trail);
+      }
+      if (M > 0.001) {
+        fx = lerp(fx, sx * 0.1, M); fy = lerp(fy, ANKLE + (i === 0 ? 0.24 : -0.02), M); fz = lerp(fz, i === 0 ? -0.2 : 0.02, M);
+        fp = lerp(fp, -0.3, M);
+      }
       // to hips space
       _vT.set(fx, fy, fz).sub(_hipsPos).applyQuaternion(_qhi);
       _vS.set(sx * HIP_X, HIP_DY, 0);
@@ -1409,7 +589,7 @@ export class BotModel {
     let tPitch = -0.16 * leanF * 0.5 - 0.45 * crouchE + 0.012 * breath * (1 - gait) + 0.045 * rec + 0.3 * pitchIn * (0.4 + 0.6 * A)
       + 0.10 * flinch - 0.85 * dead - 0.05 * rel;
     tPitch = clamp(tPitch, -1.4, 0.7);
-    const tYaw = clamp(0.5 * yawOff, -0.9, 0.9) + 0.22 * A - 0.12 * sinP * gait * (1 - 0.7 * A);
+    const tYaw = clamp(0.5 * yawOff, -0.9, 0.9) - 0.24 * A - 0.12 * sinP * gait * (1 - 0.7 * A);
     const tRoll = -0.05 * clamp(K.str / 6, -1, 1) + 0.04 * sinP * gait + 0.06 * flinch * this._flinchSide + 0.02 * Math.sin(time * 0.7) * (1 - gait);
     _qa.setFromEuler(_eu2.set(tPitch, tYaw, tRoll));
     this.torso.quaternion.copy(_qa);
@@ -1430,6 +610,9 @@ export class BotModel {
       .addScaledVector(OFF_READY, ready)
       .addScaledVector(OFF_CARRY, carry);
     _vA.lerp(OFF_RELOAD, wRel);
+    const low = (ready * (1 - wRel) + wRel) * smoothstep(STOCK_READY, STOCK_READY + 0.1, this._stock);
+    _vA.x += STOCK_SIDE * low;
+    _vA.z -= Math.min(0.12, Math.max(0, this._stock - STOCK_AIM)) * A;
     // breathing / gait sway on the weapon
     _vA.x += 0.004 * Math.sin(time * 1.7) * (1 - gait);
     _vA.y += 0.005 * Math.sin(time * 1.3 + 1) * (1 - gait) + 0.018 * Math.sin(4 * Math.PI * phase) * gait * (1 - A * 0.7);
@@ -1448,7 +631,7 @@ export class BotModel {
     _qx.premultiply(_qtri);
     if (dead > 0.001) {
       // drop the weapon toward the right hand hanging low
-      _vL.set(SHOULDER_X + 0.05, SHOULDER_Y - 0.62, 0.05);
+      _vL.set(SHOULDER_X + 0.05, SHOULDER_Y - 0.54, 0.05);
       _vG.lerp(_vL, dead);
       _qw.setFromEuler(_eu2.set(-1.2, 0, 0.2));
       _qx.slerp(_qw, dead);
@@ -1481,12 +664,20 @@ export class BotModel {
     _vT.copy(_vB).applyQuaternion(_qx).add(_vG);
     const freeW = carry * (1 - wRel);
     if (freeW > 0.001) {
-      const swing = -(0.35 + 0.35 * run) * cosP * gait - 0.1;
-      _vL.set(-SHOULDER_X - 0.03, SHOULDER_Y - 0.5 * Math.cos(swing), -0.5 * Math.sin(swing) - 0.10);
+      // a runner's arm: elbow bent about 90 degrees, the fist swinging between the hip and the chest
+      const swing = -cosP * gait * (0.6 + 0.4 * run);
+      _vL.set(-SHOULDER_X - 0.02 + 0.05 * Math.max(0, swing), 0.03 + 0.09 * swing, -0.11 - 0.17 * swing);
       _vT.lerp(_vL, freeW);
     }
-    if (dead > 0.001) { _vL.set(-SHOULDER_X - 0.05, SHOULDER_Y - 0.6, 0.06); _vT.lerp(_vL, dead); }
+    if (dead > 0.001) { _vL.set(-SHOULDER_X - 0.05, SHOULDER_Y - 0.54, 0.06); _vT.lerp(_vL, dead); }
     _vS.set(-SHOULDER_X, SHOULDER_Y, 0);
+    // on the grapple the left arm points along the rope
+    if (H > 0.001) _vT.lerp(_vL.copy(this._hookDir).applyQuaternion(_qtri).multiplyScalar(0.9 * (ARM_U + ARM_L)).add(_vS), H);
+    for (let k = 0; k < 3 && H < 0.5; k++) {        // the slide is not along the arm, so it takes a few steps to come within reach
+      const far = _vT.distanceTo(_vS) - REACH * (ARM_U + ARM_L), hands = _vT.distanceTo(_vG);
+      if (far <= 0 || hands < 1e-3) break;
+      _vT.lerp(_vG, Math.min(1, 1.3 * far / hands));
+    }
     _vP.copy(POLE_L_AIM).lerp(POLE_L_FREE, freeW);
     solveLimb(_vS, _vT, ARM_U, ARM_L, _vP, 1, _qa, _qb);
     this.armU[0].quaternion.copy(_qa);
@@ -1876,11 +1067,5 @@ export class BotOutlines {
 export function warmup(color = 0xffffff) {
   getGeometries();
   getMaterialSet(new THREE.Color(color));
-  return _atlas ? _atlas.buildMs : 0;
-}
-
-/** Debug helper for tools: atlas build time and the shared normal/roughness/metalness/emissive textures. */
-export function debugAtlas() {
-  const at = getAtlas();
-  return { buildMs: at.buildMs, normalMap: at.normalMap, roughnessMap: at.roughnessMap, metalnessMap: at.metalnessMap, emissiveMap: at.emissiveMap, sets: _sets };
+  return debugAtlas().buildMs;
 }

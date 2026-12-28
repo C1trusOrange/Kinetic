@@ -7,14 +7,20 @@
 import * as THREE from 'three';
 import { Entity } from '../core/Entity.js';
 import { NET, WEAPON_BY_INDEX, NADE_ORDER } from './GameProtocol.js';
-import { CF } from './NetCodec.js';
+import { CF, EF2 } from './NetCodec.js';
 import { InterpBuffer, DelayEstimator, makeBodySample } from './NetClock.js';
 import { seqDelta } from './protocol.js';
 import { Avatar } from './Avatar.js';
 import { WEAPON_ORDER } from '../weapons/WeaponDefs.js';
+import { MOVE } from '../player/MoveConfig.js';
+import { PARRY } from '../core/constants.js';
+import { parry } from '../weapons/special/parry.js';
 
 const _sample = makeBodySample();
 const _out = makeBodySample();
+const _eye = new THREE.Vector3();
+const _aim = new THREE.Vector3();
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _warned = new Set();
 function warnOnce(key, ...args) {
   if (_warned.has(key)) return;
@@ -64,6 +70,15 @@ export class RemotePlayer extends Entity {
     this.isWallRunning = false;
     this.isMantling = false;
     this.isSprinting = false;
+    this.isDashing = false;
+    this.isSlamming = false;
+    this.wallRunSide = 0;
+    /** Dash charges as the host counts them (its client's own meter decides the movement, this one the immunity). */
+    this._charges = MOVE.STAMINA_MAX;
+    this._chargesAt = 0;
+    /** Net ms this client was last seen slamming; game time until which its parry is open. */
+    this.slamSeenMs = -1e9;
+    this._parryUntil = 0;
     /** Inventory mirror (pickup predicates): owned weapon ids, weapons with a full reserve, grenade counts. */
     this.inv = { owned: new Set(), full: new Set(), nades: { frag: 0, vortex: 0, static: 0, kinetic: 0, smoke: 0 } };
     this.mirrorResync = true;
@@ -179,10 +194,48 @@ export class RemotePlayer extends Entity {
     this.adsAmount = st.ads;
     this.charge = st.charge;
     this.onGround = (st.flags & CF.GROUND) !== 0;
+    const dash = (st.flags2 & EF2.DASH) !== 0;
+    if (dash && !this.isDashing) this._dashStarted();
+    this.isDashing = dash;
+    this.isSlamming = (st.flags2 & EF2.SLAM) !== 0;
+    if (this.isSlamming) this.slamSeenMs = arrivalNetMs;
     const wid = WEAPON_BY_INDEX[st.weapon];
     if (wid && wid !== this.weaponId) {
       this.weaponId = wid;
       this.weaponChangedAtMs = arrivalNetMs;
+    }
+  }
+
+  /** A reported dash makes this player untouchable for its length, if the host's own count says there was a charge. */
+  _dashStarted() {
+    const t = this.game.time;
+    this._charges = Math.min(MOVE.STAMINA_MAX, this._charges + (t - this._chargesAt) * MOVE.STAMINA_REGEN);
+    this._chargesAt = t;
+    if (this._charges < 0.8) return;   // a little slack: the report's timing jitters
+    this._charges -= 1;
+    // the host shows (and its bots shoot) this body `effectiveMs` behind the reports
+    this.untouchableUntil = t + MOVE.DASH_TIME + MOVE.DASH_IMMUNE_TAIL + this.delay.effectiveMs / 1000;
+  }
+
+  /** The client pressed melee: its parry stays open for the usual time, checked every host frame. */
+  openParry() {
+    this._parryUntil = this.game.time + PARRY.window;
+  }
+
+  _updateParry() {
+    const net = this.game.net, raw = this.raw;
+    _eye.set(this.netPos.x, this.netPos.y + raw.h - 0.14, this.netPos.z);
+    _aim.set(0, 0, -1).applyEuler(_euler.set(raw.pitch, raw.yaw, 0));
+    // the client sees projectiles late by its own delay: the same reach as on its screen
+    const extra = Math.min(NET.PARRY_LATE_MAX_M, ((this.ping || 0) + NET.INTERP_MIN_MS * 2) / 1000 * NET.PARRY_LATE_MPS);
+    if (net.fx) net.fx.open('sim', 0);
+    try {
+      if (parry(this.game, this, _eye, _aim, extra) > 0) {
+        this._parryUntil = 0;
+        this._charges = MOVE.STAMINA_MAX;
+      }
+    } finally {
+      if (net.fx) net.fx.close();
     }
   }
 
@@ -234,10 +287,12 @@ export class RemotePlayer extends Entity {
         this.isWallRunning = (f & CF.WALLRUN) !== 0;
         this.isMantling = (f & CF.MANTLE) !== 0;
         this.isSprinting = (f & CF.SPRINT) !== 0;
+        this.wallRunSide = f & CF.WALL_RIGHT ? 1 : -1;
         const wid = WEAPON_BY_INDEX[_out.w];
         if (wid) this.avatar.setWeapon(wid);
       }
     }
+    if (this.alive && this.game.time < this._parryUntil) this._updateParry();
     this.avatar.update(dt, this);
   }
 
@@ -274,6 +329,9 @@ export class RemotePlayer extends Entity {
     this.netFlags = 0;
     this.netFlags2 = 0;
     this.softDropped = false;
+    this.isDashing = this.isSlamming = false;
+    this._charges = MOVE.STAMINA_MAX;
+    this._parryUntil = 0;
     this._prevT = -1;
     this.buf.clear();
     this.teleportHold = NET.TELEPORT_HOLD;

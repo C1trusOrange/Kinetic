@@ -1,10 +1,11 @@
 /**
- * First-person arms: canvas sleeves, tan leather work gloves, a knitted wristband in the player's colour, and fingers wrapped around a "pole" (grip / handguard /
+ * First-person arms: the fighter's own low-poly machine arm (ai/BotBody.js) - a dark frame, a forearm plate, a band in
+ * the player's colour, a steel hand - and fingers wrapped around a "pole" (grip / handguard /
  * fore-grip). A hand is defined in a pole frame (origin, u, v, t): the pole runs along `t`, the cross
  * section (a rounded rectangle) lies in the (u, v) plane, the four fingers are stacked along `t` (index
  * first) and wrap around the perimeter starting at arc position `s0` in direction `dir`; the palm sits
  * behind the knuckles on the opposite side of the path. Everything is emitted into a ModelBuilder as the
- * parts `<side>Arm` (sleeve + cuff, pivot at the elbow) and `<side>Hand` (glove, pivot at the wrist, child
+ * parts `<side>Arm` (forearm, pivot at the elbow) and `<side>Hand` (hand, pivot at the wrist, child
  * of the arm).
  */
 
@@ -64,7 +65,7 @@ function makePath(A, B, R, n = 6) {
 }
 
 /**
- * Adds one arm + glove to the builder.
+ * Adds one arm + hand to the builder.
  * @param {import('./ModelKit.js').ModelBuilder} b
  * @param {object} c configuration (see file header)
  */
@@ -95,22 +96,26 @@ export function addArm(b, c) {
   const elbow = c.elbow;
   const toElbow = norm3(sub(elbow, wrist));
 
-  // ---------------- arm part (sleeve + cuff), pivot at the elbow
+  // ---------------- arm part (forearm), pivot at the elbow
   b.part(armName, elbow, null);
-  const sr0 = c.sleeveR0 ?? 0.026, sr1 = c.sleeveR1 ?? 0.037;
   const cuffLen = 0.05;
   const along = d => add(wrist, mul(toElbow, d));
-  // glove gauntlet, wristband (rolled edges) and the canvas sleeve with a turned-back cuff
-  b.limb('glove', along(-0.012), along(cuffLen), 0.0255, 0.0285, { seg: 8, capFrom: false });
-  b.limb('armBand', along(cuffLen + 0.006), along(cuffLen + 0.034), 0.0312, 0.0312, { seg: 8, capFrom: false, capTo: false });
-  b.limb('armBand', along(cuffLen + 0.034), along(cuffLen + 0.04), 0.0312, 0.0285, { seg: 8, capFrom: false, capTo: false });
-  b.limb('sleeve', along(cuffLen + 0.044), along(cuffLen + 0.088), sr0 + 0.0065, sr0 + 0.0085, { seg: 8, capTo: false });
-  b.limb('sleeve', along(cuffLen + 0.08), elbow, sr0 + 0.003, sr1 + 0.003, { seg: 8, capFrom: false });
+  const full = len3(sub(elbow, wrist));
+  // Every piece starts INSIDE the one before it, so no joint can show a gap from any angle: the frame runs the whole
+  // length of the arm and the wrist ring, wristband and forearm plate are sleeves on it.
+  const F = { seg: 6, capFrom: false, capTo: false };
+  b.limb('armFrame', along(-0.012), elbow, 0.0235, 0.03, F);
+  b.limb('armHand', along(0.012), along(cuffLen), 0.0275, 0.031, { seg: 6 });                         // wrist ring
+  b.limb('armShell', along(cuffLen - 0.004), along(cuffLen + 0.022), 0.035, 0.037, { seg: 6 });       // pale cuff ring
+  b.limb('armBand', along(cuffLen + 0.018), along(cuffLen + 0.04), 0.032, 0.043, { seg: 6 });         // forearm plate in the player's
+  b.limb('armBand', along(cuffLen + 0.04), along(full * 0.58), 0.043, 0.055, { seg: 6, capFrom: false, capTo: false });   // colour: lip,
+  b.limb('armBand', along(full * 0.58), along(full * 0.62), 0.055, 0.046, { seg: 6, capFrom: false });                    // body, far edge
+  b.limb('armFrame', along(full * 0.6), elbow, 0.044, 0.05, { seg: 6 });
 
-  // ---------------- hand part (glove), pivot at the wrist
+  // ---------------- hand part, pivot at the wrist
   b.part(handName, wrist, armName);
 
-  // palm chords (rounded pads) with a stitched strap across the back of the hand
+  // palm chords (rounded pads) with a dark plate across the back of the hand
   const palmLen = c.palmLen ?? 0.072;
   const chords = 2;
   for (let i = 0; i < chords; i++) {
@@ -121,10 +126,10 @@ export function addArm(b, c) {
     const w = (c.palmW ?? 0.08) * (1 - 0.26 * (i + 0.5) / chords);
     const A3 = P3(pa2.u, pa2.v, tShift), B3 = P3(pb2.u, pb2.v, tShift);
     const up3 = out3(mid);
-    b.beam('glove', A3, B3, { w, h: palmT, up: up3, bevel: 0.0075, ext0: i === 0 ? 0.002 : 0.004, ext1: 0.004 });
+    b.beam('armHand', A3, B3, { w, h: palmT, up: up3, bevel: 0, ext0: i === 0 ? 0.002 : 0.004, ext1: 0.004 });
     const o = mul(up3, palmT / 2);
     if (i === 0) {
-      b.beam('leatherDark', lerp3(add(A3, o), add(B3, o), 0.55), lerp3(add(A3, o), add(B3, o), 0.95), { w: w * 0.94, h: 0.003, up: up3, bevel: 0 });
+      b.beam('armFrame', lerp3(add(A3, o), add(B3, o), 0.55), lerp3(add(A3, o), add(B3, o), 0.95), { w: w * 0.94, h: 0.003, up: up3, bevel: 0 });
     }
   }
 
@@ -152,10 +157,10 @@ export function addArm(b, c) {
       }
     }
     const rr = [fr * 1.0, fr * 0.93, fr * 0.86, fr * 0.78];
-    b.limb('glove', pts[0], pts[1], rr[0], rr[1], { seg: 6, capFrom: false, capTo: false, ext0: 0.005, ext1: 0.003 });
-    b.limb('glove', pts[1], pts[2], rr[1], rr[2], { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: 0.003 });
-    b.limb('glove', pts[2], pts[3], rr[2], rr[3], { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: 0 });
-    b.sphere('glove', rr[3], pts[3], { ws: 5, hs: 3 });                 // fingertip
+    b.limb('armHand', pts[0], pts[1], rr[0], rr[1], { seg: 4, capFrom: false, ext0: 0.005, ext1: 0.003 });
+    b.limb('armHand', pts[1], pts[2], rr[1], rr[2], { seg: 4, capFrom: false, ext0: 0.003, ext1: 0.003 });
+    b.limb('armHand', pts[2], pts[3], rr[2], rr[3], { seg: 4, capFrom: false, ext0: 0.003, ext1: 0 });
+    b.sphere('armHand', rr[3], pts[3], { ws: 4, hs: 2 });                 // fingertip
   }
 
   // thumb
@@ -165,9 +170,9 @@ export function addArm(b, c) {
     const tr = c.thumbR ?? 0.0084;
     for (let i = 0; i < p.length - 1; i++) {
       const last = i === p.length - 2;
-      b.limb('glove', p[i], p[i + 1], tr * (1 - i * 0.1), tr * (1 - (i + 1) * 0.1), { seg: 6, capFrom: false, capTo: false, ext0: 0.003, ext1: last ? 0 : 0.003 });
+      b.limb('armHand', p[i], p[i + 1], tr * (1 - i * 0.1), tr * (1 - (i + 1) * 0.1), { seg: 4, capFrom: false, ext0: 0.003, ext1: last ? 0 : 0.003 });
     }
-    b.sphere('glove', tr * (1 - (p.length - 1) * 0.1), p[p.length - 1], { ws: 5, hs: 3 });
+    b.sphere('armHand', tr * (1 - (p.length - 1) * 0.1), p[p.length - 1], { ws: 4, hs: 2 });
   }
   return { wrist, elbow };
 }

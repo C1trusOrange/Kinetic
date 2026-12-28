@@ -32,7 +32,8 @@ export const DEFAULT_BINDINGS = {
   right: ['KeyD', 'ArrowRight'],
   jump: ['Space'],
   crouch: ['KeyC'],            // NOTE: Ctrl is intentionally not bound (Ctrl+W closes the tab)
-  sprint: ['ShiftLeft', 'ShiftRight'],
+  dash: ['ShiftLeft'],
+  sprint: ['ShiftRight'],      // only matters with the 'Always run' setting off
   fire: ['Mouse0'],
   ads: ['Mouse2'],
   reload: ['KeyR'],

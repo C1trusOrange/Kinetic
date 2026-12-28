@@ -9,6 +9,9 @@ import { createWeaponModel } from '../weapons/WeaponModels.js';
 import { fireArc, beamCadence, BeamHeat, feedBattery, resetRamp } from '../weapons/special/arc.js';
 import { BotModel } from './BotModel.js';
 import { BotBrain } from './BotBrain.js';
+import { BotMoves } from './BotMoves.js';
+import { AvatarRope } from '../net/AvatarRope.js';
+import { MOVE as PLAYER_MOVE } from '../player/MoveConfig.js';
 import { MOVE, getPreset, DEFAULT_ARSENAL, resolveArsenal, pickArsenalWeapon } from './BotConfig.js';
 import { momentumOf, damageScale, rateScale, spreadScale, tracerFor, soundRate } from '../weapons/special/smg.js';
 import { fireRail, chargeGlow } from '../weapons/special/rail.js';
@@ -116,7 +119,20 @@ export class Bot extends Entity {
     this._swingAt = 0;
     this._dash = null;
     this._lungeReadyAt = 0;
+    /** The player's special moves (dash, slam, slide, wall-run, mantle, grapple ...). */
+    this.moves = new BotMoves(this);
+    /** @type {AvatarRope|null} */
+    this.rope = null;
   }
+
+  // what the body is doing (snapshots, poses)
+  get isSliding() { return this.moves.sliding; }
+  get isWallRunning() { return this.moves.wallSide !== 0; }
+  get wallRunSide() { return this.moves.wallSide; }
+  get isMantling() { return this.moves.mantleT >= 0; }
+  get isDashing() { return this.moves.dashing; }
+  get isSlamming() { return this.moves.slamming; }
+  get isGrappling() { return this.moves.hooked; }
 
   /**
    * One-time setup after the manager assigned identity (name / team / color).
@@ -132,10 +148,13 @@ export class Bot extends Entity {
     this.model.setVisible(false);
     this.game.scene.add(this.model.root);
     this.brain = new BotBrain(this, this.preset);
+    this.rope = new AvatarRope(this.game);
   }
 
   /** Remove the model from the scene and release per-instance resources. */
   dispose() {
+    this.moves.reset();
+    if (this.rope) { this.rope.dispose(); this.rope = null; }
     if (this.model) {
       if (this.model.root.parent) this.model.root.parent.remove(this.model.root);
       for (const id in this._weaponModels) {
@@ -174,6 +193,7 @@ export class Bot extends Entity {
     this._swingAt = 0;
     this._dash = null;
     this._lungeReadyAt = 0;
+    this.moves.reset();
     this._syncCapsule();
 
     spawnLoadout(this.nades);
@@ -287,6 +307,8 @@ export class Bot extends Entity {
     const game = this.game;
     this.reloading = false;
     this._abortCharge();
+    this.moves.reset();
+    if (this.rope) this.rope.hide();
     if (this.model) {
       this.model.root.position.copy(this.position);
       this.model.root.rotation.y = this.bodyYaw;
@@ -391,6 +413,7 @@ export class Bot extends Entity {
     this.onGround = false;
     this._pushX = this._pushZ = 0;
     this._noSnapUntil = this.game.time + 0.2;
+    this.moves.reset();
     this._syncCapsule();
     if (this.model) {
       this.model.root.position.copy(this.position);
@@ -418,6 +441,7 @@ export class Bot extends Entity {
 
   launch(v) {
     super.launch(v);
+    this.moves.onLaunch();
     this._noSnapUntil = this.game.time + 0.35;
   }
 
@@ -442,8 +466,11 @@ export class Bot extends Entity {
     const it = this.brain.intent;
     const v = this.velocity;
     const cap = this.capsule;
+    const mv = this.moves;
 
-    this._updateCrouch(dt, it.crouch);
+    if (mv.stepMantle(dt)) { this.speed = 0; return; }
+    mv.begin(dt);
+    this._updateCrouch(dt, it.crouch || mv.sliding);
 
     const shockSlow = this.shockedUntil > t ? 0.35 : 1;   // Static grenade: 35 % speed while shocked
     let wx = it.moveX * it.speed * shockSlow;
@@ -457,7 +484,7 @@ export class Bot extends Entity {
       wx = v.x;
       wz = v.z;
     }
-    if (this.crouch > 0.4) {
+    if (this.crouch > 0.4 && !mv.sliding) {
       const s = MOVE.crouch / Math.max(MOVE.crouch, it.speed || 1);
       if (s < 1) { wx *= s; wz *= s; }
     }
@@ -466,9 +493,19 @@ export class Bot extends Entity {
     this._pushX = 0;
     this._pushZ = 0;
 
+    const gravity = this._dash ? -1 : mv.drive(dt, wx, wz);   // >= 0: a special move set the velocity
     const wasGround = this.onGround;
-    if (wasGround) {
+    if (gravity >= 0) {
+      // nothing to add
+    } else if (wasGround) {
       const k = 1 - Math.exp(-MOVE.groundAccel * dt);
+      // faster than running (out of a dash, a slide, a landing): only the excess bleeds, as for the player
+      const hs = Math.hypot(v.x, v.z), ws = Math.hypot(wx, wz);
+      if (ws > 3 && hs > ws + 0.3 && v.x * wx + v.z * wz > 0.7 * hs * ws) {
+        const sp = (ws + (hs - ws) * Math.exp(-PLAYER_MOVE.OVERSPEED_FRICTION * dt)) / ws;
+        wx *= sp;
+        wz *= sp;
+      }
       v.x += (wx - v.x) * k;
       v.z += (wz - v.z) * k;
     } else {
@@ -487,16 +524,21 @@ export class Bot extends Entity {
     }
 
     let grounded = wasGround;
-    if (it.jump && grounded && t - this._lastJump > 0.35 && this.crouch < 0.3) {
-      v.y = MOVE.jump;
+    if (it.jump && grounded && t - this._lastJump > 0.35 && (this.crouch < 0.3 || mv.sliding)) {
+      mv.dashJump();
+      mv.endSlide();
+      v.y = mv.jumpSpeed();
       grounded = false;
       this._lastJump = t;
       this._noSnapUntil = t + 0.25;
       this._playNear('jump', 0.5, 22);
+    } else if (it.airJump && !grounded) {
+      mv.airJump(it.moveX, it.moveZ);
     }
+    it.airJump = false;
     // gravity always applies: standing / walking bots are pressed into the floor a hair each frame, so contact
     // detection reports "on ground" without a ground ray (v.y is zeroed again below when grounded)
-    v.y = Math.max(v.y - GRAVITY * dt, -MOVE.terminal);
+    v.y = Math.max(v.y - GRAVITY * Math.abs(gravity) * dt, -MOVE.terminal);
     const fallSpeed = wasGround ? 0 : -v.y;
 
     const gx = v.x, gz = v.z;
@@ -525,15 +567,16 @@ export class Bot extends Entity {
     }
     if (nowGround && !wasGround) {
       v.y = 0;
-      if (fallSpeed > 9) this._playNear(fallSpeed > 16 ? 'land_hard' : 'land', 0.6, 25);
+      if (fallSpeed > 9 && !mv.slamming) this._playNear(fallSpeed > 16 ? 'land_hard' : 'land', 0.6, 25);
     }
     this.onGround = nowGround;
     if (res.hitCeiling && v.y > 0) v.y = 0;
 
     this.position.set(cap.start.x, cap.start.y - cap.radius, cap.start.z);
     this.speed = Math.hypot(v.x, v.z);
+    mv.after(dt, res, nowGround, wx, wz);
 
-    if (nowGround && this.speed > 1.2) {
+    if (nowGround && this.speed > 1.2 && !mv.sliding) {
       this._stepDist += this.speed * dt;
       if (this._stepDist > MOVE.stride) {
         this._stepDist = 0;
@@ -985,6 +1028,11 @@ export class Bot extends Entity {
 
     m.root.position.copy(this.position);
     m.root.rotation.y = this.bodyYaw;
+    const hook = this.moves.hook, roped = hook.state === 'flying' || hook.state === 'attached';
+    if (this.rope) {
+      if (roped) this.rope.show(m.getLeftHandWorldPosition(_muz), hook.point);
+      else this.rope.hide();
+    }
 
     // animation LOD: far away or behind the camera the pose is refreshed at ~20 Hz (position stays per-frame)
     const mgr = game.bots;
@@ -1003,8 +1051,13 @@ export class Bot extends Entity {
       forwardSpeed,
       strafeSpeed,
       speed: this.speed,
-      onGround: this.onGround,
+      onGround: this.onGround || this.moves.wallSide !== 0,
       crouch: this.crouch,
+      sliding: this.moves.sliding,
+      wall: this.moves.wallSide,
+      dashing: this.moves.dashing,
+      slamming: this.moves.slamming,
+      hook: this.moves.hooked ? hook.point : null,
       aimPitch: this.pitch,
       aimYawOffset: wrapAngle(this.yaw - this.bodyYaw),
       firing: t < this._firingUntil,

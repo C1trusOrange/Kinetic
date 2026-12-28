@@ -7,6 +7,7 @@ import { MOVE as M } from './MoveConfig.js';
 import { PlayerController } from './PlayerController.js';
 import { Grapple } from './Grapple.js';
 import { CameraRig } from './CameraRig.js';
+import { slamWave, slamFx } from '../weapons/special/slam.js';
 
 const PITCH_MAX = 1.5533; // 89 deg
 const RECOIL_RECOVER = 0.7; // fraction of the accumulated recoil that recovers by itself
@@ -46,6 +47,10 @@ export class Player extends Entity {
     this.wallRunSide = 0;
     this.isGrappling = false;
     this.isMantling = false;
+    this.isDashing = false;
+    this.isSlamming = false;
+    /** Dash charges, 0..MOVE.STAMINA_MAX (fractional while recharging). */
+    this.stamina = M.STAMINA_MAX;
     /** 0..1, 1 = grapple ready. */
     this.grappleCharge = 1;
     /** Anchor of the attached grapple, or null. */
@@ -188,6 +193,8 @@ export class Player extends Entity {
     inp.crouchHeld = !frozen && input.action('crouch');
     if (!frozen && input.actionPressed('crouch')) inp.crouchFresh = true;
     inp.sprintHeld = !frozen && input.action('sprint');
+    inp.autoRun = game.settings.get('autoRun') !== false;
+    if (!frozen && input.actionPressed('dash')) inp.dashFresh = true;
 
     // ---- grapple (frame rate: input, flight, release rules)
     if (!frozen && input.actionPressed('grapple')) this.grapple.toggle();
@@ -203,6 +210,7 @@ export class Player extends Entity {
       steps++;
       inp.jumpFresh = false;
       inp.crouchFresh = false;
+      inp.dashFresh = false;
     }
     if (this._acc >= M.STEP) this._acc = 0; // could not catch up: drop the backlog
     this._alpha = this._acc / M.STEP;
@@ -391,12 +399,13 @@ export class Player extends Entity {
 
   _onJump(type) {
     const a = this.game.audio;
-    a.play(type === 'double' ? 'double_jump' : type === 'wall' ? 'wall_jump' : 'jump');
+    a.play(type === 'double' ? 'double_jump' : type === 'wall' || type === 'slam' ? 'wall_jump' : 'jump');
     // a small lift on take-off from the ground (the landing dip's mirror), so a jump reads in the camera too
     if (type === 'ground' || type === 'slide') this.rig.landV += 0.35;
     if (type === 'wall') { this.rig.addTrauma(0.05); this.rig.punchFov(4); }
     else if (type === 'double') this.rig.punchFov(2.5);
     else if (type === 'slide') this.rig.punchFov(1.5);
+    else if (type === 'slam') this.rig.punchFov(6);
     if (type === 'double' && this.game.effects && this.game.effects.dust) this.game.effects.dust(this.position, { amount: 0.3 });
     this.game.events.emit('player:jump', { type });
   }
@@ -410,6 +419,50 @@ export class Player extends Entity {
     if (hard) this.rig.addTrauma(0.1 + i01 * 0.25);
     if (impact > 6 && this.game.effects && this.game.effects.dust) this.game.effects.dust(this.position, { amount: 0.3 + i01 });
     this.game.events.emit('player:land', { speed: impact });
+  }
+
+  /** A dash started along the unit direction (x, z). The player cannot be hit while it lasts (online the host decides). */
+  _onDash(x, z) {
+    const g = this.game;
+    this.lastDashTime = g.time;
+    this.untouchableUntil = g.time + M.DASH_TIME + M.DASH_IMMUNE_TAIL;   // online the host counts a client's own charges (RemotePlayer)
+    g.net.fxBegin();
+    g.audio.play('sword_lunge', { volume: 0.55, rate: 1.25 });
+    this.rig.punchFov(7);
+    this.rig.dashRoll(x * Math.cos(this.yaw) - z * Math.sin(this.yaw));
+    if (g.effects && g.effects.dust && this.onGround) g.effects.dust(this.position, { amount: 0.6 });
+    g.net.fxEnd();
+    g.events.emit('player:dash', { x, z });
+  }
+
+  /** Dash pressed without a charge. */
+  _onDashEmpty() {
+    this.game.audio.play('dry_fire', { volume: 0.4, rate: 0.8 });
+    this.game.events.emit('player:dash', null);
+  }
+
+  _onSlamStart() {
+    this.game.audio.play('sword_swing', { volume: 0.5, rate: 0.7 });
+    this.rig.punchFov(4);
+    this.game.events.emit('player:slam', { state: 'start', fallen: 0, hits: 0 });
+  }
+
+  /** Slam impact: feedback here, the shock wave where damage is decided (offline / host; a client asks the host for it). */
+  _onSlamLand(fallen) {
+    const g = this.game, net = g.net, k = saturate(fallen / 12);
+    this.landImpact = 1;
+    g.audio.play('land_hard', { volume: 1 });
+    this.rig.kickLand(0.7 + 0.3 * k);
+    this.rig.addTrauma(0.28 + 0.22 * k);
+    net.fxBegin();   // online: the ring and the thud are shown on every machine
+    g.audio.play('splat', { volume: 0.35 + 0.35 * k, rate: 0.75 });
+    slamFx(g, this.position, fallen);
+    net.fxEnd();
+    let hits = 0;
+    if (net.authority) hits = slamWave(g, this, this.position);
+    else if (net.client && net.client.act) net.client.act.slam(this.position);
+    g.events.emit('player:land', { speed: 22 });
+    g.events.emit('player:slam', { state: 'land', fallen, hits });
   }
 
   _onSlideStart(boosted) {

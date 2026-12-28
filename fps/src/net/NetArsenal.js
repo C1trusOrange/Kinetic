@@ -1,6 +1,6 @@
 /**
  * Multiplayer arsenal: rockets, Kestrel arrows, grenades (all types, incl. cooked off in the hand and dropped on death) and
- * Gale blasts.
+ * Gale blasts; ground slams and melee parries (the damage and the thrown-back projectiles are the host's).
  *
  * Host: every projectile gets an id; snapshot section 2 carries all of them (kind, state, owner, position, velocity,
  * fuse). A client's rocket / grenade / cook-off / Gale blast arrives as an 'act' message and is executed here with the
@@ -13,11 +13,12 @@
 import * as THREE from 'three';
 import { NET, wirePos, wireDir, num, readVec } from './GameProtocol.js';
 import { Q } from './NetCodec.js';
-import { WEAPONS, GRENADE_TYPES } from '../weapons/WeaponDefs.js';
+import { WEAPONS, GRENADE_TYPES, MELEE } from '../weapons/WeaponDefs.js';
 import { createGrenadeModel } from '../weapons/WeaponModels.js';
 import { galeBlast, galeSelfPush } from '../weapons/special/gale.js';
 import { updateBeamVisual, maxRampStage } from '../weapons/special/arc.js';
 import { fireArrow, arrowSpeed } from '../weapons/special/bow.js';
+import { slamWave } from '../weapons/special/slam.js';
 import { GRAVITY } from '../core/constants.js';
 import { Avatar, MF } from './Avatar.js';
 
@@ -26,6 +27,7 @@ const KIND_BY = ['rocket', 'frag', 'vortex', 'static', 'kinetic', 'smoke', 'arro
 const STATE = { flight: 0, deploy: 1, active: 2 };
 const STATE_BY = ['flight', 'deploy', 'active'];
 const IN_AIR = 0x80;   // kindState bit: a vortex deployed in the air (its well is at its position)
+const SLAM_EYE = 1.66;  // a slam is sent as its eye position (every action starts near the shooter's eye)
 const UP = new THREE.Vector3(0, 1, 0);
 const _fwd = new THREE.Vector3(0, 0, -1);
 const _o = new THREE.Vector3();
@@ -147,7 +149,7 @@ function installHost(net) {
   const buckets = new Map();
   const RATE = {
     rocket: WEAPONS.rocket.fireRate * 1.3 + 1, nade: 3, cook: 2, gale: (WEAPONS.gale.fireRate || 2) * 1.3 + 1,
-    arrow: WEAPONS.bow.fireRate * 1.3 + 1,
+    arrow: WEAPONS.bow.fireRate * 1.3 + 1, slam: 2, parry: 1 / MELEE.cooldown + 0.5,
   };
   const allow = (peer, a) => {
     const key = peer + ':' + a, now = performance.now(), refill = RATE[a] || 2, cap = refill * NET.ACTION_BURST;
@@ -212,6 +214,15 @@ function installHost(net) {
           fireArrow(game, rp, { origin: _o.clone(), dir: _d.normalize().clone(), def: WEAPONS.bow, power });
           break;
         }
+        case 'slam':
+          // the shock wave of a slam this client was seen doing; it already showed the impact itself
+          if (now - rp.slamSeenMs > NET.SLAM_SEEN_MS) { reject('slam'); break; }
+          _o.y -= SLAM_EYE;
+          slamWave(game, rp, _o);
+          break;
+        case 'parry':
+          rp.openParry();
+          break;
         default:
           reject('bad');
       }
@@ -302,6 +313,13 @@ function installClient(net) {
     },
     cook(o, ty) {
       send('cook', { o: wirePos(o), ty });
+    },
+    slam(feet) {
+      _o.copy(feet).y += SLAM_EYE;
+      send('slam', { o: wirePos(_o) });
+    },
+    parry(o, d) {
+      send('parry', { o: wirePos(o), d: wireDir(d) });
     },
     arrow(o, d, power) {
       const s = send('arrow', { o: wirePos(o), d: wireDir(d), p: r2(power) });

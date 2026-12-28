@@ -15,7 +15,7 @@ and texture is generated in code at load time. The whole game is ~5 MB.
 
 ## What's in it
 
-**Movement is the game.** Sprint, slide, double jump, wall-run, wall-jump, mantle, grapple and rocket
+**Movement is the game.** Dash, ground slam, slide, double jump, wall-run, wall-jump, mantle, grapple and rocket
 jump. The arenas are laid out to be read at a run, and the weapons are built to be fired mid-air.
 
 **Thirteen weapons** — the Viper .50 hand cannon, the AR-7 Pulse rifle, the Breacher 12, the Longbow
@@ -29,9 +29,10 @@ pickups and a nav graph, all in code.
 **Four modes** — free-for-all, team deathmatch, King of the Hill, and Escalation, where every kill hands
 you the next weapon and the last one wins it.
 
-**Bots** that navigate the map, take cover, lead their shots and throw grenades. The four difficulty
+**Bots** that navigate the map, take cover, lead their shots and throw grenades, and move like you do: they dash,
+slam, slide, wall-run, grapple and parry. The four difficulty
 steps change how the bots play — reaction time, field of view, aim error, how well they track and lead a
-moving target, how often they use cover — rather than handicapping you.
+moving target, how often they use cover and those moves — rather than handicapping you.
 
 **Online play** for up to eight players: host on your PC for people on your network, forward a port, or
 point everyone at a small relay server so nobody has to. Room codes, map ban votes between matches,
@@ -89,8 +90,9 @@ would be shown playing Spacewar.
   Edit a file, reload the tab.
 * **Everything is procedural.** Weapon models, bot models, world geometry, albedo/normal/roughness
   textures — all generated at load time. The only assets in the repository are three music tracks, the
-  Barlow typeface and the sound effects, which are edited from public-domain recordings
-  ([`fps/sounds/CREDITS.md`](fps/sounds/CREDITS.md)).
+  Barlow typeface, the sound effects, which are edited from public-domain recordings
+  ([`fps/sounds/CREDITS.md`](fps/sounds/CREDITS.md)), and six public-domain sky photographs
+  ([`fps/skies/CREDITS.md`](fps/skies/CREDITS.md)).
 * **Rendering:** sRGB output with AgX tone mapping, sun shadows, hemisphere light, environment
   reflections, emissive + bloom, and a fixed light count so no shader ever recompiles mid-match.
 * **Networking** is host-authoritative: one player's game runs the match and a relay only passes packets.

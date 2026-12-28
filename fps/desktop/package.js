@@ -7,7 +7,7 @@
  * because the exe is not code-signed: "More info" > "Run anyway".
  *
  * Only the game itself goes into the build, trimmed to what it uses:
- *   - index.html, style.css, src/, fonts/, sounds/, music/*.ogg (the .wav masters stay behind) and the desktop shell (main.js,
+ *   - index.html, style.css, src/, fonts/, sounds/, skies/, music/*.ogg (the .wav masters stay behind) and the desktop shell (main.js,
  *     preload.js and relay.js, the built-in multiplayer server; not selftest.js),
  *   - from vendor/three only the files the game imports (three.module.js + the addons reached from src/) + LICENSE,
  *   - of Chromium's ~55 UI locales only en-US (the game has no browser UI that would use them).
@@ -39,7 +39,7 @@ const OUT = path.join(ROOT, 'dist');
 const NAME = 'KINETIC';
 
 /** Top-level entries copied into the app (everything else is left out). */
-const APP_FILES = new Set(['package.json', 'desktop', 'index.html', 'style.css', 'src', 'vendor', 'music', 'sounds', 'fonts']);
+const APP_FILES = new Set(['package.json', 'desktop', 'index.html', 'style.css', 'src', 'vendor', 'music', 'sounds', 'skies', 'fonts']);
 /** Files of desktop/ that stay out of the build: development tools (main.js only loads selftest.js when unpackaged). */
 const DEV_ONLY = new Set(['desktop/selftest.js']);
 const KEEP_LOCALES = new Set(['en-US.pak']);

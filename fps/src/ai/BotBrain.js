@@ -4,6 +4,7 @@ import { GRAVITY } from '../core/constants.js';
 import { WEAPONS, GRENADE, GRENADE_TYPES } from '../weapons/WeaponDefs.js';
 import { MOVE, botWeaponDef, gauss, asPos, WEAPON_POWER, WEAPON_PICKUP_VALUE, padDesire } from './BotConfig.js';
 import { BotNav, probeMove, ledgeAhead } from './BotNav.js';
+import { BotTactics } from './BotTactics.js';
 
 const SIGHT_RANGE = 80;
 const MAX_THROW = 16;    // farthest grenade throw (m)
@@ -71,8 +72,9 @@ export class BotBrain {
     };
     /** One of 'roam' | 'engage' | 'chase' | 'retreat' | 'collect'. */
     this.state = 'roam';
-    this.intent = { moveX: 0, moveZ: 0, speed: 0, jump: false, crouch: false, fire: false, reload: false, weapon: null };
+    this.intent = { moveX: 0, moveZ: 0, speed: 0, jump: false, airJump: false, crouch: false, fire: false, reload: false, weapon: null };
     this.nav = new BotNav(bot);
+    this.tactics = new BotTactics(this);
     /** @type {Map<object, Memory>} */
     this.mem = new Map();
     /** Currently selected enemy entity / its memory record. */
@@ -164,9 +166,10 @@ export class BotBrain {
     for (const k in this._losNext) this._losNext[k] = 0;
     this._lineAt = -9;
     this._pc.at = -9;
+    this.tactics.reset();
     const it = this.intent;
     it.moveX = it.moveZ = it.speed = 0;
-    it.jump = it.crouch = it.fire = it.reload = false;
+    it.jump = it.airJump = it.crouch = it.fire = it.reload = false;
     it.weapon = null;
   }
 
@@ -188,6 +191,7 @@ export class BotBrain {
     rec.reactScale = Math.min(rec.reactScale, 0.6);
     // dodge jitter
     if (chance(0.4)) this.strafeFlipAt = 0;
+    this.tactics.onHurt(attacker);
   }
 
   /**
@@ -257,6 +261,7 @@ export class BotBrain {
     this.updateStuck(t);
     this.updateMovement(dt, t);
     this.updateBlocked(dt, t);
+    this.tactics.update(dt, t);
     this.updateAim(dt, t);
     this.updateFire(dt, t);
   }
@@ -1050,7 +1055,7 @@ export class BotBrain {
   updateBlocked(dt, t) {
     const bot = this.bot;
     const it = this.intent;
-    if (it.speed > 2 && bot.onGround && bot.speed < 1.2 && !it.jump) {
+    if (it.speed > 2 && bot.onGround && bot.speed < 1.2 && !it.jump && !bot.moves.busy) {
       this.blockedT += dt;
       if (this.blockedT > 0.3 && t >= this.blockedJumpAt) {
         it.jump = true;
@@ -1072,6 +1077,7 @@ export class BotBrain {
     this.forceJumpUntil = 0;
     this.dodgeUntil = 0;
     this.stuckCheckAt = this.game.time + 1;
+    this.tactics.reset();
     this.thinkAt = this.game.time;
   }
 

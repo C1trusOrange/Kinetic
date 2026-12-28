@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { toColor } from '../core/utils.js';
+import { SKY_BELOW, SKY_KNEE } from './SkyImages.js';
 
 /**
- * Procedural sky: a gradient dome with a sun disc + glow, optional stars and drifting clouds, and a
+ * The sky: a photographed one (theme.sky.hdri, SkyImages.js) or a procedural one, a gradient dome with a sun disc + glow, optional stars and drifting clouds, and a
  * PMREM environment map generated from the very same shader so reflections match what you see.
  *
  * Usage (World does this): const sky = createSky(themeSky, sunDir, fogColor); scene.add(sky.mesh);
@@ -52,6 +53,11 @@ uniform vec3 uAur0;
 uniform vec3 uAur1;
 uniform vec3 uAur2;
 uniform float uAurora;
+#ifdef SKY_HDRI
+uniform sampler2D uHdri;
+uniform vec4 uHdriGain;   // rgb = tint x brightness
+uniform vec2 uHdriSun;    // direction of the sun on the ground plane = the middle column of the picture
+#endif
 varying vec3 vDir;
 
 float hash13(vec3 p) {
@@ -112,10 +118,25 @@ void main() {
   float below = clamp(-h * 3.0, 0.0, 1.0);
   col = mix(col, uBottom, smoothstep(0.0, 1.0, below));
 
-  // warm glow toward the sun along the horizon
   float sd = max(dot(d, uSunDir), 0.0);
+  #ifdef SKY_HDRI
+  {
+    float az = atan(d.x * uHdriSun.y - d.z * uHdriSun.x, dot(d.xz, uHdriSun));   // 0 = under the sun
+    float el = degrees(asin(clamp(h, -1.0, 1.0)));
+    vec2 uv = vec2(0.5 - az / 6.2831853, clamp((el + HDRI_BELOW) / (90.0 + HDRI_BELOW), 0.0015, 0.9985));
+    vec3 e = texture2D(uHdri, uv).rgb;
+    #ifndef ENV
+    e += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;   // the picture has 8 bits: dither its slow gradients
+    #endif
+    vec3 p = pow(clamp(e, 0.0, 0.985), vec3(2.2));
+    vec3 photo = HDRI_KNEE * p / (1.0 - p) * uHdriGain.rgb;
+    col = mix(photo, uBottom, smoothstep(0.0, 1.0, clamp(-h * 5.0, 0.0, 1.0)));
+  }
+  #else
+  // warm glow toward the sun along the horizon
   float horizonBand = 1.0 - smoothstep(0.0, 0.45, abs(h));
   col += uSunColor * pow(sd, 5.0) * horizonBand * 0.45;
+  #endif
 
   // stars
   #ifndef ENV
@@ -135,7 +156,7 @@ void main() {
   #endif
 
   // clouds
-  #ifndef ENV
+  #if !defined(ENV) && !defined(SKY_HDRI)
   if (uClouds > 0.001 && h > 0.015) {
     vec2 cuv = d.xz / (h + 0.14) * 0.62 + vec2(uTime * 0.0035, uTime * 0.0012);
     float n = fbm(cuv * 1.6);
@@ -204,10 +225,12 @@ void main() {
   }
   #endif
 
+  #ifndef SKY_HDRI   // a photograph has its own sun
   // sun disc + glow
   float disc = smoothstep(uCosSun - 0.00035, uCosSun + 0.00025, dot(d, uSunDir));
   float glow = pow(sd, 96.0) * 0.9 + pow(sd, 14.0) * 0.28 + pow(sd, 3.0) * 0.06;
   col += uSunColor * (disc * uSunBoost + glow);
+  #endif
 
   #ifdef SKY_DECK
   // infinite storm-cloud sea below the horizon: ray/plane hit, lit warm on top, flashing from inside
@@ -281,6 +304,9 @@ export function normalizeSky(sky = {}) {
       ringInner: sky.planet.ring?.inner ?? 1.32, ringOuter: sky.planet.ring?.outer ?? 2.15, ringSquash: sky.planet.ring?.tilt ?? 0.34,
       ringRot: sky.planet.ring?.rot ?? 0.42, ringColor: toColor(sky.planet.ring?.color ?? '#d8c3a0'),
     } : null,
+    hdri: sky.hdri && sky.hdri.texture ? {
+      texture: sky.hdri.texture, tint: toColor(sky.hdri.tint ?? '#ffffff'), gain: sky.hdri.gain ?? 0.3, envGain: sky.hdri.envGain ?? 1,
+    } : null,
     aurora: sky.aurora ? {
       intensity: sky.aurora.intensity ?? 0.75,
       colors: (sky.aurora.colors ?? ['#25ffa8', '#2d8cff', '#b060ff']).map(c => toColor(c)),
@@ -295,6 +321,7 @@ function makeMaterial(p, sunDir, fogColor, env, low = false) {
   if (p.planet) defines.SKY_PLANET = 1;
   if (p.aurora) defines.SKY_AURORA = 1;
   if (low && !env) defines.SKY_LOW = 1;
+  if (p.hdri) Object.assign(defines, { SKY_HDRI: 1, HDRI_BELOW: SKY_BELOW.toFixed(1), HDRI_KNEE: SKY_KNEE.toFixed(1) });
   const pl = p.planet, au = p.aurora, dk = p.deck;
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT,
@@ -339,6 +366,12 @@ function makeMaterial(p, sunDir, fogColor, env, low = false) {
       uAurora: { value: au ? au.intensity : 0 },
     },
   });
+  if (p.hdri) {
+    const t = p.hdri.tint, g = p.hdri.gain * (env ? p.hdri.envGain : 1), s = new THREE.Vector2(sunDir.x, sunDir.z);
+    m.uniforms.uHdri = { value: p.hdri.texture };
+    m.uniforms.uHdriGain = { value: new THREE.Vector4(t.r * g, t.g * g, t.b * g, 1) };
+    m.uniforms.uHdriSun = { value: s.lengthSq() > 1e-6 ? s.normalize() : s.set(0, -1) };
+  }
   return m;
 }
 

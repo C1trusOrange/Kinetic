@@ -5,6 +5,7 @@ import { Bot } from './Bot.js';
 import { asPos } from './BotConfig.js';
 import { pullFromEdges } from './BotNav.js';
 import { BotShadowCaster, BotOutlines } from './BotModel.js';
+import { AvatarRope } from '../net/AvatarRope.js';
 import { WEAPON_ORDER } from '../weapons/WeaponDefs.js';
 import { yieldHiddenSafe } from '../core/utils.js';
 
@@ -246,6 +247,11 @@ export class BotManager {
         if (w) { world.push(w.root); break; }
       }
     }
+    // a grapple rope (its material is first drawn mid-fight otherwise); it belongs to nobody and is dropped afterwards
+    const rope = new AvatarRope(this.game);
+    this.game.scene.remove(rope.group);
+    rope.group.visible = true;
+    world.push(rope.group);
     const sets = new Set();
     for (let i = 0; i < bots.length; i++) {
       const m = bots[i].model;

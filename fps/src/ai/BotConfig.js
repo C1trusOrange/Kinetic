@@ -5,11 +5,12 @@ import { WEAPONS, LOADOUT_IDS } from '../weapons/WeaponDefs.js';
  * Kept in one place so Bot, BotBrain and BotManager agree on numbers.
  */
 
-/** Locomotion tuning (m/s, m/s^2, 1/s). Player reference: walk 6.2, sprint 9.6, jump 8.0. */
+/** Locomotion tuning (m/s, m/s^2, 1/s). Player reference: always-run 9.6, jump 8.0. The special moves use the player's
+ * own numbers (player/MoveConfig.js). */
 export const MOVE = {
-  run: 7.2,            // roaming / chasing
-  strafe: 5.0,         // combat strafing
-  sprint: 8.7,         // retreating / grabbing pickups / dodging grenades
+  run: 8.0,            // roaming / chasing
+  strafe: 5.8,         // combat strafing
+  sprint: 9.4,         // retreating / grabbing pickups / dodging grenades
   crouch: 3.0,
   jump: 8.0,           // jump velocity (~1.33 m apex at GRAVITY 24)
   groundAccel: 11,     // exponential approach rate toward the wish velocity
@@ -29,6 +30,8 @@ export const MOVE = {
  *   trackRate  how fast the aim point follows a moving target (1/s) - low = lag on strafing targets
  *   leadSkill  0..1 accuracy of projectile leading and of compensating the aim's own tracking lag
  *   pauseScale multiplier on the weapon's burst pause
+ *   moves      0..1 how often the special moves are used (dash, slam, slide, wall-run, grapple; BotTactics)
+ *   parry      chance to throw a rocket back instead of dodging it
  *   grenadeSlack seconds added to a grenade's flight time as fuse (timing sloppiness; 0 = airburst on arrival)
  */
 export const DIFFICULTY_PRESETS = {
@@ -36,25 +39,25 @@ export const DIFFICULTY_PRESETS = {
     reaction: 0.75, fov: 100, turnSpeed: 4.0, aimError: 0.05, errorShrink: 0.25, trackRate: 5, leadSkill: 0.35, pauseScale: 1.6,
     strafe: 0.45, flip: [1.0, 2.4], jumpiness: 0.02, crouchiness: 0.04, grenadeRate: 0.12, grenadeCooldown: 22, grenadeSlack: 0.7,
     memory: 4, hearRange: 26, damageScale: 0.7, speedScale: 0.88, retreatHealth: 40, aimHeight: 0.56,
-    coverUse: 0.15, aggression: 0.45, fireTol: 1.5, spreadScale: 1.3, burstScale: 0.8, grenades: 1,
+    coverUse: 0.15, moves: 0.2, parry: 0, aggression: 0.45, fireTol: 1.5, spreadScale: 1.3, burstScale: 0.8, grenades: 1,
   },
   normal: {
     reaction: 0.45, fov: 120, turnSpeed: 7.0, aimError: 0.034, errorShrink: 0.4, trackRate: 9, leadSkill: 0.7, pauseScale: 0.85,
     strafe: 0.75, flip: [0.7, 1.8], jumpiness: 0.05, crouchiness: 0.07, grenadeRate: 0.3, grenadeCooldown: 14, grenadeSlack: 0.3,
     memory: 7, hearRange: 36, damageScale: 0.85, speedScale: 1.0, retreatHealth: 33, aimHeight: 0.62,
-    coverUse: 0.4, aggression: 0.7, fireTol: 1.15, spreadScale: 1.0, burstScale: 1.35, grenades: 2,
+    coverUse: 0.4, moves: 0.5, parry: 0.2, aggression: 0.7, fireTol: 1.15, spreadScale: 1.0, burstScale: 1.35, grenades: 2,
   },
   hard: {
     reaction: 0.3, fov: 140, turnSpeed: 10.5, aimError: 0.02, errorShrink: 0.5, trackRate: 14, leadSkill: 0.88, pauseScale: 0.7,
     strafe: 0.9, flip: [0.55, 1.5], jumpiness: 0.09, crouchiness: 0.1, grenadeRate: 0.5, grenadeCooldown: 10, grenadeSlack: 0.15,
     memory: 10, hearRange: 42, damageScale: 1.0, speedScale: 1.04, retreatHealth: 27, aimHeight: 0.68,
-    coverUse: 0.6, aggression: 0.85, fireTol: 1.0, spreadScale: 0.85, burstScale: 1.6, grenades: 2,
+    coverUse: 0.6, moves: 0.8, parry: 0.45, aggression: 0.85, fireTol: 1.0, spreadScale: 0.85, burstScale: 1.6, grenades: 2,
   },
   insane: {
     reaction: 0.18, fov: 160, turnSpeed: 15.0, aimError: 0.01, errorShrink: 0.55, trackRate: 24, leadSkill: 1.0, pauseScale: 0.55,
     strafe: 1.0, flip: [0.4, 1.2], jumpiness: 0.14, crouchiness: 0.12, grenadeRate: 0.7, grenadeCooldown: 7, grenadeSlack: 0.05,
     memory: 14, hearRange: 50, damageScale: 1.1, speedScale: 1.08, retreatHealth: 22, aimHeight: 0.72,
-    coverUse: 0.8, aggression: 1.0, fireTol: 0.9, spreadScale: 0.7, burstScale: 2.0, grenades: 3,
+    coverUse: 0.8, moves: 1.0, parry: 0.7, aggression: 1.0, fireTol: 0.9, spreadScale: 0.7, burstScale: 2.0, grenades: 3,
   },
 };
 

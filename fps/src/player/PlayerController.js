@@ -78,6 +78,9 @@ export class PlayerController {
       wishX: 0, wishZ: 0, wishLen: 0, fwd: 0, strafe: 0,
       forwardHeld: false, jumpHeld: false, jumpFresh: false,
       crouchHeld: false, crouchFresh: false, sprintHeld: false,
+      dashFresh: false,
+      /** 'Always run': the ground speed is the sprint speed, without the sprint state (the gun stays up). */
+      autoRun: false,
     };
     this.reset();
   }
@@ -128,6 +131,18 @@ export class PlayerController {
     this.mantleWhy = '';
     this.mantleHeight = 0;
     this.stepCount = 0;
+    this.stamina = M.STAMINA_MAX;
+    this.dashT = 0;                // seconds of dash left (0 = not dashing)
+    this.dashEndedAt = -99;
+    this.dashX = 0;
+    this.dashZ = 0;
+    this.dashFrom = 0;             // horizontal speed before the dash
+    this.slamming = false;
+    this.slamFromY = 0;
+    this.slamFrom = 0;             // horizontal speed before the slam
+    this.slamJumpUntil = -99;
+    this.slamJumpV = 0;
+    this.in.dashFresh = false;
     this.in.jumpFresh = false;
     this.in.crouchFresh = false;
     this._safeValid = false;
@@ -143,6 +158,8 @@ export class PlayerController {
   /** Human readable movement state (tests / debugging). */
   get state() {
     if (this.mantling) return 'mantle';
+    if (this.dashT > 0) return 'dash';
+    if (this.slamming) return 'slam';
     if (this.wallRunning) return 'wallrun';
     if (this.p.grapple.attached) return 'grapple';
     if (this.sliding) return 'slide';
@@ -201,11 +218,15 @@ export class PlayerController {
 
   /** Grapple attached: refresh the airtime budgets. */
   onGrappleAttach() {
+    this.slamming = false;
+    this.dashT = 0;
     this.resetAirBudget();
   }
 
   /** Called when the player dies. */
   onDeath() {
+    this.dashT = 0;
+    this.slamming = false;
     this._endSlide();
     if (this.wallRunning) this._endWallRun('death');
     this.mantling = false;
@@ -217,6 +238,8 @@ export class PlayerController {
   launch(v) {
     const P = this.p;
     P.velocity.copy(v);
+    this.dashT = 0;
+    this.slamming = false;
     this.grounded = false;
     this.coyote = 0;
     this.snapBlockUntil = this.t + 0.3;
@@ -260,11 +283,18 @@ export class PlayerController {
     this.coyote = this.grounded ? M.COYOTE : Math.max(0, this.coyote - dt);
     if (this.wallCoyote > 0) this.wallCoyote = Math.max(0, this.wallCoyote - dt);
 
+    if (this.dashT <= 0) this.stamina = Math.min(M.STAMINA_MAX, this.stamina + M.STAMINA_REGEN * dt);
+
     if (this.mantling) {
+      this.dashT = 0;
+      this.slamming = false;
       this._stepMantle(dt);
       this._finish(dt);
       return;
     }
+
+    this._updateDash(dt);
+    this._updateSlam();
 
     this._updateCrouch();
     this._updateSlide(dt);
@@ -295,12 +325,15 @@ export class PlayerController {
     P.isMantling = this.mantling;
     P.mantleProgress = this.mantling ? clamp(this.mantleT / this.mantleDur, 0, 1) : 0;
     if (this.grounded && !this.sliding && !this.mantling) {
-      const stride = this.sprinting ? 2.25 : this.crouched ? 1.15 : 1.75;
+      const stride = this.sprinting || P.speed > 8 ? 2.25 : this.crouched ? 1.15 : 1.75;
       this.stepCount += P.speed * dt / stride;
     }
     P.stepCount = this.stepCount;
     P.airTime = this.airTime;
     P.doubleJumpReady = this.airJumps > 0;
+    P.isDashing = this.dashT > 0;
+    P.isSlamming = this.slamming;
+    P.stamina = this.stamina;
   }
 
   _sync() {
@@ -465,6 +498,10 @@ export class PlayerController {
 
   _startSlide(hs) {
     const v = this.p.velocity;
+    if (this.dashT > 0) {
+      this._endDash(M.DASH_SLIDE_SPEED);
+      hs = Math.hypot(v.x, v.z);
+    }
     this.sliding = true;
     this.slideTime = 0;
     this.sprinting = false;
@@ -498,6 +535,86 @@ export class PlayerController {
     this.sprintIntent = want;
     if (this.grounded) this.sprinting = want && (hs > 3 || (this.sprinting && hs > 1.5));
     else this.sprinting = this.sprinting && want;
+  }
+
+  // ================================================================== dash & slam
+
+  /**
+   * Dash: a level burst in the held direction (forward when none), on the ground or in the air, for one stamina charge.
+   * It cancels a slide, a wall-run and a slam; not while grappling.
+   */
+  _updateDash(dt) {
+    const P = this.p, v = P.velocity, inp = this.in;
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      if (this.dashT <= 0) this._endDash(Math.max(M.DASH_EXIT_SPEED, this.dashFrom));
+    }
+    if (!inp.dashFresh || this.dashT > 0 || P.grapple.attached) return;
+    if (this.stamina < 1) { P._onDashEmpty(); return; }
+    this.stamina -= 1;
+    this.dashFrom = Math.min(Math.hypot(v.x, v.z), M.DASH_JUMP_SPEED);
+    if (this.sliding) this._endSlide();
+    if (this.wallRunning) this._endWallRun('dash');
+    this.slamming = false;
+    if (inp.wishLen > 0) { this.dashX = inp.wishX; this.dashZ = inp.wishZ; } else { this.dashX = -Math.sin(P.yaw); this.dashZ = -Math.cos(P.yaw); }
+    this.dashT = M.DASH_TIME;
+    P._onDash(this.dashX, this.dashZ);
+  }
+
+  /** Leave the dash at `speed` along its direction. */
+  _endDash(speed) {
+    const v = this.p.velocity;
+    // a wall may have stopped the dash: never give back more than what is left of it
+    const k = Math.min(speed, Math.hypot(v.x, v.z)) / Math.max(1e-3, Math.hypot(v.x, v.z));
+    v.x *= k;
+    v.z *= k;
+    this.dashT = 0;
+    this.dashEndedAt = this.t;
+  }
+
+  /** A jump out of a dash (or just after it) keeps a good part of its speed, for one more charge. */
+  _dashJump() {
+    if (this.dashT <= 0 && this.t - this.dashEndedAt > M.DASH_GRACE) return;
+    const v = this.p.velocity;
+    const hs = Math.hypot(v.x, v.z);
+    if (this.stamina < 1) {
+      if (this.dashT > 0) this._endDash(M.DASH_EXIT_SPEED);
+      return;
+    }
+    if (hs < M.WALK_SPEED) { this.dashT = 0; return; }
+    this.stamina -= 1;
+    v.x *= M.DASH_JUMP_SPEED / hs;
+    v.z *= M.DASH_JUMP_SPEED / hs;
+    this.dashT = 0;
+    this.dashEndedAt = -99;
+  }
+
+  /** Crouch pressed in the air with room below: straight down. Too close to the ground the press stays a buffered slide. */
+  _updateSlam() {
+    const P = this.p, v = P.velocity;
+    if (this.slamming || !this.in.crouchFresh || this.grounded || this.wallRunning || P.grapple.attached || this.coyote > 0) return;
+    if (this.game.world.collision.probeGround(this.capsule, M.SLAM_MIN_HEIGHT, M.GROUND_MIN_Y)) return;
+    this.slamFrom = Math.hypot(v.x, v.z);
+    this.dashT = 0;
+    this.slamming = true;
+    this.slamFromY = this.capsule.start.y;
+    P._onSlamStart();
+  }
+
+  /** The slam hits the ground: arm the slam jump; with crouch held the speed turns into a slide. */
+  _slamLand() {
+    const P = this.p, v = P.velocity, inp = this.in;
+    this.slamming = false;
+    const fallen = Math.max(0, this.slamFromY - this.capsule.start.y);
+    const jumpH = M.JUMP_SPEED * M.JUMP_SPEED / (2 * M.GRAVITY);
+    this.slamJumpV = Math.min(M.SLAM_JUMP_MAX, Math.sqrt(2 * M.GRAVITY * (jumpH + fallen * M.SLAM_JUMP_RETURN)));
+    this.slamJumpUntil = this.t + M.SLAM_JUMP_WINDOW;
+    if (this.crouchIn) {
+      const sp = Math.max(M.SLAM_SLIDE_SPEED, this.slamFrom);
+      v.x = (inp.wishLen > 0 ? inp.wishX : -Math.sin(P.yaw)) * sp;
+      v.z = (inp.wishLen > 0 ? inp.wishZ : -Math.cos(P.yaw)) * sp;
+    }
+    P._onSlamLand(fallen);
   }
 
   // ================================================================== jumping
@@ -597,7 +714,10 @@ export class PlayerController {
   _groundJump() {
     const P = this.p, v = P.velocity;
     const wasSliding = this.sliding;
+    this._dashJump();
     v.y = M.JUMP_SPEED + Math.max(0, v.y) * 0.5;
+    const slam = this.t <= this.slamJumpUntil;
+    if (slam) { v.y = Math.max(v.y, this.slamJumpV); this.slamJumpUntil = -99; }
     this.grounded = false;
     this.coyote = 0;
     this.jumpBuffer = 0;
@@ -606,13 +726,15 @@ export class PlayerController {
     this.airTime = 0;
     if (wasSliding) this._endSlide();
     P.onGround = false;
-    P._onJump(wasSliding ? 'slide' : 'ground');
+    P._onJump(slam ? 'slam' : wasSliding ? 'slide' : 'ground');
   }
 
   _doubleJump() {
     const P = this.p, v = P.velocity, inp = this.in;
     this.airJumps--;
     this.jumpBuffer = 0;
+    this.slamming = false;
+    this._dashJump();
     v.y = Math.max(M.DOUBLE_JUMP_SPEED, v.y);
     if (inp.wishLen > 0) {
       const hs = Math.hypot(v.x, v.z);
@@ -634,6 +756,8 @@ export class PlayerController {
    */
   _wallJump(n, planeD) {
     const P = this.p, v = P.velocity;
+    this.slamming = false;
+    if (this.dashT > 0) this._endDash(M.DASH_JUMP_SPEED);
     const nx = n.x, nz = n.z;
     const tx = nz, tz = -nx;
     const vt = v.x * tx + v.z * tz;
@@ -673,7 +797,7 @@ export class PlayerController {
 
     // friction
     const speed = v.length();
-    if (speed > 1e-4) {
+    if (this.dashT <= 0 && speed > 1e-4) {
       let drop;
       if (this.sliding) drop = speed * M.SLIDE_FRICTION * dt + M.SLIDE_DECEL * dt;
       else if (!this.crouched && hasWish && speed > M.SPRINT_SPEED + 0.2 && v.dot(_wish) > 0) {
@@ -685,7 +809,9 @@ export class PlayerController {
       v.multiplyScalar(ns / speed);
     }
 
-    if (this.sliding) {
+    if (this.dashT > 0) {
+      v.set(this.dashX * M.DASH_SPEED, 0, this.dashZ * M.DASH_SPEED);
+    } else if (this.sliding) {
       // downhill gravity, weak steering
       const g = M.GRAVITY * M.SLIDE_SLOPE * dt;
       v.x += g * n.y * n.x;
@@ -695,7 +821,7 @@ export class PlayerController {
       const sp = v.length();
       if (sp > M.SLIDE_MAX) v.multiplyScalar(M.SLIDE_MAX / sp);
     } else if (hasWish) {
-      let ws = this.sprintIntent ? M.SPRINT_SPEED : this.crouched ? M.CROUCH_SPEED : M.WALK_SPEED;
+      let ws = this.sprintIntent ? M.SPRINT_SPEED : this.crouched ? M.CROUCH_SPEED : inp.autoRun ? M.SPRINT_SPEED : M.WALK_SPEED;
       const ads = this.game.weapons ? (this.game.weapons.adsAmount || 0) : 0;
       ws *= 1 - M.ADS_SPEED_LOSS * ads;
       const cur = v.dot(_wish);
@@ -852,13 +978,16 @@ export class PlayerController {
 
     if (this.mantleCooldown <= 0 && (inp.forwardHeld || grappled) && this._tryMantle(false)) return;
 
-    if (inp.wishLen > 0) this._airControl(dt, grappled ? M.GRAPPLE_AIR_CONTROL : 1);
+    const dash = this.dashT > 0;
+    if (dash) v.set(this.dashX * M.DASH_SPEED, 0, this.dashZ * M.DASH_SPEED);
+    else if (this.slamming) v.set(0, -M.SLAM_SPEED, 0);
+    else if (inp.wishLen > 0) this._airControl(dt, grappled ? M.GRAPPLE_AIR_CONTROL : 1);
 
     if (grappled) {
       _chest.set(c.start.x, c.start.y - R + P.height * 0.6, c.start.z);
       gr.applyForces(v, _chest, dt);
     }
-    v.y -= M.GRAVITY * (grappled ? M.GRAPPLE_GRAVITY : 1) * dt;
+    if (!dash && !this.slamming) v.y -= M.GRAVITY * (grappled ? M.GRAPPLE_GRAVITY : 1) * dt;
     if (v.y < -M.TERMINAL) v.y = -M.TERMINAL;
 
     const vyBefore = v.y;
@@ -891,7 +1020,7 @@ export class PlayerController {
     }
     if (!landed) {
       this.airTime += dt;
-      if (!grappled) this._checkWallRunStart();
+      if (!grappled && !dash && !this.slamming) this._checkWallRunStart();
     }
   }
 
@@ -922,7 +1051,8 @@ export class PlayerController {
     this.lockUntil = 0;
     this.wallCoyote = 0;
     this.lastLandT = this.t;
-    if (!silent && this.t >= this.landSuppressUntil) {
+    if (this.slamming) this._slamLand();
+    else if (!silent && this.t >= this.landSuppressUntil) {
       if (impact > M.LAND_PENALTY_START && !this.crouchIn) {
         const f = 1 - M.LAND_PENALTY_MAX * saturate((impact - M.LAND_PENALTY_START) / 12);
         v.x *= f;

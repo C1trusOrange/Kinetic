@@ -35,6 +35,8 @@ const rr = (a, b) => a + (b - a) * R();
 
 // ------------------------------------------------------------------ primitives
 const box = (x0, y0, z0, x1, y1, z1, mat, o) => add({ type: 'box', min: [x0, y0, z0], max: [x1, y1, z1], mat, ...o });
+/** Masonry side walls with a coping: how every guarded stair in the ruins ends its open sides. */
+const CHEEKS = { rails: 'both', railStyle: 'stone', railCap: 'sandstone' };
 const stairs = (x0, z0, x1, z1, y0, y1, dir, mat, top, o) => add({
   type: 'stairs', pos: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [x1 - x0, y1 - y0, z1 - z0], dir, mat, top, ...o,
 });
@@ -216,13 +218,11 @@ box(-14.7, 0, -14.7, 14.7, 0.5, 14.7, 'sandstone', { top: 'sandstone', collide: 
 
 for (let k = 0; k < 4; k++) {
   // grand stair up to the terrace, flanked by pedestals with braziers
-  stairsK(k, -3.25, -22.5, 3.25, -14, 0, T1, '+z', SD, 'sandstone');
+  stairsK(k, -3.25, -22.5, 3.25, -14, 0, T1, '+z', SD, 'sandstone', { ...CHEEKS, railCut: { left: [[0, 2]], right: [[0, 2]] } });
   for (const sx of [-1, 1]) {
     const px0 = sx > 0 ? 3.6 : -5.6;
     boxK(k, px0, 0, -22.5, px0 + 2, 2.2, -20.5, SD, { top: 'gold' });
     cylK(k, px0 + 1, 2.2, -21.5, 0.5, 0.5, 'gold', { top: 'neon_orange', sides: 8 });
-    // stepped cheek blocks along the stair
-    boxK(k, sx > 0 ? 3.25 : -3.65, 0, -20.5, sx > 0 ? 3.65 : -3.25, 1.4, -14, SD, { top: 'sandstone' });
   }
   // glyph frieze either side of the stair on the terrace face
   boxK(k, -13.6, 3.3, -14.14, -4.2, 3.62, -14.0, 'gold', { collide: false });
@@ -238,9 +238,7 @@ for (let k = 0; k < 4; k++) {
 }
 // shrine stairs (north + south) and side pilasters
 for (let k = 0; k < 4; k += 2) {
-  stairsK(k, -2.5, -13, 2.5, -5.5, T1, T2, '+z', SD, 'marble');
-  boxK(k, -2.5 - 0.5, T1, -13, -2.5, T1 + 1.3, -8.4, 'sandstone', { top: 'sandstone' });
-  boxK(k, 2.5, T1, -13, 3.0, T1 + 1.3, -8.4, 'sandstone', { top: 'sandstone' });
+  stairsK(k, -2.5, -13, 2.5, -5.5, T1, T2, '+z', SD, 'marble', { ...CHEEKS, railWidth: 0.5 });
   boxK(k, -5.3, 6.1, -5.53, -2.9, 6.4, -5.5, 'gold', { collide: false });
   boxK(k, 2.9, 6.1, -5.53, 5.3, 6.4, -5.5, 'gold', { collide: false });
   panelK(k, '-z', -4.1, 7.2, -5.535, 2.0, 0.3, 'neon_green');
@@ -307,7 +305,7 @@ for (const x of [-20, -14, 14, 20]) glyph('+z', -52, x, 3.6, 0.5, 3.0, 'neon_gre
 for (const sx of [-1, 1]) {
   box(sx * 19 - 1.6, 0, -51.9, sx * 19 + 1.6, 1.8, -48.7, SD, { top: 'gold' });
   pillar(sx * 19, -50.3, 1.8, 3.6, 0.55, 'sandstone', 8);
-  add({ type: 'cylinder', pos: [sx * 19, 6.05, -50.3], radius: 0.5, radiusTop: 0, height: 1.0, sides: 4, rot: Math.PI / 4, mat: 'gold' });
+  add({ type: 'cylinder', pos: [sx * 19, 5.9, -50.3], radius: 0.5, radiusTop: 0, height: 1.0, sides: 4, rot: Math.PI / 4, mat: 'gold' });
 }
 // fallen roof block + dust at the west door
 rubble(-27, -44, 5, 1.6);
@@ -320,14 +318,15 @@ function shelves(s, cfg) {
   const gl = (c, a, y, w, h, mat) => glyph(s > 0 ? '-x' : '+x', s * c, a, y, w, h, mat);
   // tier 1 shelf + south end stairs
   bx(38, 0, -34, 46, T1, 24, SD, { top: 'sandstone' });
-  st(38, 24, 46, 38, 0, T1, '-z', SD, 'sandstone');
+  // the side walls stop where the upper shelf (z 30) and, on the west, the courtyard's rim wall (z 32) take over
+  const inner = s < 0 ? [[6, 14]] : [], outer = [[8, 14]];
+  st(38, 24, 46, 38, 0, T1, '-z', SD, 'sandstone', { ...CHEEKS, railCut: s < 0 ? { left: outer, right: inner } : { left: inner, right: outer } });
   // tier 2 shelf, landing + stairs up from the tier 1 shelf
   bx(46, 0, -46, 52, T2, 30, SD, { top: 'sandstone' });
   const { z0, z1, dir } = cfg;
-  st(42, z0, 46, z1, T1, T2, dir, SD, 'sandstone');
+  st(42, z0, 46, z1, T1, T2, dir, SD, 'sandstone', { ...CHEEKS, rails: 'left' });
   if (dir === '+z') bx(42, 0, z1, 46, T2, z1 + 4, SD, { top: 'sandstone' });
   else bx(42, 0, z0 - 4, 46, T2, z0, SD, { top: 'sandstone' });
-  // stair side wall (keeps the shelf edge readable)
   // facing gold + glyph bands on both faces
   box(s > 0 ? 37.86 : -38, 3.3, -34, s > 0 ? 38 : -37.86, 3.64, 24, 'gold', { collide: false });
   box(s > 0 ? 45.86 : -46, 7.8, -46, s > 0 ? 46 : -45.86, 8.14, 30, 'gold', { collide: false });
@@ -344,9 +343,10 @@ function shelves(s, cfg) {
   }
   // outcrops that break the cliff line
   for (const [z, y, w] of [[-36, T2, 3.2], [-14, T2, 2.8], [8, T2, 3.4], [20, T2, 2.6]]) {
-    const dz = rr(2.0, 3.6);
-    add({ type: 'box', pos: [s * 50.4, y + 1.6, z], size: [3.2, 3.2, dz + 1.4], rot: rr(-0.25, 0.25), mat: 'rock' });
-    add({ type: 'box', pos: [s * 50.9, y + 4.0, z + rr(-1, 1)], size: [2.6, 2.4, w], rot: rr(-0.3, 0.3), mat: SD });
+    const dz = rr(2.0, 3.6), r0 = rr(-0.25, 0.25), dz1 = rr(-1, 1), r1 = rr(-0.3, 0.3);
+    if (s < 0 && z === -14) continue;   // the aqueduct stairs climb here
+    add({ type: 'box', pos: [s * 50.4, y + 1.6, z], size: [3.2, 3.2, dz + 1.4], rot: r0, mat: 'rock' });
+    add({ type: 'box', pos: [s * 50.9, y + 4.0, z + dz1], size: [2.6, 2.4, w], rot: r1, mat: SD });
   }
   // boulders at the foot of the shelf
   for (const z of [-30, -22, -10, 4, 18, 30]) boulder(s * rr(35.2, 36.6), z + rr(-2, 2), rr(1.4, 2.3), 'rock');
@@ -388,8 +388,8 @@ function aqDeck(x0, x1, gaps = []) {
   const xs = [-52, -46, -38, -29.5, -21, -12.5, -6];
   const bases = [T2, T1, 0, 0, 0, 0];
   for (let i = 0; i < bases.length; i++) aqSpan(xs[i], xs[i + 1], bases[i]);
-  aqDeck(-52, -6, [[-51.5, -48]]);
-  stairs(-52, AQ_Z + 2.25, -49, -10, T2, AQ_TOP, '-z', SD, 'sandstone');
+  aqDeck(-52, -6, [[-52, -48.94]]);
+  stairs(-52, AQ_Z + 2.25, -49, -10, T2, AQ_TOP, '-z', SD, 'sandstone', { ...CHEEKS, rails: 'right' });
 }
 // east arm: x 52 .. 20 (broken off), reached by jump pad or grapple
 {
@@ -449,8 +449,8 @@ for (let x = -33.5; x <= -17; x += 3.5) glyph('-z', 30.02, x, 3.3, 0.5, 3.2, 'ne
 for (let z = 14; z <= 26; z += 6) box(-35.02, -1.6, z - 0.5, -34.78, 6.2, z + 0.5, 'sandstone', { collide: false });
 for (let x = -31.5; x <= -19; x += 6) box(x - 0.5, -1.6, 29.78, x + 0.5, 6.2, 30.02, 'sandstone', { collide: false });
 // stairs down: east side (wide) + north side
-stairs(-19, 14, -15, 26, -1.6, 0, '+x', 'sandstone', 'sandstone');
-stairs(-31, 10, -23, 14, -1.6, 0, '-z', 'sandstone', 'sandstone');
+stairs(-19, 14, -15, 26, -1.6, 0, '+x', 'sandstone', 'sandstone', { ...CHEEKS, railHeight: 0.4 });
+stairs(-31, 10, -23, 14, -1.6, 0, '-z', 'sandstone', 'sandstone', { ...CHEEKS, railHeight: 0.4 });
 // water surface + island with steps
 box(-35, -1.16, 10, -15, -1.0, 30, 'water', { collide: false, shadow: false });
 box(-30, -1.6, 17, -24, -0.75, 23, 'marble', { top: 'marble' });
@@ -462,7 +462,7 @@ box(-35.2, 6.6, 8.0, -18.8, 7.7, 9.6, SD, { top: 'sandstone' });
 box(-35.3, 7.1, 7.9, -18.7, 7.4, 9.7, 'gold', { collide: false });
 glyph('-z', 8.0, -27, 7.15, 8, 0.3, 'neon_green');
 // fallen columns in the bath
-fallenColumn(-31.5, 26.5, 5, 0.65, 0.3, 'x', -1.6);
+fallenColumn(-27.4, 27, 5, 0.65, 0.3, 'x', -1.6);
 fallenColumn(-21, 13.5, 4, 0.6, 1.1, 'x', -1.6);
 rubble(-19.5, 27, 4, 1.4, -1.6);
 rubble(-33, 12, 3, 1.0, -1.6);
@@ -513,7 +513,7 @@ ramp(23.5, 28, 33.5, 32.2, 0, HR + 0.4, '-x', 'sand', 'sand');
 // roof props
 box(14, HR + 0.4, 27.2, 16.6, HR + 1.6, 28.6, 'sandstone');
 add({ type: 'crate', pos: [21, HR + 1.0, 44.5], size: 1.2 });
-add({ type: 'crate', pos: [22.2, HR + 1.0, 44.9], size: [1.1, 1.1, 1.1], rot: 0.4 });
+add({ type: 'crate', pos: [22.2, HR + 0.95, 44.9], size: [1.1, 1.1, 1.1], rot: 0.4 });
 add({ type: 'crate', pos: [31, HR + 1.0, 39.5], size: 1.2 });
 // market stalls, crates, barrels
 function stall(x, z, w = 4, rot = 0) {
@@ -568,7 +568,7 @@ rubble(-16, -30, 5, 2.4); rubble(19, -13, 4, 2); rubble(-20, 8, 4, 2);
 // ruined wall stubs framing the paths
 ruinWall(-12, -25, -12, -34, 0, 2.6, 0.9, 'sandstone');
 ruinWall(12, -33, 12, -26, 0, 2.6, 0.9, 'sandstone');
-ruinWall(-32, 22, -22, 22, 0, 2.2, 0.9, SD);
+ruinWall(-32, 22, -22, 22, -1.6, 3.8, 0.9, SD);   // stands on the bath's floor
 ruinWall(-8, 24, -8, 30, 0, 2.4, 0.9, 'sandstone');
 ruinWall(8, 24, 8, 30, 0, 2.4, 0.9, 'sandstone');
 ruinWall(18, 10, 26, 10, 0, 2.0, 0.9, SD);
@@ -614,7 +614,7 @@ export default {
   killY: -14,
   previewCamera: { pos: [43, 26, 47], lookAt: [-2, 5, -6] },
   theme: {
-    sky: { top: '#1a55c4', horizon: '#dbe7f2', bottom: '#b89a6a', sunColor: '#fff1cf', sunSize: 1.25, stars: false, clouds: 0.22 },
+    sky: { hdri: { image: 'ruins', gain: 0.42, tint: '#fff4e0' }, top: '#1a55c4', horizon: '#dbe7f2', bottom: '#b89a6a', sunColor: '#fff1cf', sunSize: 1.25, stars: false, clouds: 0.22 },
     sun: { dir: [-0.36, 0.84, 0.4], color: '#fff0d6', intensity: 2.8 },
     hemi: { sky: '#a8c6f2', ground: '#cba76d', intensity: 0.85 },
     fog: { color: '#ead3a8', near: 85, far: 320 },
@@ -622,6 +622,10 @@ export default {
     envIntensity: 0.5,
     // bloom (see Game._setupComposer): strength = the value at 100 % Glow (default setting 65 %)
     bloom: { strength: 2.4, radius: 0.8, threshold: 0.7, knee: 0.3 },
+    reflection: { y: -1, areas: [[-35, 10, -15, 30]], brightness: 1.1 },
+    air: { density: 0.000275, falloff: 0.07, noise: 0.7, focus: 0.45, halo: 1.2 },
+    ambient: { count: 240, color: '#fff0c8', color2: '#e8d29a', size: 0.013, velocity: [0.3, 0.02, 0.18], sway: 0.5, shade: 0.12, twinkle: 0.35, opacity: 0.75 },
+    grade: { contrast: 0.22, gamma: [1.06, 1.06, 1.06], gain: [1.03, 1.0, 0.96], shadows: '#5a7a9a', highlights: '#ffd890', split: 0.12, vignette: 0.24 },
   },
   solids,
   lights: [
@@ -635,19 +639,19 @@ export default {
     { pos: [30, 0, -26], lookAt: [0, 0, -4] },
     { pos: [-27, 0, 6], lookAt: [0, 0, 0] },
     { pos: [28, 0, 12], lookAt: [0, 0, 0] },
-    { pos: [-9, 0, 31], lookAt: [0, 0, 10] },
+    { pos: [-5.8, 0, 34], lookAt: [0, 0, 10] },
     { pos: [9, 0, 28], lookAt: [0, 0, 10] },
     { pos: [0, 0, -35], lookAt: [0, 0, 0] },
-    { pos: [-30, 0, 46], lookAt: [0, 0, 10] },
-    { pos: [26, 0, 50], lookAt: [0, 0, 10] },
-    { pos: [0, 0, 49], lookAt: [0, 0, 0] },
+    { pos: [-30, 0, 44], lookAt: [0, 0, 10] },
+    { pos: [18.5, 0, 47], lookAt: [0, 0, 10] },
+    { pos: [0, 0, 37], lookAt: [0, 0, 0] },
     { pos: [-12, 0, -46], lookAt: [0, 0, -30] },
     { pos: [12, 0, -46], lookAt: [0, 0, -30] },
     { pos: [-40, T1, 10], lookAt: [0, T1, 0] },
     { pos: [40, T1, -14], lookAt: [0, T1, 0] },
-    { pos: [-49, T2, -18], lookAt: [0, T2, 0] },
+    { pos: [-48, T2, -6], lookAt: [0, T2, 0] },
     { pos: [49, T2, 16], lookAt: [0, T2, 0] },
-    { pos: [10, T1, -10], lookAt: [-10, T1, 10] },
+    { pos: [11, T1, -6.5], lookAt: [-10, T1, 10] },
     { pos: [-10, T1, 10], lookAt: [10, T1, -10] },
   ],
   pickups: [
@@ -661,7 +665,7 @@ export default {
     { type: 'weapon', weapon: 'shotgun', pos: [18, 0, 28.8] },   // clear of the fallen column it sat inside
     { type: 'health', pos: [-27, -0.3, 20], amount: 50 },
     { type: 'health', pos: [0, 0, -41.4], amount: 25 },
-    { type: 'health', pos: [42.08, 5.18, 4.29], amount: 25 },
+    { type: 'health', pos: [40.6, 4.5, 4.29], amount: 25 },
     { type: 'health', pos: [-22.26, 0, 35.85], amount: 25 },
     { type: 'armor', pos: [0, 0, -50.4] },
     { type: 'armor', pos: [49, T2, -4] },

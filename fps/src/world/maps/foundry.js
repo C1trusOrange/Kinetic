@@ -61,7 +61,7 @@ function trimOpening(axis, at, t, op, style = 'door') {
     M(a1 - 0.03, a1 + jw, y0, op.y1 - 0.04, { mat: 'hazard' });
     M(a0 - jw, a1 + jw, op.y1 - 0.04, op.y1 + 0.4, { mat: 'metal_painted_yellow' });
     // glowing strip above the lintel, both faces
-    const off = t / 2 + p + 0.03;
+    const off = t / 2 + 0.035;   // on the wall, not on the lintel's front
     for (const s of [-1, 1]) {
       if (axis === 'x') glow(op.c, op.y1 + 0.75, at + s * off, op.w + 0.6, 0.22, 0, s);
       else glow(at + s * off, op.y1 + 0.75, op.c, op.w + 0.6, 0.22, s, 0);
@@ -96,6 +96,9 @@ function rail(a, b, gaps = [], o = {}) {
 function deck(a, b, w = 3, o = {}) {
   return add({ type: 'catwalk', from: a, to: b, width: w, railings: 'none', ...o });
 }
+
+/** Open steel stair, guarded on both sides (`rails`, `railCut`: see MapBuilder's stairs). */
+const steel = (pos, size, dir, o = {}) => add({ type: 'stairs', pos, size, dir, mat: 'metal_dark', top: 'metal_grate', style: 'steel', rails: 'both', ...o });
 
 const pillar = (x, z, y0, y1, r = 0.4, o = {}) => add({ type: 'pillar', pos: [x, (y0 + y1) / 2, z], radius: r, height: y1 - y0, sides: 8, ...o });
 const cyl = (x, y0, z, r, h, o = {}) => add({ type: 'cylinder', pos: [x, y0 + h / 2, z], radius: r, height: h, ...o });
@@ -331,8 +334,8 @@ for (const [x, z] of [[-12, -18], [12, -18], [-12, 6], [12, 6], [-6, -18], [6, -
 // outer loop
 rail([-13.5, 5, -19.5], [13.5, 5, -19.5]);
 rail([-13.5, 5, 7.5], [13.5, 5, 7.5], [[-1.5, 1.5]]);
-rail([-13.5, 5, -19.5], [-13.5, 5, 7.5], [[-3, 1]]);
-rail([13.5, 5, -19.5], [13.5, 5, 7.5], [[-13, -9]]);
+rail([-13.5, 5, -19.5], [-13.5, 5, 7.5], [[-3.9, -1.4]]);
+rail([13.5, 5, -19.5], [13.5, 5, 7.5], [[-10.6, -8.1]]);
 // inner loop (gaps = drop-off points)
 rail([-10.5, 5, -16.5], [10.5, 5, -16.5], [[-2, 2]]);
 rail([-10.5, 5, 4.5], [10.5, 5, 4.5], [[-2, 2]]);
@@ -344,8 +347,9 @@ for (const [x0, z0, x1, z1] of [[-10.6, -16.9, 10.6, -16.7], [-10.6, 4.7, 10.6, 
 }
 
 // ---- stair towers (ground -> ring contact at y 5 -> galleries at y 9.5)
-add({ type: 'stairs', pos: [-15, 4.75, -0.5], size: [3, 9.5, 19], dir: '-z', mat: 'concrete_dark', top: 'metal_grate' });
-add({ type: 'stairs', pos: [15, 4.75, -11.5], size: [3, 9.5, 19], dir: '+z', mat: 'concrete_dark', top: 'metal_grate' });
+// 2.5 m of floor between the hall wall and the first step; the guard opens where the flight passes the ring (y 5)
+steel([-15, 4.75, -1.75], [3, 9.5, 16.5], '-z', { railCut: { right: [[7.9, 10.4]] } });
+steel([15, 4.75, -10.25], [3, 9.5, 16.5], '+z', { railCut: { right: [[7.9, 10.4]] } });
 
 // ---- galleries (y 9.5) + operator cabins
 deck([-15, 9.5, -10], [-15, 9.5, -20.5], 3);
@@ -379,7 +383,8 @@ box([-18, 12, 0.25], [18, 12.45, 10], { mat: 'metal_dark', top: 'metal_corrugate
 for (const x of [-10, 10]) girder('z', x, -22, 10, 13.5, 1.9, 1.2);
 for (const z of [-19, -15.5, 2, 5.5, 8.5]) girder('x', z, -18.6, 18.6, 13.0, 0.7, 0.55, { mat: 'metal_rust' });
 girder('x', -12, -18.6, 18.6, 12.45, 0.7, 0.5); girder('x', 0, -18.6, 18.6, 12.45, 0.7, 0.5);
-for (const [x, z] of [[-11.5, -16], [-5, -16], [5, -16], [11.5, -16], [-11.5, 4.5], [-5, 4.5], [5, 4.5], [11.5, 4.5], [-16, -6], [16, -6]]) lamp(x, 11.3, z);
+for (const [x, z] of [[-11.5, -16], [-5, -16], [5, -16], [11.5, -16], [-11.5, 4.5], [-5, 4.5], [5, 4.5], [11.5, 4.5]]) lamp(x, 11.3, z);
+for (const x of [-16, 16]) lamp(x, 10.8, -12);   // over the stair towers, off the roof's edge girder
 // skylights (moon glow) in the roof plates
 for (const x of [-14, 14]) { box([x - 1.6, 12.45, -17.5], [x + 1.6, 12.5, -13.5], { mat: 'neon_blue', collide: false, shadow: false }); box([x - 1.6, 12.45, 2.5], [x + 1.6, 12.5, 6.5], { mat: 'neon_blue', collide: false, shadow: false }); }
 // roof-top props: vents
@@ -400,9 +405,9 @@ rail([-26, 5, 17.5], [31.5, 5, 17.5], [[-21, -17], [17, 21]]);
 rail([31.5, 5, 17.5], [31.5, 5, -12], [[-6, -3]]);
 rail([28.5, 5, 14.5], [28.5, 5, -12]);
 rail([-1.5, 5, 7.5], [-1.5, 5, 14.5]); rail([1.5, 5, 7.5], [1.5, 5, 14.5]);
-add({ type: 'stairs', pos: [-31.5, 2.5, 16], size: [11, 5, 3], dir: '+x', mat: 'concrete_dark', top: 'metal_grate' });
-add({ type: 'stairs', pos: [30, 2.5, -17], size: [3, 5, 10], dir: '+z', mat: 'concrete_dark', top: 'metal_grate' });
-add({ type: 'stairs', pos: [36.5, 2.5, -4.5], size: [10, 5, 3], dir: '-x', mat: 'concrete_dark', top: 'metal_grate' });
+steel([-31.5, 2.5, 16], [11, 5, 3], '+x');
+steel([30, 2.5, -17], [3, 5, 10], '+z');
+steel([36.5, 2.5, -4.5], [10, 5, 3], '-x');
 for (const x of [-24, -16, -8, 8, 16, 24]) pillar(x, 16, 0, 4.6, 0.4, { mat: 'concrete' });
 for (const z of [10, 4, -2, -8]) pillar(30, z, 0, 4.6, 0.4, { mat: 'concrete' });
 pillar(31.5 - 1.5, 16, 0, 4.6, 0.4, { mat: 'concrete' });
@@ -438,7 +443,8 @@ for (let x = -37; x <= 37; x += 3) box([x - 0.16, -4, 24.35], [x + 0.16, -3.94, 
 for (const [x, z] of [[-8, 24.3], [8.5, 27.7]]) {
   add({ type: 'box', pos: [x, -3.0, z], size: [5, 1.3, 2.1], mat: 'metal_rust', bevel: 0.12 });
   add({ type: 'box', pos: [x, -2.25, z], size: [4.6, 0.3, 1.8], mat: 'neon_orange', collide: false, shadow: false });
-  add({ type: 'box', pos: [x, -3.7, z], size: [4.2, 0.35, 1.5], mat: 'metal_dark' });
+  add({ type: 'box', pos: [x, -3.6, z], size: [4.2, 0.3, 1.5], mat: 'metal_dark' });
+  for (const dx of [-1.4, 1.4]) pipe('z', x + dx, -3.72, z, 1.9, 0.28, 'metal_rust', { sides: 12, collide: false });   // wheel sets
 }
 // crane B: girder over the trench + portal frames + centre legs
 girder('x', 26, -39, 39, 10.4, 1.5, 1.1);
@@ -461,7 +467,7 @@ for (const z of [-28.3, -10]) {
   rail([-41.3, 5.25, z - 1.3], [-32.7, 5.25, z - 1.3]);
   rail([-41.3, 5.25, z + 1.3], [-32.7, 5.25, z + 1.3]);
 }
-add({ type: 'stairs', pos: [-42, 2.6, -2.2], size: [2.6, 5.2, 9.5], dir: '-z', mat: 'concrete_dark', top: 'metal_grate' });
+steel([-42, 2.6, -2.2], [2.6, 5.2, 9.5], '-z');
 crate(-37, 0, -38.5); crate(-35.6, 0, -38.7, 1.2, 0.4); crate(-36.3, 1.2, -38.5, 1.1, 0.2);
 crate(-38, 0, -14.5); crate(-36.5, 0, -14.4, 1.2, 0.3);
 kbarrier(-37, -19.5, PI / 2, 3); kbarrier(-37, -33, 0.0, 2.6);
@@ -510,9 +516,11 @@ rail([37.5, 10.03, -38.3], [40.5, 10.03, -38.3]); rail([37.5, 10.03, -35.7], [40
 ringRail(33, -37, 10, 4.2, 12, [[150, 210]]);
 ringRail(44, -37, 10, 4.2, 12, [[-35, 35], [175, 185], [65, 115]]);
 ringRail(38.5, -26, 5, 2.95, 10, [[40, 140]]);
-add({ type: 'stairs', pos: [38.5, 2.5, -17.4], size: [3, 5, 10.4], dir: '-z', mat: 'concrete_dark', top: 'metal_grate' });
+steel([38.5, 2.5, -17.4], [3, 5, 10.4], '-z');
 // pipes and valves
-pipe('z', 38.5, 6.6, -32.4, 4.6, 0.3, 'metal_rust'); pipe('x', 36.7, 9, -41.2, 5.2, 0.28, 'metal_dark');
+// transfer line: out of the ground between the big tanks, over, and down into the small one
+pipe('z', 38.5, 6.6, -31.5, 6.2, 0.3, 'metal_rust'); cyl(38.5, 0, -34.4, 0.3, 6.9, { sides: 8, mat: 'metal_rust' }); cyl(38.5, 5, -28.6, 0.3, 1.9, { sides: 8, mat: 'metal_rust' });
+ pipe('x', 36.7, 9, -41.2, 5.2, 0.28, 'metal_dark');
 cyl(28.0, 0, -37, 0.45, 5.5, { sides: 8, mat: 'metal_rust' }); cyl(49 - 1.5, 0, -32.2, 0.45, 5.5, { sides: 8, mat: 'metal_rust' });
 glow(33, 9.25, -32.47, 3, 0.35, 0, 1); glow(44, 9.25, -32.47, 3, 0.35, 0, 1);
 crate(30, 0, -29.5); crate(31.3, 0, -29.6, 1.2, 0.3); crate(27, 0, -32.6);
@@ -520,7 +528,7 @@ mast(26, -41, 10, 1, 0.4); mast(46, -28, 9, -1, 0.5);
 
 // ------------------------------------------------------------------------------------------ east plaza
 
-cont(41, 1.3, -14, 'orange', PI / 2); cont(41, 3.9, -14, 'green', PI / 2); cont(43.4, 1.3, -9, 'yellow', 0);
+cont(43.7, 1.3, -14, 'orange', PI / 2); cont(43.7, 3.9, -14, 'green', PI / 2); cont(43.4, 1.3, -9, 'yellow', 0);
 cont(45, 1.3, 9, 'blue', PI / 2); cont(41, 1.3, 11.5, 'red', 0); cont(45.5, 3.9, 9, 'white', PI / 2);
 crate(36, 0, -8); crate(37.3, 0, -8.2, 1.2, 0.2); crate(36.6, 1.2, -8.1, 1.1, 0.5);
 crate(24, 0, 10); crate(25.3, 0, 10.4, 1.2, 0.4);
@@ -549,10 +557,14 @@ for (const c of [27, 35, 43]) trimOpening('x', 32.6, 0.6, { c, w: 5, y0: 0, y1: 
 trimOpening('z', 21, 0.6, { c: 39, w: 3.6, y0: 0, y1: 3.2 });
 box([20.7, SH, 32.3], [49, SH + 0.5, 44], { mat: 'metal_dark', top: 'roof_gravel' });
 box([20.7, SH + 0.5, 32.3], [49, SH + 1.1, 32.7], { mat: 'concrete_dark', collide: true });
-box([20.7, SH + 0.5, 36.6], [21.1, SH + 1.1, 44], { mat: 'concrete_dark' });
+box([20.7, SH + 0.5, 32.7], [21.1, SH + 1.1, 41.6], { mat: 'concrete_dark' });
 for (const x of [27, 35, 43]) { pillar(x, 38, 0, SH, 0.35, { mat: 'concrete_dark' }); }
 for (const x of [26, 36, 44]) box([x - 5, SH - 0.06, 37], [x + 5, SH, 37.3], { mat: 'light_panel', collide: false, shadow: false });
-add({ type: 'stairs', pos: [19.2, 2.8, 38.5], size: [3, 5.6, 11], dir: '-z', mat: 'concrete_dark', top: 'metal_grate' });
+// roof stair: rises south along the shed, over its side door, to a landing level with the roof
+steel([19.2, 3.05, 36.4], [3, 6.1, 10.4], '+z');
+box([17.7, 5.85, 41.6], [20.7, 6.1, 44], { mat: 'metal_dark', top: 'metal_grate' });
+rail([17.75, 6.1, 41.6], [17.75, 6.1, 44]);
+for (const z of [41.8, 43.8]) box([17.75, 0, z - 0.1], [17.95, 5.85, z + 0.1], { mat: 'metal_dark' });
 crate(24, 0, 41); crate(25.3, 0, 41.2, 1.2, 0.3); crate(47, 0, 35); crate(45.8, 0, 35.3, 1.2, 0.2); crate(30, 0, 34.4);
 barrel(46, 41); barrel(47, 40.2); barrel(31, 42.5);
 // roof props
@@ -607,7 +619,7 @@ export default {
   killY: -25,
   previewCamera: { pos: [-44, 24, 40], lookAt: [8, 5, -8] },
   theme: {
-    sky: { top: '#040820', horizon: '#2a3f78', bottom: '#0a0d1a', sunColor: '#dfe8ff', sunSize: 1.5, stars: true, clouds: 0.22 },
+    sky: { hdri: { image: 'foundry', gain: 0.045, tint: '#7f9cff' }, top: '#040820', horizon: '#2a3f78', bottom: '#0a0d1a', sunColor: '#dfe8ff', sunSize: 1.5, stars: true, clouds: 0.22 },
     sun: { dir: [0.38, 0.62, 0.5], color: '#b4c8ff', intensity: 1.5 },
     hemi: { sky: '#7f97d8', ground: '#4a3d4a', intensity: 0.95 },
     fog: { color: '#1a2650', near: 55, far: 230 },
@@ -615,6 +627,12 @@ export default {
     envIntensity: 0.55,
     // bloom (see Game._setupComposer): strength = the value at 100 % Glow (default setting 65 %); wide radius = diffuse halos, not hard flares
     bloom: { strength: 2.8, radius: 0.9, threshold: 0.4, knee: 0.3 },
+    // after rain: puddles on the yard, moonlight and lamp haze, embers from the furnaces
+    wet: 0.66,
+    reflection: { y: 0, brightness: 1.15 },
+    air: { density: 0.000605, falloff: 0.05, noise: 0.8, focus: 0.5, halo: 1.3 },
+    ambient: { count: 130, color: '#ff7a2a', color2: '#ffb45a', size: 0.022, velocity: [0.25, 0.55, 0.1], sway: 0.55, twinkle: 0.7, glow: 3.2 },
+    grade: { contrast: 0.12, gamma: [1.14, 1.14, 1.14], saturation: 1.04, shadows: '#5a74b8', highlights: '#ffb070', split: 0.14, vignette: 0.3 },
   },
   solids,
   lights,
@@ -668,7 +686,7 @@ export default {
   ],
   jumpPads: [
     { pos: [-19, -3.94, 24.5], target: [-19, 5, 16], apex: 3 },
-    { pos: [19, -4, 24.5], target: [19, 5, 16], apex: 3 },
+    { pos: [20, -3.94, 24.5], target: [19.6, 5, 16], apex: 3 },
     { pos: [24, 0, -33], target: [31.5, 10, -36], apex: 3 },
     { pos: [38.5, 5.18, -26.8], target: [43.8, 10, -34.8], apex: 3 },
   ],

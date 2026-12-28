@@ -323,6 +323,21 @@ register('reflect', {
   },
 });
 
+register('parry', {
+  kind: 'parry',
+  required: ['e'],
+  toWire: p => (p && p.entity ? { k: 'parry', e: p.entity.id, n: p.count | 0 } : null),
+  apply: (msg, client) => ({ entity: client.game.getEntityById(msg.e | 0), count: msg.n | 0 }),
+});
+
+// health taken back by fighting up close: only a joined human's own HUD shows it (the health itself is in the snapshots)
+register('siphon', {
+  kind: 'siphon',
+  required: ['e'],
+  toWire: p => (p && p.entity && p.entity.isRemote ? { k: 'siphon', e: p.entity.id, n: r2(p.amount) } : null),
+  apply: (msg, client) => ({ entity: client.game.getEntityById(msg.e | 0), amount: num(msg.n) }),
+});
+
 register('storm:strike', {
   kind: 'storm',
   toWire(p) {

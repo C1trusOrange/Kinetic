@@ -31,6 +31,7 @@ export const NET = Object.freeze({
   RECONNECT_GRACE_S: 60, LAGGING_MS: 250, SOFT_DROP_MS: 2500, INTERRUPTED_MS: 1000,
   PING_FAST_HZ: 4, PING_FAST_S: 3, PING_HZ: 1, PINGS_BROADCAST_HZ: 1, NQ_HZ: 1,
   HISTORY_S: 1.0, CLAIM_REWIND_MAX_MS: 400, CLAIM_POS_TOL_M: 0.75, CLAIM_TRADE_MS: 30, CLAIM_LATE_MS: 1000,
+  SLAM_SEEN_MS: 600, PARRY_LATE_MPS: 30, PARRY_LATE_MAX_M: 2.5,
   ACTION_ORIGIN_TOL_M: 2.5, ACTION_ORIGIN_VEL_K: 0.1, ACTION_BURST: 2, DEATH_DROP_MS: 500,
   PRED_TIMEOUT_S: 1.0, PRED_KNOCK_MATCH_M: 1.0, ADOPT_DIR_DEG: 2, ADOPT_POS_M: 1.5, GRENADE_BLEND_S: 0.15,
   IMPLIED_SPEED_K: 1.5, IMPLIED_SPEED_ADD: 15, IMPLIED_SPEED_CAP: 120, FALL_BACKSTOP_S: 1.5,
@@ -46,7 +47,7 @@ export const CLAIM_WEAPONS = new Set(['pistol', 'rifle', 'shotgun', 'sniper', 's
 /** The only non-positional sounds a weapon capture window may record (they are replayed positionally elsewhere). */
 export const TWIN_SOUNDS = new Set([...WEAPON_ORDER.map(id => WEAPONS[id].sound), 'dry_fire', 'reload_start',
   'reload_insert', 'reload_end', 'pump', 'bolt', 'weapon_switch', 'melee_swing', 'melee_hit', 'grenade_pin',
-  'charge_arm', 'grenade_throw', 'arc_end', 'rail_ready']);
+  'charge_arm', 'grenade_throw', 'arc_end', 'rail_ready', 'sword_lunge', 'splat']);
 
 /** JSON message kinds (field `k`). Lobby kinds are accepted in any epoch; the rest only in the current one. */
 export const K = Object.freeze({

@@ -121,6 +121,7 @@ export class NetAvatar extends Entity {
     if (_out.f & EF.SHOCKED) this.shockedUntil = this.game.time + 0.2;
     if (_out.f & EF.PROTECTED) this.spawnProtectedUntil = this.game.time + 0.2;
     else if (this.spawnProtectedUntil > this.game.time) this.spawnProtectedUntil = 0;
+    this.untouchableUntil = _out.f2 & EF2.DASH ? this.game.time + 0.2 : 0;   // refreshed every frame
     const wid = WEAPON_BY_INDEX[_out.w];
     if (wid !== this.weaponId) {
       this.weaponId = wid;

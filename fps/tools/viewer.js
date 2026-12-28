@@ -4,9 +4,10 @@
  *
  *   ?kind=weapons[&id=rifle,shotgun][&yaw=0.6]    world weapon models side by side (+ grenade/rocket)
  *   ?kind=viewmodel&id=rifle[&ads=1]              first-person view model as seen in game
- *   ?kind=bots[&pose=idle,walk,run,aim,air,crouch][&t=0.35][&weapon=rifle][&yaw=0.5]
+ *   ?kind=bots[&pose=idle,walk,run,aim,air,crouch,slide,wallright,wallleft,dash,slam,hook][&t=0.35][&weapon=rifle (or one per pose: rifle,bow,...)][&yaw=0.5][&fit=0.8]
  *   ?kind=materials[&names=a,b]                   material swatches (cubes, 2 m)
  *   ?kind=map&id=foundry[&preview=1|&overview=1|&cam=x,y,z,yaw,pitch][&nav=1][&markers=1]
+ *   ?kind=structure&id=foundry|all               stairs, railings, ledges and supports against real dimensions (structure.js)
  *   ?kind=test                                    simple benchmark scene
  *   &orbit=1                                      enable mouse orbit controls (manual use)
  *
@@ -224,10 +225,20 @@ async function viewBots() {
     crouch: { forwardSpeed: 0, strafeSpeed: 0, speed: 0, onGround: true, crouch: 1, aimPitch: 0, aimYawOffset: 0, firing: false, reloading: false, alive: true },
     reload: { forwardSpeed: 0, strafeSpeed: 0, speed: 0, onGround: true, crouch: 0, aimPitch: 0, aimYawOffset: 0, firing: false, reloading: true, alive: true },
   };
+  // the special moves on top of the ordinary states (hook = a world point the rope pulls to)
+  Object.assign(states, {
+    slide: { ...states.run, speed: 10, forwardSpeed: 10, crouch: 1, sliding: true },
+    wallright: { ...states.run, wall: 1 },
+    wallleft: { ...states.run, wall: -1 },
+    dash: { ...states.air, forwardSpeed: 27, speed: 27, dashing: true },
+    slam: { ...states.air, forwardSpeed: 0, speed: 0, slamming: true },
+    hook: { ...states.air, forwardSpeed: 15, speed: 15, hook: new THREE.Vector3(Math.sin(-yaw) * -12, 9, Math.cos(yaw) * -12) },
+  });
   let tris = 0;
   poses.forEach((pose, i) => {
     const bot = new BotModel({ color: colors[i % colors.length] });
-    if (WM) bot.setWeapon(WM.createWeaponModel(P.get('weapon') || 'rifle', { view: false }));
+    const held = (P.get('weapon') || 'rifle').split(',');
+    if (WM) bot.setWeapon(WM.createWeaponModel(held[i % held.length], { view: false }));
     bot.root.position.set((i - (poses.length - 1) / 2) * 1.5, 0, 0);
     bot.root.rotation.y = yaw;
     const st = states[pose] || states.idle;
@@ -239,7 +250,7 @@ async function viewBots() {
     if (i === 0) bot.root.traverse(o => { if (o.isMesh && o.geometry) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   });
   INFO.trianglesPerBot = Math.round(tris);
-  frameObject(group, new THREE.Vector3(0.25, 0.3, 1), 0.8);
+  frameObject(group, new THREE.Vector3(0.25, 0.3, 1), parseFloat(P.get('fit') || '0.8'));
 }
 
 async function viewMaterials() {
@@ -269,6 +280,14 @@ async function viewMaterials() {
   frameObject(group, new THREE.Vector3(0, 0, 1), 0.72);
 }
 
+/** Architecture audit (tools/structure.js) of one map or all of them; INFO.structure = [report]. */
+async function viewStructure() {
+  const [{ auditStructure }, { MapBuilder }, { CollisionWorld }, { MAPS }] = await Promise.all([
+    import('./structure.js'), import('/src/world/MapBuilder.js'), import('/src/world/Collision.js'), import('/src/world/maps/index.js')]);
+  const id = P.get('id') || 'all';
+  INFO.structure = MAPS.filter(d => id === 'all' || d.id === id).map(d => auditStructure(d, { MapBuilder, CollisionWorld }));
+}
+
 async function viewMap() {
   const id = P.get('id') || 'sandbox';
   const [{ World }, mapMod] = await Promise.all([
@@ -276,6 +295,7 @@ async function viewMap() {
     import(`/src/world/maps/${id}.js`),
   ]);
   const def = mapMod.default;
+  (await import('/src/world/SkyImages.js')).setSkyBase('/');
   const game = makeMockGame();
   const world = new World(game);
   if (world.init) await world.init();
@@ -370,7 +390,7 @@ async function viewTest() {
 
 // ------------------------------------------------------------------ run
 
-const KINDS = { weapons: viewWeapons, weapon: viewWeapons, viewmodel: viewViewmodel, bots: viewBots, bot: viewBots, materials: viewMaterials, map: viewMap, test: viewTest };
+const KINDS = { weapons: viewWeapons, weapon: viewWeapons, viewmodel: viewViewmodel, bots: viewBots, bot: viewBots, materials: viewMaterials, map: viewMap, structure: viewStructure, test: viewTest };
 
 async function main() {
   if (P.get('orbit') === '1') controls = new OrbitControls(camera, renderer.domElement);

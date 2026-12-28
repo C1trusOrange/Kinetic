@@ -6,7 +6,10 @@ import { initTextures, preloadMaterials } from './Textures.js';
 import { MapBuilder } from './MapBuilder.js';
 import { Pickups } from './Pickups.js';
 import { NavGraph } from './NavGraph.js';
+import { surfaceUniforms, packSoftShadow } from './SurfaceShader.js';
+import { PlanarReflection } from './PlanarReflection.js';
 import { createSky, createEnvironment, normalizeSky } from './Sky.js';
+import { loadSkyImage } from './SkyImages.js';
 import { Storm } from './Storm.js';
 import { GRAVITY } from '../core/constants.js';
 import { toColor, yawFromDirection, yieldHiddenSafe } from '../core/utils.js';
@@ -126,6 +129,9 @@ export function ballisticVelocity(from, to, apex = 3, out = new THREE.Vector3())
   return out.set((to.x - from.x) / T, vy, (to.z - from.z) / T);
 }
 
+/** Tangent of the sun's apparent radius: larger = shadows blur sooner with distance (theme.sun.softness overrides). */
+const SUN_SOFTNESS = 0.024;
+
 export class World {
   constructor(game) {
     this.game = game;
@@ -157,6 +163,9 @@ export class World {
     this._solidsGroup = null;
     this._padCool = new WeakMap();
     this._shadowFit = null;
+    this._soft = false;
+    /** Mirror image of the map's main floor / water (theme.reflection); Game.render draws it before the frame. */
+    this.reflection = new PlanarReflection();
     this._warnedMaps = new Set();
     this._time = 0;
   }
@@ -224,7 +233,12 @@ export class World {
     // ---- lighting, sky, environment
     prog(0.52, 'Lighting');
     await yieldFrame();
-    this._buildLighting(def.theme || {}, builder.geoBounds);
+    let theme = def.theme || {};
+    if (theme.sky && theme.sky.hdri) {
+      const texture = await loadSkyImage(theme.sky.hdri.image);   // null: the procedural sky stands in
+      theme = { ...theme, sky: { ...theme.sky, hdri: texture ? { ...theme.sky.hdri, texture } : null } };
+    }
+    this._buildLighting(theme, builder.geoBounds);
     const tLight = performance.now();
 
     // ---- spawns / pickups / jump pads
@@ -339,8 +353,17 @@ export class World {
       exposure: theme.exposure ?? 1,
       // strength is scaled by the player's Glow setting in Game._applyBloomSettings (see Game._setupComposer for what
       // strength / radius / threshold / knee mean: strength 1 adds the above-threshold energy back once)
+      // volumetric light: density of the air per metre, the height it is densest at and its falloff above that, how patchy
+      // it is, reach in metres, focus = how much of it is seen towards the sun, halo = glow around the map's lamps
+      air: { density: 0.0006, height: 0, falloff: 0.06, noise: 0.6, distance: 90, focus: 0.55, halo: 1, ...theme.air, color: theme.air && theme.air.color ? toColor(theme.air.color) : null },
+      ao: theme.ao ?? 1,
+      grade: theme.grade || null,
+      ambient: theme.ambient || null,
       bloom: { strength: bl.strength ?? 1.8, radius: bl.radius ?? 0.85, threshold: bl.threshold ?? 0.6, knee: bl.knee ?? 0.3 },
     };
+    // floors and water: puddles after rain, and the plane that mirrors the world
+    surfaceUniforms.uSurface.value.y = theme.wet ?? 0;
+    this.reflection.setPlane(theme.reflection || null);
   }
 
   /** Fit the sun's orthographic shadow camera tightly around the visible geometry. */
@@ -380,7 +403,8 @@ export class World {
     cam.near = 1;
     cam.far = dist + maxZ + 10;
     cam.updateProjectionMatrix();
-    this._shadowFit = { extent: Math.max(cam.right - cam.left, cam.top - cam.bottom), range: cam.far - cam.near };
+    this._shadowFit = { extent: Math.max(cam.right - cam.left, cam.top - cam.bottom), range: cam.far - cam.near, width: cam.right - cam.left, height: cam.top - cam.bottom };
+    surfaceUniforms.uSurface.value.w = this._shadowFit.range;
     this._applyShadowBias();
   }
 
@@ -391,15 +415,21 @@ export class World {
     const texel = fit.extent / size;
     sun.shadow.normalBias = THREE.MathUtils.clamp(texel * 1.7, 0.02, 0.16);
     sun.shadow.bias = -Math.max(0.03, texel * 0.5) / fit.range;
+    // penumbra: grows with the distance to what casts the shadow (SurfaceShader.js); 1 = three's fixed soft edge
+    const k = this._soft ? fit.range * ((this.def && this.def.theme && this.def.theme.sun && this.def.theme.sun.softness) ?? SUN_SOFTNESS) : 0;
+    sun.shadow.radius = k > 0 ? packSoftShadow(k / fit.width, k / fit.height) : 1;
   }
 
   /**
    * Apply a quality preset (shadow toggle + resolution).
-   * @param {{shadows:boolean, shadowMapSize:number}} q
+   * @param {{shadows:boolean, shadowMapSize:number, softShadows?:boolean, reflections?:number, surfaceDetail?:boolean}} q
    */
   applyQuality(q) {
     const sun = this.sun;
     if (!sun || !q) return;
+    surfaceUniforms.uSurface.value.x = q.surfaceDetail === false ? 0 : 1;
+    this.reflection.setScale(q.reflections || 0);
+    this._soft = !!q.softShadows;
     if (this.sky && this.sky.setLow) this.sky.setLow(q.name === 'low');
     sun.castShadow = !!q.shadows;
     const size = q.shadowMapSize || 2048;
@@ -691,6 +721,7 @@ export class World {
     if (!this.def) return;
     this._time += dt;
     if (this.sky) this.sky.update(dt);
+    surfaceUniforms.uSurface.value.z = this._time % 3600;
     if (this.storm) {
       // online: every machine draws the strikes itself (clients start them from the host's 'storm' message)
       const fx = this.game.net && this.game.net.fx;
@@ -733,6 +764,7 @@ export class World {
       this._solidsGroup = null;
       this.group = null;
     }
+    this.reflection.setPlane(null);
     if (this.sun && this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     if (this.sky) { this.sky.dispose(); this.sky = null; }
     if (this.env) {
