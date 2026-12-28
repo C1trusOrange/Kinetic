@@ -99,8 +99,8 @@ const SETTINGS_SPEC = [
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle' },
   ] },
   { group: 'Audio', col: 0, items: [
-    { key: 'masterVolume', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
-    { key: 'musicVolume', label: 'Music volume', type: 'range', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+    { key: 'masterVolume', label: 'Master volume', type: 'range', min: 0, max: 1, step: 0.01, percentEntry: true, fmt: v => Math.round(v * 100) + '%' },
+    { key: 'musicVolume', label: 'Music volume', type: 'range', min: 0, max: 1, step: 0.01, percentEntry: true, fmt: v => Math.round(v * 100) + '%' },
   ] },
   { group: 'Profile', col: 1, items: [
     { key: 'playerName', label: 'Player name', type: 'text', maxlength: 16 },
@@ -330,7 +330,12 @@ export class Menu {
   _settingsHTML() {
     const group = gr => `<div class="set-group"><div class="k-sec">${gr.group}</div>${gr.items.map(it => {
       let ctl = '';
-      if (it.type === 'range') ctl = `<input type="range" class="k-range" data-set="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}"><output data-out="${it.key}"></output>`;
+      if (it.type === 'range') {
+        const out = it.percentEntry
+          ? `<input type="text" class="k-num" data-out="${it.key}" inputmode="numeric" maxlength="4" spellcheck="false" autocomplete="off" title="Click to type a value" aria-label="${it.label}, percent">`
+          : `<output data-out="${it.key}"></output>`;
+        ctl = `<input type="range" class="k-range" data-set="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}">${out}`;
+      }
       else if (it.type === 'toggle') ctl = `<button class="k-toggle" data-set="${it.key}" role="switch"><i></i></button>`;
       else if (it.type === 'seg') ctl = `<div class="seg" data-set="${it.key}">${it.options.map(o => `<button data-v="${o}">${o}</button>`).join('')}</div>`;
       else if (it.type === 'text') ctl = `<input type="text" class="k-text" data-set="${it.key}" maxlength="${it.maxlength}" spellcheck="false" autocomplete="off">`;
@@ -422,6 +427,7 @@ export class Menu {
     });
     root.addEventListener('click', e => this._onClick(e));
     root.addEventListener('input', e => this._onInput(e));
+    this._bindNumberFields();
     // Controls screen: while a key slot waits for its new key, the next key / mouse button is that key (capture phase,
     // ahead of every other handler; the click that ends a mouse capture is swallowed too)
     window.addEventListener('keydown', e => this._onBindKey(e), true);
@@ -545,14 +551,51 @@ export class Menu {
     if (t.type === 'range') {
       g.settings.set(key, Number(t.value));
       this._paintRange(t);
-      const out = this.root.querySelector(`[data-out="${key}"]`);
       const spec = this._spec(key);
-      if (out && spec) out.textContent = spec.fmt(Number(t.value));
+      if (spec) this._showValue(spec, Number(t.value));
     } else if (t.type === 'text') {
       g.settings.set(key, t.value.trim().slice(0, 16));
     } else if (t.type === 'color') {
       g.settings.set(key, t.value);
       t.parentElement.style.setProperty('--sw', g.settings.get(key));
+    }
+  }
+
+  /** Write a slider's value next to it (left alone while the player is typing there). */
+  _showValue(spec, v) {
+    const out = this.root.querySelector(`[data-out="${spec.key}"]`);
+    if (!out) return;
+    if (out.tagName !== 'INPUT') out.textContent = spec.fmt(v);
+    else if (document.activeElement !== out) out.value = spec.fmt(v);
+  }
+
+  /** Typed slider values (`percentEntry`): click the number, type 0-100. Enter or clicking away applies it, Escape cancels. */
+  _bindNumberFields() {
+    const settings = this.game.settings;
+    for (const el of this.root.querySelectorAll('.k-num')) {
+      const spec = this._spec(el.dataset.out);
+      let cancelled = false;
+      el.addEventListener('focus', () => {
+        cancelled = false;
+        el.value = String(Math.round(settings.get(spec.key) * 100));
+        el.select();
+      });
+      el.addEventListener('click', () => el.select());   // the mouse press put the caret in after 'focus' selected it all
+      el.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();   // Escape would also leave the Settings screen
+        cancelled = e.key === 'Escape';
+        el.blur();
+      });
+      el.addEventListener('blur', () => {
+        const typed = parseFloat(el.value);
+        if (!cancelled && Number.isFinite(typed)) settings.set(spec.key, Math.min(spec.max, Math.max(spec.min, Math.round(typed) / 100)));
+        const v = settings.get(spec.key), range = this.root.querySelector(`[data-set="${spec.key}"]`);
+        el.value = spec.fmt(v);
+        range.value = String(v);
+        this._paintRange(range);
+      });
     }
   }
 
@@ -867,8 +910,7 @@ export class Menu {
         if (it.type === 'range') {
           el.value = String(v);
           this._paintRange(el);
-          const out = this.root.querySelector(`[data-out="${it.key}"]`);
-          if (out) out.textContent = it.fmt(Number(v));
+          this._showValue(it, Number(v));
         } else if (it.type === 'toggle') {
           el.classList.toggle('on', !!v);
           el.setAttribute('aria-checked', v ? 'true' : 'false');

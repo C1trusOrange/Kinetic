@@ -687,6 +687,9 @@ kbd {
 .set-c { display: flex; align-items: center; gap: 0.8em; justify-content: flex-end; }
 .set-row.dim .set-c { opacity: 0.4; }
 .set-c output { min-width: 3.2em; text-align: right; font: 700 0.95em var(--k-cond); letter-spacing: 0.06em; color: var(--k-cyan); }
+.k-num { flex: none; width: 3.4em; box-sizing: border-box; padding: 0.2em 0.3em; text-align: right; font: 700 0.95em var(--k-cond); letter-spacing: 0.06em; color: var(--k-cyan); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(61, 224, 255, 0.22); outline: none; cursor: text; user-select: text; -webkit-user-select: text; }
+.k-num:hover { border-color: rgba(61, 224, 255, 0.6); }
+.k-num:focus { color: #fff; border-color: var(--k-cyan); background: rgba(61, 224, 255, 0.1); }
 .set-c .seg { width: 100%; }
 .s-settings .k-foot, .s-controls .k-foot { align-self: stretch; }
 
